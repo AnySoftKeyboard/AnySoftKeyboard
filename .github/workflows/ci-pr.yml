@@ -1,0 +1,197 @@
+---
+name: ci-pr
+on:
+  pull_request:
+    branches:
+      - "*"
+    paths-ignore:
+      - deployment/halt_deployment_marker
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+concurrency:
+  group: ci-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: write
+env:
+  TERM: dumb
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  TMPDIR: "/tmp"
+jobs:
+  detect-scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      run_bazel: ${{ steps.scope.outputs.run_bazel }}
+      run_android_static: ${{ steps.scope.outputs.run_android_static }}
+      run_lint_debug: ${{ steps.scope.outputs.run_lint_debug }}
+      is_release_branch: ${{ steps.scope.outputs.is_release_branch }}
+      force_full: ${{ steps.scope.outputs.force_full }}
+      test_shards: ${{ steps.scope.outputs.test_shards }}
+      has_test_shards: ${{ steps.scope.outputs.has_test_shards }}
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          fetch-depth: 0
+      - name: Clear stale merge-queue-failed label on synchronize
+        if: github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'merge-queue-failed')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr edit "${{ github.event.pull_request.number }}" \
+            --repo "${{ github.repository }}" \
+            --remove-label "merge-queue-failed" || true
+      - name: Compute affected scope
+        id: scope
+        run: |
+          git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" > "${{ runner.temp }}/changed_files.txt"
+          echo "Changed files:"
+          cat "${{ runner.temp }}/changed_files.txt"
+          python3 scripts/ci/detect_affected_scope.py \
+            --changed-files-file "${{ runner.temp }}/changed_files.txt" \
+            --base-ref "${{ github.base_ref }}" \
+            --labels "${{ join(github.event.pull_request.labels.*.name, ',') }}" \
+            --github-output "${GITHUB_OUTPUT}"
+  bazel:
+    needs: [detect-scope]
+    if: needs.detect-scope.outputs.force_full != 'true' && needs.detect-scope.outputs.run_bazel == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: ./.github/actions/setup-hermetiq
+        env:
+          HERMETIQ_CRED_HELPER: ${{ secrets.HERMETIQ_CRED_HELPER }}
+      - uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - run: bazel query //...
+      - run: bazel build //...
+      - run: bazel test --config=ci_pr --build_tests_only //...
+      - name: internal checkers
+        run: bazel run //js/checkers -- --root_dir "${{ github.workspace }}"
+      - name: Github Action Linter
+        run: bazel run @multitool//tools/actionlint:cwd -- -config-file "${{ github.workspace }}/.github/actionlint.yaml"
+      - name: Code formatting
+        run: bazel run //tools:format.check
+  static-checks:
+    needs: [detect-scope]
+    if: needs.detect-scope.outputs.force_full != 'true' && needs.detect-scope.outputs.run_android_static == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-android-gradle
+      - name: check
+        run: ./scripts/ci/ci_check.sh
+      - name: fix-fs
+        if: always()
+        run: ./scripts/ci/ci_fix_fs.sh
+      - uses: ./.github/actions/collect-reports
+        if: always()
+        with:
+          file_pattern: checkstyle*.html
+          output_folder: collected_reports/checkstyle
+      - uses: actions/upload-artifact@v6.0.0
+        if: always()
+        continue-on-error: true
+        with:
+          name: checks-reports
+          path: collected_reports
+  lint-debug:
+    needs: [detect-scope]
+    if: needs.detect-scope.outputs.force_full != 'true' && needs.detect-scope.outputs.run_lint_debug == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-android-gradle
+      - name: lintDebug
+        run: ./gradlew --stacktrace :ime:app:lintDebug --continue
+      - name: fix-fs
+        if: always()
+        run: ./scripts/ci/ci_fix_fs.sh
+      - uses: ./.github/actions/collect-reports
+        if: always()
+        with:
+          file_pattern: lint-results-*.html
+          output_folder: collected_reports/lint
+      - uses: actions/upload-artifact@v6.0.0
+        if: always()
+        continue-on-error: true
+        with:
+          name: lint-debug-reports
+          path: collected_reports
+  robolectric-jars:
+    needs: [detect-scope]
+    if: needs.detect-scope.outputs.force_full != 'true' && needs.detect-scope.outputs.has_test_shards == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: ./.github/actions/setup-robolectric
+        with:
+          download-on-miss: "true"
+  tests:
+    needs: [detect-scope, robolectric-jars]
+    if: needs.detect-scope.outputs.force_full != 'true' && needs.detect-scope.outputs.has_test_shards == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard_variant: ${{ fromJSON(needs.detect-scope.outputs.test_shards) }}
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-android-gradle
+      - name: setup robolectric
+        uses: ./.github/actions/setup-robolectric
+      - name: generate projects list for sharding
+        run: ./gradlew projects | grep Project > /tmp/projects.lst
+      - name: shard
+        run: python3 scripts/modules_sharder.py /tmp/projects.lst "$PWD" ${{ matrix.shard_variant }} testDebugUnitTest /tmp/gradle.tasks.lst
+      - name: tests
+        run: ./gradlew $(cat /tmp/gradle.tasks.lst)
+      - name: fix-fs
+        if: always()
+        run: ./scripts/ci/ci_fix_fs.sh
+      - uses: ./.github/actions/collect-reports
+        if: always()
+        with:
+          file_pattern: "**/build/reports/tests/**"
+      - uses: actions/upload-artifact@v6.0.0
+        if: always()
+        continue-on-error: true
+        with:
+          name: tests-${{ matrix.shard_variant }}
+          path: collected_reports
+  full-verification:
+    needs: [detect-scope]
+    if: needs.detect-scope.outputs.force_full == 'true'
+    uses: ./.github/workflows/_full-verification.yml
+    secrets: inherit
+  pr-all-green:
+    needs: [detect-scope, bazel, static-checks, lint-debug, robolectric-jars, tests, full-verification]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: ./.github/actions/setup-hermetiq
+        env:
+          HERMETIQ_CRED_HELPER: ${{ secrets.HERMETIQ_CRED_HELPER }}
+      - uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - name: checking if all passed
+        run: |
+          echo '${{ toJSON(needs) }}' > "${{ runner.temp }}/needs_context.json"
+          cat "${{ runner.temp }}/needs_context.json"
+          bazel run //js/check_all_green -- --github_event_file "${{ runner.temp }}/needs_context.json"

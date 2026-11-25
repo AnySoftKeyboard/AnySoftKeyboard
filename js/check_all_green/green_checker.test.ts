@@ -20,7 +20,7 @@ test.describe('Check Greens', () => {
       assert.equal(checkJobStatuses(jsonInput), true);
     });
 
-    test.test('Some skipped', () => {
+    test.test('Mix of success and skipped', () => {
       const jsonInput = JSON.stringify({
         job1: {
           result: 'success',
@@ -30,6 +30,48 @@ test.describe('Check Greens', () => {
         },
         job3: {
           result: 'success',
+        },
+      });
+
+      assert.equal(checkJobStatuses(jsonInput), true);
+    });
+
+    test.test('All skipped', () => {
+      const jsonInput = JSON.stringify({
+        job1: {
+          result: 'skipped',
+        },
+        job2: {
+          result: 'skipped',
+        },
+      });
+
+      assert.equal(checkJobStatuses(jsonInput), true);
+    });
+
+    test.test('Any failure with skipped', () => {
+      const jsonInput = JSON.stringify({
+        job1: {
+          result: 'success',
+        },
+        job2: {
+          result: 'skipped',
+        },
+        job3: {
+          result: 'failure',
+        },
+      });
+
+      assert.equal(checkJobStatuses(jsonInput), false);
+    });
+
+    test.test('Any cancelled', () => {
+      const jsonInput = JSON.stringify({
+        job1: {
+          result: 'success',
+        },
+        job2: {
+          result: 'cancelled',
         },
       });
 

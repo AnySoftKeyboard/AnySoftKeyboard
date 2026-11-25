@@ -25,5 +25,6 @@ js_binary(
 ts_test(
     name = "green_checker_tests",
     entry_point = "green_checker.test.ts",
+    tags = ["ci:merge_queue"],
     deps = [":check_all_green_lib"],
 )

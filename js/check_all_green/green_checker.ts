@@ -20,8 +20,8 @@ export function checkJobStatuses(needsContextJson: string): boolean {
       const result = needsContext[jobName].result;
       console.log(`  - Job '${jobName}' status: ${result}`);
 
-      // Check if the result is NOT 'success'
-      if (result !== 'success') {
+      // Treat both 'success' and 'skipped' as passing; anything else fails
+      if (result !== 'success' && result !== 'skipped') {
         nonSuccessfulJobs.push(`${jobName} (${result})`);
       }
     }

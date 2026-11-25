@@ -3,7 +3,7 @@
 load("@aspect_rules_js//js:defs.bzl", "js_test")
 load(":ts.bzl", "ts_library")
 
-def ts_test(name, entry_point, deps, data = [], size = "small"):
+def ts_test(name, entry_point, deps, data = [], size = "small", tags = []):
     """
     A macro to create a jest-based test.
 
@@ -13,6 +13,7 @@ def ts_test(name, entry_point, deps, data = [], size = "small"):
         deps: The needed dependencies, including the code-under-test.
         data: The data dependencies of the test.
         size: the declared size of the test.
+        tags: optional list of Bazel tags for test filtering.
     """
     test_data = []
     test_data.extend(deps)
@@ -56,4 +57,5 @@ def ts_test(name, entry_point, deps, data = [], size = "small"):
             "FORCE_COLOR": "1",
         },
         size = size,
+        tags = tags,
     )

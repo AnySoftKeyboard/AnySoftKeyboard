@@ -1,0 +1,29 @@
+---
+name: "setup-android-gradle"
+description: "Set up JDK 21, Android SDK, NDK, Gradle cache, and optionally ImageMagick for Android CI jobs"
+inputs:
+  install-imagemagick:
+    description: "Whether to install ImageMagick (needed for deploy-dry-run store logo generation)"
+    required: false
+    default: "false"
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-java@v5.2.0
+      with:
+        distribution: "temurin"
+        java-version: "21"
+    - uses: android-actions/setup-android@v4
+      with:
+        cmdline-tools-version: 13114758
+    - name: Install NDK
+      shell: bash
+      run: echo "y" | sdkmanager "ndk;29.0.14206865"
+    - name: Install ImageMagick
+      if: inputs.install-imagemagick == 'true'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y imagemagick
+    - uses: gradle/actions/setup-gradle@v5
+    - name: setup
+      shell: bash
+      run: ./scripts/ci/ci_setup.sh

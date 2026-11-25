@@ -1,0 +1,91 @@
+---
+name: ci-merge-queue
+on:
+  merge_group:
+    types: [checks_requested]
+permissions:
+  contents: read
+  pull-requests: write
+env:
+  TERM: dumb
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  TMPDIR: "/tmp"
+jobs:
+  bazel-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: ./.github/actions/setup-hermetiq
+        env:
+          HERMETIQ_CRED_HELPER: ${{ secrets.HERMETIQ_CRED_HELPER }}
+      - uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - run: bazel build //...
+      - run: bazel test --config=ci_merge_queue //...
+      - name: Github Action Linter
+        run: bazel run @multitool//tools/actionlint:cwd -- -config-file "${{ github.workspace }}/.github/actionlint.yaml"
+      - name: Code formatting
+        run: bazel run //tools:format.check
+  android-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-android-gradle
+      - name: Compile and assemble debug targets
+        run: |
+          ./gradlew --stacktrace \
+            compileDebugJavaWithJavac \
+            compileDebugUnitTestJavaWithJavac \
+            :ime:app:assembleDebug \
+            :api:assembleDebug \
+            :addons:base:assembleDebug
+      - name: fix-fs
+        if: always()
+        run: ./scripts/ci/ci_fix_fs.sh
+  merge-queue-all-green:
+    needs: [bazel-build, android-compile]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          fetch-depth: 20
+      - uses: ./.github/actions/setup-hermetiq
+        env:
+          HERMETIQ_CRED_HELPER: ${{ secrets.HERMETIQ_CRED_HELPER }}
+      - uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - name: checking if all passed
+        run: |
+          echo '${{ toJSON(needs) }}' > "${{ runner.temp }}/needs_context.json"
+          cat "${{ runner.temp }}/needs_context.json"
+          bazel run //js/check_all_green -- --github_event_file "${{ runner.temp }}/needs_context.json"
+      - name: Notify evicted PRs on merge queue failure
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          PR_NUMBERS=""
+          if [[ "${REF_NAME}" =~ pr-([0-9]+)- ]]; then
+            PR_NUMBERS="${BASH_REMATCH[1]}"
+          fi
+          # Also scan recent merge commits in case multiple PRs were batched in this merge group.
+          COMMIT_PRS=$(git log -n 10 --pretty=format:%s | grep -oE '#[0-9]+' | tr -d '#' || true)
+          ALL_PRS=$(printf '%s\n%s\n' "${PR_NUMBERS}" "${COMMIT_PRS}" | grep -E '^[0-9]+$' | sort -u)
+          for PR_NUM in ${ALL_PRS}; do
+            gh pr edit "${PR_NUM}" --repo "${REPO}" --add-label "merge-queue-failed" || true
+            gh pr comment "${PR_NUM}" --repo "${REPO}" --body "This PR was evicted from the Merge Queue because \`merge-queue-all-green\` failed on the speculative merge commit. The PR remains **open** so you can inspect the failure and re-enqueue once fixed: ${RUN_URL}" || true
+          done

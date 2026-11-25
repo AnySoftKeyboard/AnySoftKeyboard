@@ -1,0 +1,400 @@
+---
+name: ci-post-merge-recovery
+on:
+  workflow_run:
+    workflows: ["ci-post-merge"]
+    types: [completed]
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+env:
+  TERM: dumb
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  TMPDIR: "/tmp"
+jobs:
+  retry-or-triage:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    outputs:
+      action: ${{ steps.triage.outputs.action }}
+      failing_sha: ${{ steps.triage.outputs.failing_sha }}
+      short_sha: ${{ steps.triage.outputs.short_sha }}
+      commit_subject: ${{ steps.triage.outputs.commit_subject }}
+      run_id: ${{ steps.triage.outputs.run_id }}
+      run_url: ${{ steps.triage.outputs.run_url }}
+      skip_revert: ${{ steps.triage.outputs.skip_revert }}
+      skip_fix_forward: ${{ steps.triage.outputs.skip_fix_forward }}
+    steps:
+      - name: Check retry vs recovery
+        id: triage
+        env:
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          echo "run_id=${RUN_ID}" >> "${GITHUB_OUTPUT}"
+          echo "run_url=${RUN_URL}" >> "${GITHUB_OUTPUT}"
+          echo "failing_sha=${HEAD_SHA}" >> "${GITHUB_OUTPUT}"
+          SHORT_SHA="${HEAD_SHA:0:7}"
+          echo "short_sha=${SHORT_SHA}" >> "${GITHUB_OUTPUT}"
+
+          if [[ "${RUN_ATTEMPT}" -eq 1 ]]; then
+            echo "First failure (attempt 1). Rerruning failed jobs on run ${RUN_ID}..."
+            gh api -X POST "repos/${REPO}/actions/runs/${RUN_ID}/rerun-failed-jobs"
+            echo "action=retried" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          COMMIT_JSON=$(gh api "repos/${REPO}/commits/${HEAD_SHA}")
+          COMMIT_SUBJECT=$(printf '%s' "${COMMIT_JSON}" | jq -r '.commit.message | split("\n")[0]')
+          COMMIT_AUTHOR=$(printf '%s' "${COMMIT_JSON}" | jq -r '.commit.author.email // ""')
+          ASSOC_PRS=$(gh api "repos/${REPO}/commits/${HEAD_SHA}/pulls" --jq '[.[].head.ref] | join(",")' || echo "")
+
+          echo "commit_subject=${COMMIT_SUBJECT}" >> "${GITHUB_OUTPUT}"
+
+          # Revert / recovery bot loop guardrail
+          if [[ "${COMMIT_SUBJECT}" == Revert\ \"* ]] || \
+             [[ "${ASSOC_PRS}" == *"bot-pr/ci-revert-"* ]] || \
+             [[ "${ASSOC_PRS}" == *"bot-pr/ci-fix-forward-"* ]]; then
+            echo "Loop guard triggered for ${HEAD_SHA} (${COMMIT_SUBJECT}). Filing human-intervention issue."
+            gh issue create \
+              --repo "${REPO}" \
+              --title "[CI Recovery Halted] Post-merge failure on recovery commit ${SHORT_SHA}" \
+              --label "ci-failure,post-merge,needs-human" \
+              --body "$(cat <<EOF
+          Automated post-merge recovery halted because the failing commit \`${HEAD_SHA}\` appears to be a revert or automated recovery commit.
+
+          - **Commit**: \`${HEAD_SHA}\` (\`${COMMIT_SUBJECT}\`, author: \`${COMMIT_AUTHOR}\`)
+          - **Associated PR branch(es)**: \`${ASSOC_PRS:-none}\`
+          - **Failed Run**: ${RUN_URL} (attempt ${RUN_ATTEMPT})
+
+          Please investigate manually.
+          EOF
+          )"
+            echo "action=loop_halted" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          # Idempotency guard: skip if an open recovery PR already exists for this SHA
+          REVERT_BRANCH="bot-pr/ci-revert-${SHORT_SHA}"
+          FIX_BRANCH="bot-pr/ci-fix-forward-${SHORT_SHA}"
+
+          EXISTING_REVERT=$(gh pr list --repo "${REPO}" --state open --head "${REVERT_BRANCH}" --json number --jq 'length')
+          EXISTING_FIX=$(gh pr list --repo "${REPO}" --state open --head "${FIX_BRANCH}" --json number --jq 'length')
+
+          SKIP_REVERT="false"
+          SKIP_FIX="false"
+          if [[ "${EXISTING_REVERT}" -gt 0 ]]; then
+            SKIP_REVERT="true"
+          fi
+          if [[ "${EXISTING_FIX}" -gt 0 ]]; then
+            SKIP_FIX="true"
+          fi
+
+          echo "skip_revert=${SKIP_REVERT}" >> "${GITHUB_OUTPUT}"
+          echo "skip_fix_forward=${SKIP_FIX}" >> "${GITHUB_OUTPUT}"
+          echo "action=recover" >> "${GITHUB_OUTPUT}"
+  auto-revert:
+    needs: [retry-or-triage]
+    if: >-
+      needs.retry-or-triage.outputs.action == 'recover' && needs.retry-or-triage.outputs.skip_revert != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          token: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          fetch-depth: 0
+          ref: main
+      - name: Configure git identity
+        run: |
+          git config --global --add safe.directory "${PWD}"
+          git config --global user.email "ask@evendanan.net"
+          git config --global user.name "Polyglot"
+      - name: Attempt deterministic git revert
+        id: revert
+        env:
+          FAILING_SHA: ${{ needs.retry-or-triage.outputs.failing_sha }}
+          SHORT_SHA: ${{ needs.retry-or-triage.outputs.short_sha }}
+        run: |
+          REVERT_BRANCH="bot-pr/ci-revert-${SHORT_SHA}"
+          echo "revert_branch=${REVERT_BRANCH}" >> "${GITHUB_OUTPUT}"
+          set +e
+          ./scripts/ci/ci_auto_revert.sh "${FAILING_SHA}" "${REVERT_BRANCH}"
+          RC=$?
+          set -e
+          echo "exit_code=${RC}" >> "${GITHUB_OUTPUT}"
+          if [[ "${RC}" -ne 0 && "${RC}" -ne 2 ]]; then
+            exit "${RC}"
+          fi
+      - name: Setup Hermetiq for conflict resolution
+        if: steps.revert.outputs.exit_code == '2'
+        uses: ./.github/actions/setup-hermetiq
+        env:
+          HERMETIQ_CRED_HELPER: ${{ secrets.HERMETIQ_CRED_HELPER }}
+      - name: Setup Bazel for conflict resolution
+        if: steps.revert.outputs.exit_code == '2'
+        uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - name: Setup Android and Gradle for conflict resolution
+        if: steps.revert.outputs.exit_code == '2'
+        uses: ./.github/actions/setup-android-gradle
+      - name: Resolve revert conflicts with Gemini CLI
+        if: steps.revert.outputs.exit_code == '2'
+        uses: google-github-actions/run-gemini-cli@v0.1.22
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          settings: |-
+            {
+              "model": {
+                "maxSessionTurns": 30
+              }
+            }
+          prompt: |
+            Follow the instructions in `.github/prompts/resolve-revert-conflict.md`.
+            Failing commit SHA: ${{ needs.retry-or-triage.outputs.failing_sha }}
+            Failed CI run URL: ${{ needs.retry-or-triage.outputs.run_url }}
+      - name: Push Revert PR or file conflict issue
+        env:
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          FAILING_SHA: ${{ needs.retry-or-triage.outputs.failing_sha }}
+          SHORT_SHA: ${{ needs.retry-or-triage.outputs.short_sha }}
+          COMMIT_SUBJECT: ${{ needs.retry-or-triage.outputs.commit_subject }}
+          RUN_ID: ${{ needs.retry-or-triage.outputs.run_id }}
+          RUN_URL: ${{ needs.retry-or-triage.outputs.run_url }}
+          REVERT_RC: ${{ steps.revert.outputs.exit_code }}
+          REVERT_BRANCH: ${{ steps.revert.outputs.revert_branch }}
+        run: |
+          LABELS="ci-revert,post-merge"
+          EXTRA_NOTE=""
+
+          if [[ "${REVERT_RC}" == "2" ]]; then
+            STATUS="failed"
+            DETAILS="No scratch/revert_result.json produced."
+            if [[ -f scratch/revert_result.json ]]; then
+              STATUS=$(jq -r '.status // "failed"' scratch/revert_result.json)
+              DETAILS=$(jq -r '.details // ""' scratch/revert_result.json)
+            fi
+            UNMERGED=$(git diff --name-only --diff-filter=U || true)
+            AHEAD=$(git rev-list --count "origin/main..HEAD" || echo "0")
+
+            if [[ "${STATUS}" != "resolved" ]] || [[ -n "${UNMERGED}" ]] || [[ "${AHEAD}" -eq 0 ]]; then
+              gh issue create \
+                --repo "${REPO}" \
+                --title "[CI Recovery] Revert conflict for ${SHORT_SHA}: ${COMMIT_SUBJECT}" \
+                --label "ci-failure,revert-conflict,post-merge" \
+                --body "$(cat <<EOF
+          Post-merge CI failed on \`main\` for commit \`${FAILING_SHA}\`, and automated \`git revert\` encountered merge conflicts that could not be resolved safely.
+
+          - **Failing Commit**: \`${FAILING_SHA}\` (\`${COMMIT_SUBJECT}\`)
+          - **Failed Run**: ${RUN_URL} (run \`${RUN_ID}\`)
+          - **Agent Details**:
+          ${DETAILS}
+          EOF
+          )"
+              exit 0
+            fi
+            LABELS="ci-revert,post-merge,agent-resolved-revert"
+            EXTRA_NOTE="
+
+          > **Note**: \`git revert\` encountered merge conflicts that were resolved by Gemini CLI Agent. Please review carefully before approving.
+
+          ${DETAILS}"
+          fi
+
+          git push --force-with-lease origin "${REVERT_BRANCH}"
+          ORIG_PR_URL=$(gh api "repos/${REPO}/commits/${FAILING_SHA}/pulls" --jq '.[0].html_url // ""' || true)
+          FAILED_JOBS=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "- [" + .name + "](" + .html_url + ")"] | join("\n")' || true)
+
+          PR_BODY=$(cat <<EOF
+          Automated revert of \`${FAILING_SHA}\` (\`${COMMIT_SUBJECT}\`) following a post-merge CI failure on \`main\`.
+
+          - **Failed Run**: ${RUN_URL}
+          - **Original PR / Commit**: ${ORIG_PR_URL:-${FAILING_SHA}}
+          - **Failed Jobs**:
+          ${FAILED_JOBS:-See workflow run}
+          ${EXTRA_NOTE}
+
+          This PR is opened for maintainer review and approval and is never auto-merged.
+          EOF
+          )
+
+          gh pr create \
+            --repo "${REPO}" \
+            --base main \
+            --head "${REVERT_BRANCH}" \
+            --title "Revert \"${COMMIT_SUBJECT}\" (post-merge CI failure)" \
+            --body "${PR_BODY}" \
+            --label "${LABELS}" \
+            --reviewer "AnySoftKeyboard/maintainers" || \
+          gh pr create \
+            --repo "${REPO}" \
+            --base main \
+            --head "${REVERT_BRANCH}" \
+            --title "Revert \"${COMMIT_SUBJECT}\" (post-merge CI failure)" \
+            --body "${PR_BODY}" \
+            --label "${LABELS}"
+  fix-forward:
+    needs: [retry-or-triage]
+    if: >-
+      needs.retry-or-triage.outputs.action == 'recover' && needs.retry-or-triage.outputs.skip_fix_forward != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          token: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          fetch-depth: 0
+          ref: main
+      - name: Configure git identity
+        run: |
+          git config --global --add safe.directory "${PWD}"
+          git config --global user.email "ask@evendanan.net"
+          git config --global user.name "Polyglot"
+      - uses: ./.github/actions/setup-hermetiq
+        env:
+          HERMETIQ_CRED_HELPER: ${{ secrets.HERMETIQ_CRED_HELPER }}
+      - uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - uses: ./.github/actions/setup-android-gradle
+      - name: Create fix-forward branch and collect failure context
+        id: prep
+        env:
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ needs.retry-or-triage.outputs.run_id }}
+          FAILING_SHA: ${{ needs.retry-or-triage.outputs.failing_sha }}
+          SHORT_SHA: ${{ needs.retry-or-triage.outputs.short_sha }}
+        run: |
+          FIX_BRANCH="bot-pr/ci-fix-forward-${SHORT_SHA}"
+          echo "fix_branch=${FIX_BRANCH}" >> "${GITHUB_OUTPUT}"
+          git checkout -B "${FIX_BRANCH}" origin/main
+          ./scripts/ci/ci_collect_failure_context.sh "${RUN_ID}" "${FAILING_SHA}" "scratch/ci_failure_context"
+      - name: Diagnose and attempt fix-forward with Gemini CLI
+        continue-on-error: true
+        uses: google-github-actions/run-gemini-cli@v0.1.22
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          settings: |-
+            {
+              "model": {
+                "maxSessionTurns": 40
+              }
+            }
+          prompt: |
+            Follow the instructions in `.github/prompts/fix-forward-post-merge.md`.
+            Failing commit SHA: ${{ needs.retry-or-triage.outputs.failing_sha }}
+            Failed CI run URL: ${{ needs.retry-or-triage.outputs.run_url }}
+      - name: Open Fix-Forward PR or Root-Cause Issue
+        env:
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          FAILING_SHA: ${{ needs.retry-or-triage.outputs.failing_sha }}
+          SHORT_SHA: ${{ needs.retry-or-triage.outputs.short_sha }}
+          COMMIT_SUBJECT: ${{ needs.retry-or-triage.outputs.commit_subject }}
+          RUN_ID: ${{ needs.retry-or-triage.outputs.run_id }}
+          RUN_URL: ${{ needs.retry-or-triage.outputs.run_url }}
+          FIX_BRANCH: ${{ steps.prep.outputs.fix_branch }}
+        run: |
+          STATUS="unfixed"
+          SUMMARY="Automated fix-forward did not complete."
+          ROOT_CAUSE="See failed workflow run."
+          CHANGES_MADE="None"
+          VERIFICATION="None"
+          FAILURE_REASON="No scratch/fix_forward_result.json produced."
+
+          if [[ -f scratch/fix_forward_result.json ]]; then
+            STATUS=$(jq -r '.status // "unfixed"' scratch/fix_forward_result.json)
+            SUMMARY=$(jq -r '.summary // ""' scratch/fix_forward_result.json)
+            ROOT_CAUSE=$(jq -r '.root_cause // ""' scratch/fix_forward_result.json)
+            CHANGES_MADE=$(jq -r '.changes_made // ""' scratch/fix_forward_result.json)
+            VERIFICATION=$(jq -r '.verification // ""' scratch/fix_forward_result.json)
+            FAILURE_REASON=$(jq -r '.failure_reason // ""' scratch/fix_forward_result.json)
+          fi
+
+          ORIG_PR_URL=$(gh api "repos/${REPO}/commits/${FAILING_SHA}/pulls" --jq '.[0].html_url // ""' || true)
+          REVERT_PR_URL=$(gh pr list --repo "${REPO}" --state open --head "bot-pr/ci-revert-${SHORT_SHA}" --json url --jq '.[0].url // ""' || true)
+
+          rm -rf .gemini
+          CHANGED_FILES=$(git status --porcelain)
+
+          if [[ "${STATUS}" == "fixed" ]] && [[ -n "${CHANGED_FILES}" ]]; then
+            git add -A
+            git commit -m "[LLM] Fix post-merge CI failure in ${SHORT_SHA}" \
+              -m "Addresses post-merge CI failure on ${FAILING_SHA} (${RUN_URL}). ${SUMMARY}"
+            git push --force-with-lease origin "${FIX_BRANCH}"
+
+            PR_BODY=$(cat <<EOF
+          Automated fix-forward candidate for post-merge CI failure on \`${FAILING_SHA}\` (\`${COMMIT_SUBJECT}\`).
+
+          - **Failed Run**: ${RUN_URL}
+          - **Original PR / Commit**: ${ORIG_PR_URL:-${FAILING_SHA}}
+          - **Companion Revert PR**: ${REVERT_PR_URL:-Pending / not created}
+
+          ### Root Cause
+          ${ROOT_CAUSE}
+
+          ### Changes Made
+          ${CHANGES_MADE}
+
+          ### Local Verification
+          ${VERIFICATION}
+          EOF
+          )
+
+            gh pr create \
+              --repo "${REPO}" \
+              --base main \
+              --head "${FIX_BRANCH}" \
+              --title "[LLM] Fix post-merge CI failure in ${SHORT_SHA}: ${SUMMARY}" \
+              --body "${PR_BODY}" \
+              --label "ci-fix-forward,post-merge" \
+              --reviewer "AnySoftKeyboard/maintainers" || \
+            gh pr create \
+              --repo "${REPO}" \
+              --base main \
+              --head "${FIX_BRANCH}" \
+              --title "[LLM] Fix post-merge CI failure in ${SHORT_SHA}: ${SUMMARY}" \
+              --body "${PR_BODY}" \
+              --label "ci-fix-forward,post-merge"
+          else
+            ISSUE_BODY=$(cat <<EOF
+          Automated fix-forward could not safely resolve the post-merge CI failure on \`${FAILING_SHA}\` (\`${COMMIT_SUBJECT}\`).
+
+          - **Failed Run**: ${RUN_URL}
+          - **Original PR / Commit**: ${ORIG_PR_URL:-${FAILING_SHA}}
+          - **Companion Revert PR**: ${REVERT_PR_URL:-Pending / not created}
+
+          ### Root-Cause Analysis
+          ${ROOT_CAUSE}
+
+          ### Attempted Changes / Verification
+          ${CHANGES_MADE}
+
+          ${VERIFICATION}
+
+          ### Why Automated Fix Stopped
+          ${FAILURE_REASON}
+          EOF
+          )
+
+            gh issue create \
+              --repo "${REPO}" \
+              --title "[CI RCA] Post-merge failure in ${SHORT_SHA}: ${SUMMARY}" \
+              --label "ci-failure,post-merge,automated-rca" \
+              --body "${ISSUE_BODY}"
+          fi
