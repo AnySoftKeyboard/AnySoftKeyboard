@@ -1,0 +1,291 @@
+# AnySoftKeyboard CI/CD Pipeline
+
+## 1. Overview
+
+AnySoftKeyboard's CI/CD system is organized into **four sequential stages** plus an **automated post-merge failure recovery workflow**, balancing fast developer feedback on pull requests with comprehensive verification before deployment:
+
+1. **Stage 1 — Pre-Merge PR CI (`ci-pr.yml`)**: Fast, affected-scope verification on pull requests to ensure code quality and guarantee that the next developer can safely build on top of the change once merged.
+2. **Stage 2 — Merge Queue (`ci-merge-queue.yml`)**: Native GitHub Merge Queue (`merge_group`) verification ensuring conflict-free, repo-wide API and build compatibility immediately before landing on `main`.
+3. **Stage 3 — Post-Merge Verification (`ci-post-merge.yml`)**: Comprehensive verification on `main` (full test matrix with Jacoco & Bazel coverage, all Android Lint variants, and all release/canary `deploy-dry-run` bundling shards).
+4. **Stage 4 — Continuous Deployment (`deploy.yml`)**: Play Store and GitHub Release deployment pipeline, triggered via `.github/actions/deploy-request` **only** after Stage 3 succeeds.
+5. **Post-Merge Failure Recovery (`ci-post-merge-recovery.yml`)**: When Stage 3 fails on `main`, automatically retries failed jobs once; if still failing, launches two parallel recovery tracks:
+   - **Auto-Revert PR** — deterministic `git revert` script, falling back to Gemini CLI Agent on merge conflict; opened for human review.
+   - **Fix-Forward PR / Root-Cause Issue** — collects logs and reports, invokes Gemini CLI Agent to diagnose, fix, and verify; opens a Fix-Forward PR if resolved, or files a detailed GitHub Issue if unable to fix.
+
+> **Release Branches (`release-branch-*-v*.*-r*`)**: Pull requests targeting release branches are strictly gated pre-merge with the full verification suite and do **not** use the Merge Queue or automated post-merge revert/fix-forward recovery. Pushes to release branches run `deploy-request` and the automated `merge-to-main` pull request workflow.
+
+---
+
+## 2. End-to-End Pipeline Architecture
+
+```mermaid
+flowchart TD
+    PR["Pull Request Opened / Updated"] --> Detect["Stage 1: ci-pr.yml<br/>Affected-Scope Detection"]
+    Detect --> PRChecks["Fast PR Checks<br/>Bazel (--config=ci_pr) + Format + Checkstyle +<br/>Affected LintDebug + Affected Unit Tests (no coverage)"]
+    PRChecks --> PRGate["Required Check:<br/>pr-all-green"]
+
+    PRGate -->|"Approved + Enqueued"| MQ["Stage 2: ci-merge-queue.yml<br/>GitHub Native Merge Queue (merge_group)"]
+    MQ --> MQChecks["Repo-Wide Integration Checks<br/>Bazel Build + --config=ci_merge_queue + Format +<br/>Gradle Compile & assembleDebug"]
+    MQChecks --> MQGate["Required Check:<br/>merge-queue-all-green"]
+
+    MQGate -->|"Failed"| MQEvict["PR Evicted from Queue<br/>PR Remains Open + Bot Failure Comment"]
+    MQGate -->|"Passed -> Merged to main"| PostMerge["Stage 3: ci-post-merge.yml<br/>Full Verification on main"]
+
+    PostMerge --> FullSuite["Full Suite<br/>Bazel Coverage (--config=ci_post_merge) + All 4 Lint Variants +<br/>All 7 Test Shards w/ Jacoco + All 4 deploy-dry-run Shards"]
+    FullSuite --> PMGate["post-merge-all-green"]
+
+    PMGate -->|"Passed"| CD["Stage 4: deploy-request -> deploy.yml<br/>Play Store & GitHub Release CD"]
+    PMGate -->|"Failed (attempt 1)"| Retry["Auto-Retry Failed Jobs Once"]
+    Retry -->|"Passed"| CD
+    Retry -->|"Failed (attempt >= 2)"| Recovery["ci-post-merge-recovery.yml"]
+
+    Recovery --> TrackA["Track A: Auto-Revert<br/>git revert script -> Gemini CLI on conflict<br/>Open Revert PR for human review"]
+    Recovery --> TrackB["Track B: Fix-Forward<br/>Collect logs/reports -> Gemini CLI diagnose & fix"]
+    TrackB -->|"Fixed & Verified"| FixPR["Open Fix-Forward PR<br/>Linked to Revert PR"]
+    TrackB -->|"Unable to Fix"| RCAIssue["Create GitHub Issue<br/>Root-Cause Analysis + Failure Details"]
+```
+
+---
+
+## 3. Check Allocation Matrix
+
+| Check / Job                                                                                                                             | Stage 1: PR (`ci-pr.yml`)                  | Stage 2: Merge Queue (`ci-merge-queue.yml`)       | Stage 3: Post-Merge (`ci-post-merge.yml`)                             | Release Branch PRs                     |
+| :-------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------- | :------------------------------------------------ | :-------------------------------------------------------------------- | :------------------------------------- |
+| **Bazel `query` & `build //...`**                                                                                                       | Yes                                        | Yes                                               | Yes                                                                   | Yes                                    |
+| **Bazel tests (tag-filtered via `.bazelrc`)**                                                                                           | `--config=ci_pr` (excludes `ci:postmerge`) | `--config=ci_merge_queue` (`ci:merge_queue` only) | `--config=ci_post_merge` (all non-manual tests w/ coverage + Codecov) | `--config=ci_post_merge` (w/ coverage) |
+| **Bazel `//js/checkers`, `actionlint`, `//tools:format.check`**                                                                         | Yes                                        | `format.check` & `actionlint`                     | Yes                                                                   | Yes                                    |
+| **Bazel binary smoke tests (`-h`)**                                                                                                     | No                                         | No                                                | Yes                                                                   | Yes                                    |
+| **Static checks (`generatePacksMarkDown`, `tasks`, `checkstyleMain`)**                                                                  | If Android/Gradle/addons changed           | No                                                | Yes                                                                   | Yes                                    |
+| **Android Lint: `:ime:app:lintDebug`**                                                                                                  | If IME/API/addons/Gradle changed           | No                                                | Yes                                                                   | Yes                                    |
+| **Android Lint: `lintCanary`, `lintRelease`, `lintAllAddOns`**                                                                          | No                                         | No                                                | Yes                                                                   | Yes                                    |
+| **Gradle Compile / Type-Check (`compileDebug*`, `assembleDebug`)**                                                                      | Implicit via tests/lint                    | Yes (repo-wide API check)                         | Implicit via full suite                                               | Implicit via full suite                |
+| **Unit Tests: `non_app`, `app`, `addons_0/1/2` (no coverage)**                                                                          | Affected shards only                       | No                                                | Covered by full matrix                                                | Covered by full matrix                 |
+| **Unit Tests: Full 7 shards (`addons_0/1/2`, `app`, `app_all_sdks`, `app_all_addons`, `non_app`) + Jacoco + Codecov**                   | Only with `ci:full` label                  | No                                                | Yes                                                                   | Yes                                    |
+| **Release Bundling: `deploy-dry-run` (4 shards: logos, `assembleRelease`, `bundleRelease`, `signDebugBundle`, Play resources, canary)** | No                                         | No                                                | Yes                                                                   | Yes                                    |
+| **Aggregate Gate (`//js/check_all_green`)**                                                                                             | `pr-all-green`                             | `merge-queue-all-green`                           | `post-merge-all-green`                                                | `pr-all-green` (full verification)     |
+| **CD Trigger (`deploy-request`)**                                                                                                       | No                                         | No                                                | Yes (on green push)                                                   | Yes (on green push)                    |
+| **Release `merge-to-main` Bot PR**                                                                                                      | No                                         | No                                                | Only on `release-branch-*` push                                       | Only on `release-branch-*` push        |
+
+### Rationale for Each Stage
+
+- **Pre-Merge PR (`ci-pr.yml`)**: Optimized for fast iteration. Skipping Jacoco instrumentation, `app_all_sdks`, `app_all_addons`, release/canary lints, `ci:postmerge` Bazel tests, and `deploy-dry-run` keeps feedback loops short while still validating formatting, static checks, `lintDebug`, and affected unit tests.
+- **Merge Queue (`ci-merge-queue.yml`)**: When independent PRs pass Stage 1 against an older `main`, cross-PR semantic regressions typically manifest as API signature mismatches, broken test compilation, resource/manifest collisions, or broken Bazel targets. Running repo-wide compilation, debug assembly, `bazel build //...`, and `ci:merge_queue` contract tests catches these rapidly on the speculative merge commit without re-running heavy suites.
+- **Post-Merge (`ci-post-merge.yml`)**: Acts as the authoritative release gate before CD. Every merged commit must pass the full 7-shard unit test matrix (including all-SDK and all-addons suites), coverage reporting, all 4 Android Lint variants, all Bazel tests (including `ci:postmerge`), and all 4 `deploy-dry-run` release/canary bundling shards.
+
+---
+
+## 4. Bazel Test Filtering by Phase (`tags`)
+
+Bazel tests are organically assigned to CI phases using target `tags` and named `.bazelrc` configurations, avoiding hardcoded target lists in workflow YAML.
+
+### Tag Taxonomy
+
+| Tag                           | Meaning                                                         | Runs In                                                                    |
+| :---------------------------- | :-------------------------------------------------------------- | :------------------------------------------------------------------------- |
+| _(untagged)_ or `ci:premerge` | Standard fast unit tests (default for all new tests)            | PR (`ci_pr`), Post-Merge (`ci_post_merge`)                                 |
+| `ci:merge_queue`              | Fast repo-wide contract, API, or build-integrity tests          | PR (`ci_pr`), Merge Queue (`ci_merge_queue`), Post-Merge (`ci_post_merge`) |
+| `ci:postmerge`                | Heavy, slow, integration, or end-to-end tests deferred from PRs | Post-Merge (`ci_post_merge`) & Release Branch PRs only                     |
+| `manual`                      | Bazel built-in tag for tests only run explicitly by target path | Never run via `//...`                                                      |
+
+### `.bazelrc` Configurations
+
+```text
+# CI phase test filtering
+test:ci_pr --test_tag_filters=-ci:postmerge,-manual
+test:ci_merge_queue --test_tag_filters=ci:merge_queue,-manual
+coverage:ci_post_merge --test_tag_filters=-manual
+```
+
+### Usage in Rules & Macros
+
+- `js/ts_test.bzl` accepts an optional `tags = []` argument on `ts_test(...)` and forwards it to `js_test(...)`.
+- Standard Bazel `*_test` rules (`java_test`, `sh_test`, `py_test`, etc.) use the same `tags = [...]` attribute directly.
+- At least one fast contract test (e.g., `//js/check_all_green:green_checker_test`) carries `tags = ["ci:merge_queue"]` so `bazel test --config=ci_merge_queue //...` always matches at least one target and does not exit with Bazel's code `4` (no tests found).
+
+---
+
+## 5. Stage 1 Technical Details: Pre-Merge PR (`ci-pr.yml`)
+
+### Triggers & Concurrency
+
+- Triggers on `pull_request` (all branches, ignoring `deployment/halt_deployment_marker`; types: `opened`, `synchronize`, `reopened`, `labeled`, `unlabeled`).
+- Concurrency group: `ci-pr-${{ github.event.pull_request.number }}` with `cancel-in-progress: true` so new pushes cancel superseded PR runs immediately.
+
+### Affected-Scope Detection (`scripts/ci/detect_affected_scope.py`)
+
+A lightweight `detect-scope` job computes changed files between `base.sha` and `head.sha` and produces:
+
+| Output                     | Trigger Conditions                                                                                                                              |
+| :------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_bazel`                | Always `true` (fast with Hermetiq + disk cache; enforces `format.check`, `actionlint`, `//js/checkers`, and `bazel test --config=ci_pr //...`). |
+| `run_android_static`       | Any change under `ime/`, `api/`, `addons/`, `buildSrc/`, `gradle/`, `*.gradle*`, `scripts/ci/`, or `settings.gradle`.                           |
+| `run_lint_debug`           | Any change under `ime/`, `api/`, `addons/`, `buildSrc/`, `gradle/`, `*.gradle*`.                                                                |
+| `test_shards` (JSON array) | Mapped from changed paths (see below).                                                                                                          |
+| `is_release_branch`        | `true` if `github.base_ref` matches `release-branch-*-v*.*-r*`.                                                                                 |
+
+**Shard Mapping Rules for `test_shards`**:
+
+1. If PR has label `ci:full` or `is_release_branch == true` → full verification suite.
+2. If any root/shared build file changed (`build.gradle`, `settings.gradle`, `gradle/**`, `buildSrc/**`, `scripts/modules_sharder.py`, `.github/workflows/ci-pr.yml`) → `["non_app", "app", "addons_0", "addons_1", "addons_2"]`.
+3. If `api/**` or `ime/**` (outside `ime/app/`) changed → add `"non_app"` and `"app"`.
+4. If `ime/app/**` changed → add `"app"`.
+5. If `addons/base/**` changed → add `"addons_0"`, `"addons_1"`, `"addons_2"`.
+6. If `addons/languages/<pack>/**`, `addons/themes/<pack>/**`, or `addons/quicktexts/<pack>/**` changed → compute the exact shard (`addons_0`, `addons_1`, or `addons_2`) using the same deterministic modulo-3 assignment as `scripts/modules_sharder.py`.
+7. If only docs/Bazel/JS files changed → `[]` (Gradle test matrix job is skipped cleanly).
+
+### Aggregate Gate (`pr-all-green`)
+
+- Depends on all Stage 1 jobs (`if: always()`).
+- Runs `bazel run //js/check_all_green`, which treats `success` and `skipped` as passing and fails on `failure` or `cancelled`.
+- Exposes a single stable required check (`pr-all-green`) to GitHub Rulesets regardless of which affected shards ran.
+
+---
+
+## 6. Stage 2 Technical Details: Merge Queue (`ci-merge-queue.yml`)
+
+### Mechanism: GitHub Native Merge Queue
+
+- Trigger:
+  ```yaml
+  on:
+    merge_group:
+      types: [checks_requested]
+  ```
+- GitHub creates a speculative merge commit (`gh-readonly-queue/main/pr-<NUMBER>-<SHA>`) combining `main` with queued PR(s), catching git merge conflicts before CI starts.
+- **PR Stays Open on Failure**: In GitHub's native Merge Queue, a PR is never closed until the merge group passes. If `merge-queue-all-green` fails or a conflict occurs, GitHub evicts the PR from the queue and keeps it **open** so the author can fix and re-enqueue.
+
+### Jobs in `ci-merge-queue.yml`
+
+1. **`bazel-build`**:
+   - Runs `bazel build //...`, `bazel test --config=ci_merge_queue //...`, `bazel run //tools:format.check`, and `actionlint`.
+2. **`android-compile`**:
+   - Uses `.github/actions/setup-android-gradle` (JDK 21, Android SDK, NDK, Gradle cache).
+   - Runs repo-wide compilation and debug assembly without executing Robolectric or release R8 bundling:
+     - `./gradlew --stacktrace compileDebugJavaWithJavac compileDebugUnitTestJavaWithJavac :ime:app:assembleDebug :api:assembleDebug :addons:base:assembleDebug`
+3. **`merge-queue-all-green`**:
+   - Aggregate gate via `//js/check_all_green`. Required status check for the `main` Ruleset merge queue.
+
+### Eviction Notification
+
+- When `merge-queue-all-green` fails on a `merge_group` run, a failure-handler step extracts the PR number(s) from the merge group ref/commits, adds the `merge-queue-failed` label (automatically cleared on the next `synchronize` event in `ci-pr.yml`), and posts a comment confirming the PR was evicted and remains **open**, with a direct link to the failed run.
+
+---
+
+## 7. Stage 3 & Stage 4 Technical Details: Post-Merge (`ci-post-merge.yml`) & CD (`deploy.yml`)
+
+### Triggers & Concurrency
+
+- Triggers on `push` to `main` and `release-branch-*-v*.*-r*` (ignoring `deployment/halt_deployment_marker`), plus `workflow_dispatch`.
+- **No `cancel-in-progress`**: Every push to `main` completes verification so any failing commit is accurately identified and recovered rather than silently cancelled by a subsequent merge.
+
+### Jobs in `ci-post-merge.yml`
+
+1. `bazel` — `query`, `build`, `bazel coverage --config=ci_post_merge --build_tests_only //...`, `//js/checkers`, `actionlint`, `//tools:format.check`, binary smoke tests (`-h`), and Codecov upload (`tooling-unit-test`).
+2. `static-checks` — `generatePacksMarkDown`, `./gradlew tasks`, `checkstyleMain`, checkstyle report upload.
+3. `linters` — all 4 variants (`lintDebug`, `lintCanary`, `lintRelease`, `lintAllAddOns`), OOM check, lint report upload.
+4. `robolectric-jars` — cache/download Robolectric jars.
+5. `tests` — full 7-shard matrix (`addons_0`, `addons_1`, `addons_2`, `app`, `app_all_sdks`, `app_all_addons`, `non_app`) with Jacoco coverage, Codecov upload (`android-unit-test`), and test report artifacts.
+6. `deploy-dry-run` — full 4-shard matrix (`binaries_0`, `binaries_1`, `binaries_2`, `app`) with ImageMagick logos, `assembleRelease`, `bundleRelease`, `signDebugBundle`, `generateReleasePlayResources`, and canary builds.
+7. `post-merge-all-green` — aggregate gate (`//js/check_all_green`).
+8. `deploy-request` (`needs: [post-merge-all-green]`, `if: github.event_name == 'push'`) — invokes `./.github/actions/deploy-request` (`deploy_mode: force_new`), emitting GitHub Deployments that trigger `.github/workflows/deploy.yml`.
+9. `merge-to-main` (`needs: [post-merge-all-green]`, `if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release-branch-')`) — merges release branch commits back to `main` via bot PR.
+
+---
+
+## 8. Automated Post-Merge Failure Recovery (`ci-post-merge-recovery.yml`)
+
+### Trigger & Guardrails
+
+- Triggered by `workflow_run` on `ci-post-merge` completion when:
+  - `github.event.workflow_run.conclusion == 'failure'`
+  - `github.event.workflow_run.head_branch == 'main'`
+  - `github.event.workflow_run.event == 'push'`
+
+### Step 0: Automatic Single Retry (Flake Filter)
+
+- If `github.event.workflow_run.run_attempt == 1`, calls `POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs` using `BOT_MASTER_RW_GITHUB_TOKEN` and exits.
+- If the retry passes, `deploy-request` executes normally and no recovery PRs are opened.
+- If `run_attempt >= 2` and still failing, proceeds to triage and parallel recovery.
+
+### Loop & Deduplication Guardrails
+
+A `retry-or-triage` job inspects the failing commit (`head_sha`):
+
+1. **Revert/Bot Loop Guard**: If the failing commit message starts with `Revert "` or originates from a recovery bot branch (`bot-pr/ci-revert-` / `bot-pr/ci-fix-forward-`), recovery stops immediately and files a high-priority GitHub Issue (`ci-failure`, `post-merge`, `needs-human`).
+2. **Idempotency Guard**: Skips creating a duplicate Revert PR or Fix-Forward PR if an open PR already exists for `bot-pr/ci-revert-<short-sha>` or `bot-pr/ci-fix-forward-<short-sha>`.
+
+### Track A: Auto-Revert PR (`auto-revert`)
+
+Runs in parallel with Track B:
+
+1. Checks out `main` (`fetch-depth: 0`) and creates `bot-pr/ci-revert-<short-sha>`.
+2. Runs `scripts/ci/ci_auto_revert.sh <failing_sha>`:
+   - Uses `git revert -m 1 --no-edit <sha>` for merge commits and `git revert --no-edit <sha>` for regular commits.
+   - **Clean revert**: pushes branch and opens a PR targeting `main` titled `Revert "<original subject>" (post-merge CI failure)` with links to the failed run, failing jobs, and original PR/commit, requesting review from `@AnySoftKeyboard/maintainers` (labels: `ci-revert`, `post-merge`). Opened for human review/approval; never auto-merged.
+   - **Conflict fallback (Gemini CLI Agent)**: If `git revert` hits merge conflicts, invokes `google-github-actions/run-gemini-cli` with `.github/prompts/resolve-revert-conflict.md` to resolve conflicts while preserving subsequent commits, run `git revert --continue --no-edit`, format, and compile-check. Opens the Revert PR with label `agent-resolved-revert` for careful human review, or files a GitHub Issue (`ci-failure`, `revert-conflict`) if unable to resolve safely.
+
+### Track B: Fix-Forward PR or Root-Cause Issue (`fix-forward`)
+
+Runs in parallel with Track A:
+
+1. **Collect Failure Context (`scripts/ci/ci_collect_failure_context.sh`)**:
+   - Collects failed job metadata, truncated failed job logs (`gh run view <run_id> --log-failed`), uploaded test/lint/checkstyle artifacts, and `git show <failing_sha>` into `scratch/ci_failure_context/`.
+2. **Invoke Gemini CLI Agent (`google-github-actions/run-gemini-cli`)**:
+   - On branch `bot-pr/ci-fix-forward-<short-sha>`, runs with `.github/prompts/fix-forward-post-merge.md` to read `AGENTS.md` and failure context, identify root cause, implement a minimal fix, verify locally with the failing Gradle/Bazel command + `bazel run //:format`, and emit `scratch/fix_forward_result.json`:
+     ```json
+     {
+       "status": "fixed" | "unfixed",
+       "summary": "Short one-line summary",
+       "root_cause": "Detailed markdown root-cause analysis",
+       "changes_made": "What was changed and why (or what was attempted)",
+       "verification": "Commands run and their outcomes",
+       "failure_reason": "Why it could not be fixed (when status is unfixed)"
+     }
+     ```
+3. **Outcome Handling**:
+   - **`status == "fixed"` with verified diff**: Commits (`[LLM] Fix post-merge CI failure in <short-sha>`), pushes, and opens a Fix-Forward PR (`ci-fix-forward`, `post-merge`) cross-linking the companion Revert PR so maintainers can merge whichever option they prefer.
+   - **`status == "unfixed"` (or agent error / no verified diff)**: Files a GitHub Issue (`ci-failure`, `post-merge`, `automated-rca`) containing the failing SHA, original PR link, failed workflow run URL, root-cause analysis, attempted fixes, why it failed to fix, and a link to the companion Revert PR.
+
+---
+
+## 9. Shared Infrastructure, Secrets & Permissions
+
+### Shared Composite Action: `.github/actions/setup-android-gradle`
+
+Encapsulates Java 21 (Temurin), `android-actions/setup-android@v4`, NDK `29.0.14206865`, `gradle/actions/setup-gradle@v5`, `./scripts/ci/ci_setup.sh`, and optional ImageMagick installation (`install-imagemagick` input) so all Android jobs across PR, Merge Queue, Post-Merge, and Recovery share a single setup definition.
+
+### Secrets
+
+| Secret                          | Used By                                 | Purpose                                                                                           |
+| :------------------------------ | :-------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| `HERMETIQ_CRED_HELPER`          | PR, Merge Queue, Post-Merge             | Bazel remote/hermetic cache authentication                                                        |
+| `BOT_MASTER_RW_GITHUB_TOKEN`    | Post-Merge, Recovery                    | `deploy-request`, `merge-to-main`, rerunning failed jobs, opening Revert/Fix-Forward PRs & Issues |
+| `BOT_MASTER_RW_GITHUB_USERNAME` | Post-Merge                              | `deploy-request`                                                                                  |
+| `GEMINI_API_KEY`                | Recovery (`ci-post-merge-recovery.yml`) | Authentication for `google-github-actions/run-gemini-cli`                                         |
+
+### Least-Privilege Workflow Permissions
+
+- `ci-pr.yml`: `contents: read`, `pull-requests: write` (to clear stale `merge-queue-failed` labels on `synchronize`).
+- `ci-merge-queue.yml`: `contents: read`, `pull-requests: write` (for eviction comment/label).
+- `ci-post-merge.yml`: `contents: read` (elevated operations use `BOT_MASTER_RW_GITHUB_TOKEN` only in `deploy-request` and `merge-to-main`).
+- `ci-post-merge-recovery.yml`: `contents: write`, `pull-requests: write`, `issues: write`, `actions: write`.
+
+---
+
+## 10. GitHub Repository Rulesets
+
+1. **Ruleset: `main` Branch Protection + Merge Queue**
+   - Target: Default branch (`main`).
+   - Require a pull request with required approvals before merging.
+   - **Require merge queue**:
+     - Build concurrency: `5`.
+     - PRs per merge group: `1` to `5`.
+     - Status check timeout: `30 minutes`.
+   - **Required status checks**:
+     - `pr-all-green` (from `ci-pr.yml`)
+     - `merge-queue-all-green` (from `ci-merge-queue.yml`)
+2. **Ruleset: Release Branches (`release-branch-*-v*.*-r*`)**
+   - Target: `refs/heads/release-branch-*-v*.*-r*`.
+   - Require a pull request with required approvals before merging.
+   - **Required status check**: `pr-all-green` (executes full verification suite on release-branch PRs).
+   - No merge queue.
