@@ -99,6 +99,7 @@ class DetectAffectedScopeTest(unittest.TestCase):
         for path in (
             "build.gradle",
             "settings.gradle",
+            "gradle.properties",
             "gradle/libs.versions.toml",
             "buildSrc/src/main/groovy/Plugin.groovy",
             "scripts/modules_sharder.py",
@@ -112,6 +113,30 @@ class DetectAffectedScopeTest(unittest.TestCase):
                     json.loads(str(result["test_shards"])),
                     ["non_app", "app", "addons_0", "addons_1", "addons_2"],
                 )
+
+    def test_module_gradle_files_route_only_to_owning_shard(self) -> None:
+        app_result = detect_affected_scope.detect_scope(["ime/app/build.gradle"], "main", [], self.shard_map)
+        self.assertEqual(app_result["run_android_static"], "true")
+        self.assertEqual(app_result["run_lint_debug"], "true")
+        self.assertEqual(json.loads(str(app_result["test_shards"])), ["app"])
+
+        pack_result = detect_affected_scope.detect_scope(
+            ["addons/languages/french/pack/build.gradle"], "main", [], self.shard_map
+        )
+        self.assertEqual(json.loads(str(pack_result["test_shards"])), ["addons_1"])
+
+    def test_discover_addon_packs_sorts_prefix_names_in_tree_order(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            (tmp / "settings.gradle").write_text(
+                "include ':addons:languages:foo2:pack', ':addons:languages:foo2:apk'\n"
+                "include ':addons:languages:foo:pack', ':addons:languages:foo:apk'\n",
+                encoding="utf-8",
+            )
+            (tmp / "addons/languages/foo/apk/src").mkdir(parents=True)
+            (tmp / "addons/languages/foo2/apk/src").mkdir(parents=True)
+            packs = detect_affected_scope.discover_addon_packs_from_settings(tmp)
+            self.assertEqual(packs, [":addons:languages:foo", ":addons:languages:foo2"])
 
     def test_ci_full_label_forces_all_shards(self) -> None:
         result = detect_affected_scope.detect_scope(["README.md"], "main", ["enhancement", "ci:full"], self.shard_map)

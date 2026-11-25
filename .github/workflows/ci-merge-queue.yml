@@ -40,6 +40,8 @@ jobs:
       - name: Compile and assemble debug targets
         run: |
           ./gradlew --stacktrace \
+            compileJava \
+            compileTestJava \
             compileDebugJavaWithJavac \
             compileDebugUnitTestJavaWithJavac \
             :ime:app:assembleDebug \
@@ -75,6 +77,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REF_NAME: ${{ github.ref_name }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPO: ${{ github.repository }}
         run: |
@@ -82,8 +85,14 @@ jobs:
           if [[ "${REF_NAME}" =~ pr-([0-9]+)- ]]; then
             PR_NUMBERS="${BASH_REMATCH[1]}"
           fi
-          # Also scan recent merge commits in case multiple PRs were batched in this merge group.
-          COMMIT_PRS=$(git log -n 10 --pretty=format:%s | grep -oE '#[0-9]+' | tr -d '#' || true)
+          # Only scan commits introduced in this merge group (bounded by merge_group.base_sha..HEAD).
+          COMMIT_PRS=""
+          if [[ -n "${BASE_SHA}" ]]; then
+            git fetch --no-tags --depth=50 origin "${BASE_SHA}" >/dev/null 2>&1 || true
+            if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              COMMIT_PRS=$(git log "${BASE_SHA}..HEAD" --pretty=format:%s | grep -oE '#[0-9]+' | tr -d '#' || true)
+            fi
+          fi
           ALL_PRS=$(printf '%s\n%s\n' "${PR_NUMBERS}" "${COMMIT_PRS}" | grep -E '^[0-9]+$' | sort -u)
           for PR_NUM in ${ALL_PRS}; do
             gh pr edit "${PR_NUM}" --repo "${REPO}" --add-label "merge-queue-failed" || true

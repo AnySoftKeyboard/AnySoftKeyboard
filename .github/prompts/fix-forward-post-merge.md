@@ -17,7 +17,7 @@ A post-merge CI check (`ci-post-merge`) failed on `main`. You are on branch `bot
      a. Implement the minimal fix.
      b. Run `bazel run //:format`.
      c. Locally run the specific failing Gradle or Bazel command(s) to verify the fix passes!
-     d. Do **not** commit or push — the workflow handles committing and opening the PR if `git status --porcelain` shows verified tracked changes.
+     d. Do **not** commit or push — the workflow handles committing and opening the PR if verified changes exist. Ensure any temporary files remain inside `scratch/` and leave no stray untracked artifacts in the repo root.
      e. Write `scratch/fix_forward_result.json` with `"status": "fixed"`.
    - If NO (the failure is architectural, ambiguous, requires new dependencies/secrets, or verification still fails):
      a. Revert any experimental edits (`git checkout -- .`).

@@ -42,14 +42,21 @@ jobs:
             --remove-label "merge-queue-failed" || true
       - name: Compute affected scope
         id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.base_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
-          git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" > "${{ runner.temp }}/changed_files.txt"
+          if ! git diff --name-only "${BASE_SHA}...${HEAD_SHA}" > "${{ runner.temp }}/changed_files.txt"; then
+            git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" > "${{ runner.temp }}/changed_files.txt"
+          fi
           echo "Changed files:"
           cat "${{ runner.temp }}/changed_files.txt"
           python3 scripts/ci/detect_affected_scope.py \
             --changed-files-file "${{ runner.temp }}/changed_files.txt" \
-            --base-ref "${{ github.base_ref }}" \
-            --labels "${{ join(github.event.pull_request.labels.*.name, ',') }}" \
+            --base-ref "${BASE_REF}" \
+            --labels "${LABELS}" \
             --github-output "${GITHUB_OUTPUT}"
   bazel:
     needs: [detect-scope]

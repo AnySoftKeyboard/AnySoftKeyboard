@@ -63,11 +63,12 @@ jobs:
              [[ "${ASSOC_PRS}" == *"bot-pr/ci-revert-"* ]] || \
              [[ "${ASSOC_PRS}" == *"bot-pr/ci-fix-forward-"* ]]; then
             echo "Loop guard triggered for ${HEAD_SHA} (${COMMIT_SUBJECT}). Filing human-intervention issue."
-            gh issue create \
-              --repo "${REPO}" \
-              --title "[CI Recovery Halted] Post-merge failure on recovery commit ${SHORT_SHA}" \
-              --label "ci-failure,post-merge,needs-human" \
-              --body "$(cat <<EOF
+            LOOP_LABELS="ci-failure,post-merge,needs-human"
+            IFS=',' read -ra _LBLS <<< "${LOOP_LABELS}"
+            for _lbl in "${_LBLS[@]}"; do
+              gh label create "${_lbl}" --repo "${REPO}" --description "CI/CD pipeline automation label" >/dev/null 2>&1 || true
+            done
+            LOOP_BODY=$(cat <<EOF
           Automated post-merge recovery halted because the failing commit \`${HEAD_SHA}\` appears to be a revert or automated recovery commit.
 
           - **Commit**: \`${HEAD_SHA}\` (\`${COMMIT_SUBJECT}\`, author: \`${COMMIT_AUTHOR}\`)
@@ -76,7 +77,16 @@ jobs:
 
           Please investigate manually.
           EOF
-          )"
+          )
+            gh issue create \
+              --repo "${REPO}" \
+              --title "[CI Recovery Halted] Post-merge failure on recovery commit ${SHORT_SHA}" \
+              --label "${LOOP_LABELS}" \
+              --body "${LOOP_BODY}" || \
+            gh issue create \
+              --repo "${REPO}" \
+              --title "[CI Recovery Halted] Post-merge failure on recovery commit ${SHORT_SHA}" \
+              --body "${LOOP_BODY}"
             echo "action=loop_halted" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
@@ -150,6 +160,7 @@ jobs:
         uses: ./.github/actions/setup-android-gradle
       - name: Resolve revert conflicts with Gemini CLI
         if: steps.revert.outputs.exit_code == '2'
+        continue-on-error: true
         uses: google-github-actions/run-gemini-cli@v0.1.22
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
@@ -175,12 +186,20 @@ jobs:
           REVERT_RC: ${{ steps.revert.outputs.exit_code }}
           REVERT_BRANCH: ${{ steps.revert.outputs.revert_branch }}
         run: |
+          ensure_labels() {
+            local csv="$1"
+            IFS=',' read -ra lbls <<< "${csv}"
+            for lbl in "${lbls[@]}"; do
+              gh label create "${lbl}" --repo "${REPO}" --description "CI/CD pipeline automation label" >/dev/null 2>&1 || true
+            done
+          }
+
           LABELS="ci-revert,post-merge"
           EXTRA_NOTE=""
 
           if [[ "${REVERT_RC}" == "2" ]]; then
             STATUS="failed"
-            DETAILS="No scratch/revert_result.json produced."
+            DETAILS="No scratch/revert_result.json produced (or agent exited early)."
             if [[ -f scratch/revert_result.json ]]; then
               STATUS=$(jq -r '.status // "failed"' scratch/revert_result.json)
               DETAILS=$(jq -r '.details // ""' scratch/revert_result.json)
@@ -189,11 +208,9 @@ jobs:
             AHEAD=$(git rev-list --count "origin/main..HEAD" || echo "0")
 
             if [[ "${STATUS}" != "resolved" ]] || [[ -n "${UNMERGED}" ]] || [[ "${AHEAD}" -eq 0 ]]; then
-              gh issue create \
-                --repo "${REPO}" \
-                --title "[CI Recovery] Revert conflict for ${SHORT_SHA}: ${COMMIT_SUBJECT}" \
-                --label "ci-failure,revert-conflict,post-merge" \
-                --body "$(cat <<EOF
+              CONFLICT_LABELS="ci-failure,revert-conflict,post-merge"
+              ensure_labels "${CONFLICT_LABELS}"
+              ISSUE_BODY=$(cat <<EOF
           Post-merge CI failed on \`main\` for commit \`${FAILING_SHA}\`, and automated \`git revert\` encountered merge conflicts that could not be resolved safely.
 
           - **Failing Commit**: \`${FAILING_SHA}\` (\`${COMMIT_SUBJECT}\`)
@@ -201,7 +218,16 @@ jobs:
           - **Agent Details**:
           ${DETAILS}
           EOF
-          )"
+          )
+              gh issue create \
+                --repo "${REPO}" \
+                --title "[CI Recovery] Revert conflict for ${SHORT_SHA}: ${COMMIT_SUBJECT}" \
+                --label "${CONFLICT_LABELS}" \
+                --body "${ISSUE_BODY}" || \
+              gh issue create \
+                --repo "${REPO}" \
+                --title "[CI Recovery] Revert conflict for ${SHORT_SHA}: ${COMMIT_SUBJECT}" \
+                --body "${ISSUE_BODY}"
               exit 0
             fi
             LABELS="ci-revert,post-merge,agent-resolved-revert"
@@ -230,6 +256,7 @@ jobs:
           EOF
           )
 
+          ensure_labels "${LABELS}"
           gh pr create \
             --repo "${REPO}" \
             --base main \
@@ -244,7 +271,13 @@ jobs:
             --head "${REVERT_BRANCH}" \
             --title "Revert \"${COMMIT_SUBJECT}\" (post-merge CI failure)" \
             --body "${PR_BODY}" \
-            --label "${LABELS}"
+            --label "${LABELS}" || \
+          gh pr create \
+            --repo "${REPO}" \
+            --base main \
+            --head "${REVERT_BRANCH}" \
+            --title "Revert \"${COMMIT_SUBJECT}\" (post-merge CI failure)" \
+            --body "${PR_BODY}"
   fix-forward:
     needs: [retry-or-triage]
     if: >-
@@ -329,11 +362,34 @@ jobs:
           ORIG_PR_URL=$(gh api "repos/${REPO}/commits/${FAILING_SHA}/pulls" --jq '.[0].html_url // ""' || true)
           REVERT_PR_URL=$(gh pr list --repo "${REPO}" --state open --head "bot-pr/ci-revert-${SHORT_SHA}" --json url --jq '.[0].url // ""' || true)
 
-          rm -rf .gemini
-          CHANGED_FILES=$(git status --porcelain)
+          ensure_labels() {
+            local csv="$1"
+            IFS=',' read -ra lbls <<< "${csv}"
+            for lbl in "${lbls[@]}"; do
+              gh label create "${lbl}" --repo "${REPO}" --description "CI/CD pipeline automation label" >/dev/null 2>&1 || true
+            done
+          }
 
-          if [[ "${STATUS}" == "fixed" ]] && [[ -n "${CHANGED_FILES}" ]]; then
-            git add -A
+          rm -rf .gemini
+          echo "Working tree status before staging:"
+          git status --porcelain
+
+          STAGED_DIFF="false"
+          if [[ "${STATUS}" == "fixed" ]]; then
+            git add -u
+            while IFS= read -r untracked; do
+              [[ -z "${untracked}" ]] && continue
+              case "${untracked}" in
+                .*|*.log|*.tmp|*.bak|*.hprof|collected_reports/*) continue ;;
+                *) git add -- "${untracked}" ;;
+              esac
+            done < <(git ls-files --others --exclude-standard)
+            if ! git diff --cached --quiet; then
+              STAGED_DIFF="true"
+            fi
+          fi
+
+          if [[ "${STATUS}" == "fixed" ]] && [[ "${STAGED_DIFF}" == "true" ]]; then
             git commit -m "[LLM] Fix post-merge CI failure in ${SHORT_SHA}" \
               -m "Addresses post-merge CI failure on ${FAILING_SHA} (${RUN_URL}). ${SUMMARY}"
             git push --force-with-lease origin "${FIX_BRANCH}"
@@ -356,13 +412,15 @@ jobs:
           EOF
           )
 
+            FIX_LABELS="ci-fix-forward,post-merge"
+            ensure_labels "${FIX_LABELS}"
             gh pr create \
               --repo "${REPO}" \
               --base main \
               --head "${FIX_BRANCH}" \
               --title "[LLM] Fix post-merge CI failure in ${SHORT_SHA}: ${SUMMARY}" \
               --body "${PR_BODY}" \
-              --label "ci-fix-forward,post-merge" \
+              --label "${FIX_LABELS}" \
               --reviewer "AnySoftKeyboard/maintainers" || \
             gh pr create \
               --repo "${REPO}" \
@@ -370,7 +428,13 @@ jobs:
               --head "${FIX_BRANCH}" \
               --title "[LLM] Fix post-merge CI failure in ${SHORT_SHA}: ${SUMMARY}" \
               --body "${PR_BODY}" \
-              --label "ci-fix-forward,post-merge"
+              --label "${FIX_LABELS}" || \
+            gh pr create \
+              --repo "${REPO}" \
+              --base main \
+              --head "${FIX_BRANCH}" \
+              --title "[LLM] Fix post-merge CI failure in ${SHORT_SHA}: ${SUMMARY}" \
+              --body "${PR_BODY}"
           else
             ISSUE_BODY=$(cat <<EOF
           Automated fix-forward could not safely resolve the post-merge CI failure on \`${FAILING_SHA}\` (\`${COMMIT_SUBJECT}\`).
@@ -392,9 +456,15 @@ jobs:
           EOF
           )
 
+            RCA_LABELS="ci-failure,post-merge,automated-rca"
+            ensure_labels "${RCA_LABELS}"
             gh issue create \
               --repo "${REPO}" \
               --title "[CI RCA] Post-merge failure in ${SHORT_SHA}: ${SUMMARY}" \
-              --label "ci-failure,post-merge,automated-rca" \
+              --label "${RCA_LABELS}" \
+              --body "${ISSUE_BODY}" || \
+            gh issue create \
+              --repo "${REPO}" \
+              --title "[CI RCA] Post-merge failure in ${SHORT_SHA}: ${SUMMARY}" \
               --body "${ISSUE_BODY}"
           fi

@@ -51,6 +51,10 @@ def _is_gradle_file(path: str) -> bool:
     return ".gradle" in basename
 
 
+def _is_root_gradle_file(path: str) -> bool:
+    return "/" not in path and (_is_gradle_file(path) or path == "gradle.properties")
+
+
 def discover_addon_packs_from_settings(root_dir: Path) -> List[str]:
     """Discover addon pack module prefixes (e.g. ':addons:languages:arabic') in Gradle project order."""
     settings_path = root_dir / "settings.gradle"
@@ -67,7 +71,7 @@ def discover_addon_packs_from_settings(root_dir: Path) -> List[str]:
             modules.add(match)
 
     packs: List[str] = []
-    for module in sorted(modules):
+    for module in modules:
         if (
             module.startswith(":addons:")
             and module.endswith(":apk")
@@ -76,6 +80,8 @@ def discover_addon_packs_from_settings(root_dir: Path) -> List[str]:
             src_dir = root_dir / module[1:].replace(":", "/") / "src"
             if src_dir.is_dir():
                 packs.append(module[:-4])
+    # Sort by path segments so Gradle tree order matches `./gradlew projects` even for prefix names.
+    packs.sort(key=lambda pack: tuple(pack.split(":")))
     return packs
 
 
@@ -148,15 +154,18 @@ def detect_scope(
             if path.startswith(LINT_DEBUG_PREFIXES) or _is_gradle_file(path):
                 run_lint_debug = True
 
-            if path in ROOT_BUILD_OR_CI_EXACT or path.startswith(ROOT_BUILD_OR_CI_PREFIXES) or _is_gradle_file(path):
+            if path in ROOT_BUILD_OR_CI_EXACT or path.startswith(ROOT_BUILD_OR_CI_PREFIXES) or _is_root_gradle_file(path):
                 run_android_static = True
                 run_lint_debug = True
                 selected_shards.update(CANONICAL_SHARD_ORDER)
                 continue
 
-            if path.startswith("api/"):
+            if path.startswith("api/") or path.startswith("junit-sharding/"):
                 selected_shards.add("non_app")
-                selected_shards.add("app")
+                if path.startswith("api/"):
+                    selected_shards.add("app")
+                else:
+                    run_android_static = True
             elif path.startswith("ime/app/"):
                 selected_shards.add("app")
             elif path.startswith("ime/"):

@@ -64,7 +64,7 @@ You are implementing a new four-stage CI/CD pipeline with automated post-merge f
      test:ci_merge_queue --test_tag_filters=ci:merge_queue,-manual
      coverage:ci_post_merge --test_tag_filters=-manual
      ```
-   - Tag at least one fast repo-wide contract test (e.g., `//js/check_all_green:green_checker_test` in `js/check_all_green/BUILD.bazel`) with `tags = ["ci:merge_queue"]` so `bazel test --config=ci_merge_queue //...` always matches at least one target (avoiding Bazel exit code `4` for zero tests found).
+   - Tag at least one fast repo-wide contract test (e.g., `//js/check_all_green:green_checker_tests` in `js/check_all_green/BUILD.bazel`) with `tags = ["ci:merge_queue"]` so `bazel test --config=ci_merge_queue //...` always matches at least one target (avoiding Bazel exit code `4` for zero tests found).
    - Verify all three configs locally:
      - `bazel test --config=ci_pr //...`
      - `bazel test --config=ci_merge_queue //...`
@@ -85,10 +85,10 @@ You are implementing a new four-stage CI/CD pipeline with automated post-merge f
      - `force_full=true|false` (true if `ci:full` label present or `is_release_branch == true`)
      - `test_shards=<JSON array>` (subset of `["non_app", "app", "addons_0", "addons_1", "addons_2"]`)
      - `has_test_shards=true|false`
-   - Mapping rules (must match `docs/CICD.md` Section 4):
-     - Root build/CI files (`build.gradle`, `settings.gradle`, `gradle/`, `buildSrc/`, `scripts/modules_sharder.py`, `.github/workflows/ci-pr.yml`) -> all 5 fast shards (`["non_app", "app", "addons_0", "addons_1", "addons_2"]`), `run_android_static=true`, `run_lint_debug=true`.
-     - `api/**` or `ime/**` (excluding `ime/app/**`) -> `non_app`, `app`, `run_android_static=true`, `run_lint_debug=true`.
-     - `ime/app/**` -> `app`, `run_android_static=true`, `run_lint_debug=true`.
+   - Mapping rules (must match `docs/CICD.md` Section 5):
+     - Root build/CI files (root `*.gradle*`, `gradle.properties`, `gradle/`, `buildSrc/`, `scripts/modules_sharder.py`, `.github/workflows/ci-pr.yml`) -> all 5 fast shards (`["non_app", "app", "addons_0", "addons_1", "addons_2"]`), `run_android_static=true`, `run_lint_debug=true`.
+     - `api/**`, `junit-sharding/**`, or `ime/**` (excluding `ime/app/**`) -> `non_app` (plus `app` for `api/**` and `ime/**`), `run_android_static=true` (and `run_lint_debug=true` for `api/**` and `ime/**`).
+     - `ime/app/**` (including `ime/app/build.gradle`) -> `app`, `run_android_static=true`, `run_lint_debug=true`.
      - `addons/base/**` -> `addons_0`, `addons_1`, `addons_2`, `run_android_static=true`, `run_lint_debug=true`.
      - `addons/languages/<pack>/**`, `addons/themes/<pack>/**`, `addons/quicktexts/<pack>/**` -> compute the exact shard (`addons_0`, `addons_1`, or `addons_2`) matching `scripts/modules_sharder.py`'s modulo-3 algorithm, plus `run_android_static=true`, `run_lint_debug=true`.
      - Docs-only / JS-only / Bazel-only changes -> `test_shards=[]`, `has_test_shards=false`, `run_android_static=false`, `run_lint_debug=false`.
@@ -134,7 +134,7 @@ Create `.github/workflows/ci-pr.yml`:
      - Dynamic matrix: `shard_variant: ${{ fromJSON(needs.detect-scope.outputs.test_shards) }}`
      - Uses `./.github/actions/setup-android-gradle` and `./.github/actions/setup-robolectric`.
      - Runs `scripts/modules_sharder.py` with `tasks = testDebugUnitTest` (**no** `testDebugUnitTestCoverage`, **no** Codecov upload).
-     - For `shard_variant == 'app'`, passes `-PexcludeTestClasses="**/*AllSdkTest*"` (matching `checks.yml`).
+     - For `shard_variant == 'app'`, `scripts/modules_sharder.py` automatically appends `-PexcludeTestClasses="**/*AllSdkTest*"` (matching `checks.yml`).
      - Uploads test failure reports.
   7. `release-branch-extra-checks` (when `needs.detect-scope.outputs.is_release_branch == 'true'`):
      - Runs the additional checks required to keep release branches strictly gated pre-merge: `lintCanary`, `lintRelease`, `lintAllAddOns`, `app_all_sdks`, `app_all_addons`, and `deploy-dry-run` (or invoke a reusable workflow `.github/workflows/_full-verification.yml` so there is zero duplication between `ci-post-merge.yml` and release-branch PRs! **Prefer a reusable workflow `.github/workflows/_full-verification.yml`** to keep everything DRY).
@@ -202,7 +202,7 @@ Create `.github/workflows/ci-post-merge.yml` (and optionally `.github/workflows/
   ```
 - **No `cancel-in-progress`**.
 - **Jobs**:
-  - Port all full verification jobs from `.github/workflows/checks.yml` using `./.github/actions/setup-android-gradle`:
+  - Run all full verification jobs via reusable `.github/workflows/_full-verification.yml` (porting the 6 verification jobs from `.github/workflows/checks.yml` using `./.github/actions/setup-android-gradle`):
     - `bazel` (with `bazel coverage --config=ci_post_merge --build_tests_only //...`, binary smoke tests, Codecov `tooling-unit-test`)
     - `static-checks`
     - `linters` (all 4 variants + OOM log check + reports)

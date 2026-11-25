@@ -100,7 +100,7 @@ coverage:ci_post_merge --test_tag_filters=-manual
 
 - `js/ts_test.bzl` accepts an optional `tags = []` argument on `ts_test(...)` and forwards it to `js_test(...)`.
 - Standard Bazel `*_test` rules (`java_test`, `sh_test`, `py_test`, etc.) use the same `tags = [...]` attribute directly.
-- At least one fast contract test (e.g., `//js/check_all_green:green_checker_test`) carries `tags = ["ci:merge_queue"]` so `bazel test --config=ci_merge_queue //...` always matches at least one target and does not exit with Bazel's code `4` (no tests found).
+- At least one fast contract test (e.g., `//js/check_all_green:green_checker_tests`) carries `tags = ["ci:merge_queue"]` so `bazel test --config=ci_merge_queue //...` always matches at least one target and does not exit with Bazel's code `4` (no tests found).
 
 ---
 
@@ -113,24 +113,24 @@ coverage:ci_post_merge --test_tag_filters=-manual
 
 ### Affected-Scope Detection (`scripts/ci/detect_affected_scope.py`)
 
-A lightweight `detect-scope` job computes changed files between `base.sha` and `head.sha` and produces:
+A lightweight `detect-scope` job computes changed files using a three-dot merge-base diff (`base.sha...head.sha`) and produces:
 
-| Output                     | Trigger Conditions                                                                                                                              |
-| :------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run_bazel`                | Always `true` (fast with Hermetiq + disk cache; enforces `format.check`, `actionlint`, `//js/checkers`, and `bazel test --config=ci_pr //...`). |
-| `run_android_static`       | Any change under `ime/`, `api/`, `addons/`, `buildSrc/`, `gradle/`, `*.gradle*`, `scripts/ci/`, or `settings.gradle`.                           |
-| `run_lint_debug`           | Any change under `ime/`, `api/`, `addons/`, `buildSrc/`, `gradle/`, `*.gradle*`.                                                                |
-| `test_shards` (JSON array) | Mapped from changed paths (see below).                                                                                                          |
-| `is_release_branch`        | `true` if `github.base_ref` matches `release-branch-*-v*.*-r*`.                                                                                 |
+| Output                     | Trigger Conditions                                                                                                                                            |
+| :------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `run_bazel`                | Always `true` (fast with Hermetiq + disk cache; enforces `format.check`, `actionlint`, `//js/checkers`, and `bazel test --config=ci_pr //...`).               |
+| `run_android_static`       | Any change under `ime/`, `api/`, `addons/`, `buildSrc/`, `gradle/`, `*.gradle*`, `gradle.properties`, `junit-sharding/`, `scripts/ci/`, or `settings.gradle`. |
+| `run_lint_debug`           | Any change under `ime/`, `api/`, `addons/`, `buildSrc/`, `gradle/`, or `*.gradle*`.                                                                           |
+| `test_shards` (JSON array) | Mapped from changed paths (see below).                                                                                                                        |
+| `is_release_branch`        | `true` if `github.base_ref` matches `release-branch-*-v*.*-r*`.                                                                                               |
 
 **Shard Mapping Rules for `test_shards`**:
 
-1. If PR has label `ci:full` or `is_release_branch == true` → full verification suite.
-2. If any root/shared build file changed (`build.gradle`, `settings.gradle`, `gradle/**`, `buildSrc/**`, `scripts/modules_sharder.py`, `.github/workflows/ci-pr.yml`) → `["non_app", "app", "addons_0", "addons_1", "addons_2"]`.
-3. If `api/**` or `ime/**` (outside `ime/app/`) changed → add `"non_app"` and `"app"`.
-4. If `ime/app/**` changed → add `"app"`.
+1. If PR has label `ci:full` or `is_release_branch == true` → full verification suite (via reusable `.github/workflows/_full-verification.yml`).
+2. If any root/shared build file changed (root `*.gradle*`, `gradle.properties`, `gradle/**`, `buildSrc/**`, `scripts/modules_sharder.py`, `.github/workflows/ci-pr.yml`) → `["non_app", "app", "addons_0", "addons_1", "addons_2"]`.
+3. If `api/**` or `ime/**` (outside `ime/app/`) changed → add `"non_app"` and `"app"`. If `junit-sharding/**` changed → add `"non_app"`.
+4. If `ime/app/**` (including `ime/app/build.gradle`) changed → add `"app"`.
 5. If `addons/base/**` changed → add `"addons_0"`, `"addons_1"`, `"addons_2"`.
-6. If `addons/languages/<pack>/**`, `addons/themes/<pack>/**`, or `addons/quicktexts/<pack>/**` changed → compute the exact shard (`addons_0`, `addons_1`, or `addons_2`) using the same deterministic modulo-3 assignment as `scripts/modules_sharder.py`.
+6. If `addons/languages/<pack>/**`, `addons/themes/<pack>/**`, or `addons/quicktexts/<pack>/**` changed → compute the exact shard (`addons_0`, `addons_1`, or `addons_2`) using the same deterministic modulo-3 assignment as `scripts/modules_sharder.py` (`addons/languages/english/**`, which has no `:apk` module, maps to `"app"`).
 7. If only docs/Bazel/JS files changed → `[]` (Gradle test matrix job is skipped cleanly).
 
 ### Aggregate Gate (`pr-all-green`)
@@ -160,14 +160,14 @@ A lightweight `detect-scope` job computes changed files between `base.sha` and `
    - Runs `bazel build //...`, `bazel test --config=ci_merge_queue //...`, `bazel run //tools:format.check`, and `actionlint`.
 2. **`android-compile`**:
    - Uses `.github/actions/setup-android-gradle` (JDK 21, Android SDK, NDK, Gradle cache).
-   - Runs repo-wide compilation and debug assembly without executing Robolectric or release R8 bundling:
-     - `./gradlew --stacktrace compileDebugJavaWithJavac compileDebugUnitTestJavaWithJavac :ime:app:assembleDebug :api:assembleDebug :addons:base:assembleDebug`
+   - Runs repo-wide compilation (including pure-Java modules such as `:junit-sharding`) and debug assembly without executing Robolectric or release R8 bundling:
+     - `./gradlew --stacktrace compileJava compileTestJava compileDebugJavaWithJavac compileDebugUnitTestJavaWithJavac :ime:app:assembleDebug :api:assembleDebug :addons:base:assembleDebug`
 3. **`merge-queue-all-green`**:
    - Aggregate gate via `//js/check_all_green`. Required status check for the `main` Ruleset merge queue.
 
 ### Eviction Notification
 
-- When `merge-queue-all-green` fails on a `merge_group` run, a failure-handler step extracts the PR number(s) from the merge group ref/commits, adds the `merge-queue-failed` label (automatically cleared on the next `synchronize` event in `ci-pr.yml`), and posts a comment confirming the PR was evicted and remains **open**, with a direct link to the failed run.
+- When `merge-queue-all-green` fails on a `merge_group` run, a failure-handler step extracts the PR number(s) from `${{ github.ref_name }}` and commits bounded by `merge_group.base_sha..HEAD`, adds the `merge-queue-failed` label (automatically cleared on the next `synchronize` event in `ci-pr.yml`), and posts a comment confirming the PR was evicted and remains **open**, with a direct link to the failed run.
 
 ---
 
@@ -178,7 +178,9 @@ A lightweight `detect-scope` job computes changed files between `base.sha` and `
 - Triggers on `push` to `main` and `release-branch-*-v*.*-r*` (ignoring `deployment/halt_deployment_marker`), plus `workflow_dispatch`.
 - **No `cancel-in-progress`**: Every push to `main` completes verification so any failing commit is accurately identified and recovered rather than silently cancelled by a subsequent merge.
 
-### Jobs in `ci-post-merge.yml`
+### Jobs in `ci-post-merge.yml` (via reusable `.github/workflows/_full-verification.yml`)
+
+`ci-post-merge.yml` invokes `.github/workflows/_full-verification.yml` (shared with `ci:full` and release-branch PRs in `ci-pr.yml`), which runs:
 
 1. `bazel` — `query`, `build`, `bazel coverage --config=ci_post_merge --build_tests_only //...`, `//js/checkers`, `actionlint`, `//tools:format.check`, binary smoke tests (`-h`), and Codecov upload (`tooling-unit-test`).
 2. `static-checks` — `generatePacksMarkDown`, `./gradlew tasks`, `checkstyleMain`, checkstyle report upload.
@@ -186,9 +188,13 @@ A lightweight `detect-scope` job computes changed files between `base.sha` and `
 4. `robolectric-jars` — cache/download Robolectric jars.
 5. `tests` — full 7-shard matrix (`addons_0`, `addons_1`, `addons_2`, `app`, `app_all_sdks`, `app_all_addons`, `non_app`) with Jacoco coverage, Codecov upload (`android-unit-test`), and test report artifacts.
 6. `deploy-dry-run` — full 4-shard matrix (`binaries_0`, `binaries_1`, `binaries_2`, `app`) with ImageMagick logos, `assembleRelease`, `bundleRelease`, `signDebugBundle`, `generateReleasePlayResources`, and canary builds.
-7. `post-merge-all-green` — aggregate gate (`//js/check_all_green`).
-8. `deploy-request` (`needs: [post-merge-all-green]`, `if: github.event_name == 'push'`) — invokes `./.github/actions/deploy-request` (`deploy_mode: force_new`), emitting GitHub Deployments that trigger `.github/workflows/deploy.yml`.
-9. `merge-to-main` (`needs: [post-merge-all-green]`, `if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release-branch-')`) — merges release branch commits back to `main` via bot PR.
+7. `full-verification-all-green` — internal reusable-workflow gate (`//js/check_all_green`).
+
+`ci-post-merge.yml` then gates downstream CD steps on `post-merge-all-green`:
+
+8. `post-merge-all-green` — aggregate gate (`//js/check_all_green`) checking `full-verification`.
+9. `deploy-request` (`needs: [post-merge-all-green]`, `if: github.event_name == 'push'`) — invokes `./.github/actions/deploy-request` (`deploy_mode: force_new`), emitting GitHub Deployments that trigger `.github/workflows/deploy.yml`.
+10. `merge-to-main` (`needs: [post-merge-all-green]`, `if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release-branch-')`) — merges release branch commits back to `main` via bot PR.
 
 ---
 
@@ -269,6 +275,10 @@ Encapsulates Java 21 (Temurin), `android-actions/setup-android@v4`, NDK `29.0.14
 - `ci-merge-queue.yml`: `contents: read`, `pull-requests: write` (for eviction comment/label).
 - `ci-post-merge.yml`: `contents: read` (elevated operations use `BOT_MASTER_RW_GITHUB_TOKEN` only in `deploy-request` and `merge-to-main`).
 - `ci-post-merge-recovery.yml`: `contents: write`, `pull-requests: write`, `issues: write`, `actions: write`.
+
+### Required Repository Labels
+
+The workflows use (and `ci-post-merge-recovery.yml` creates best-effort if missing) these labels: `ci:full`, `merge-queue-failed`, `ci-revert`, `agent-resolved-revert`, `ci-fix-forward`, `ci-failure`, `post-merge`, `automated-rca`, `revert-conflict`, `needs-human`.
 
 ---
 

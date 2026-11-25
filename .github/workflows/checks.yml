@@ -315,7 +315,8 @@ jobs:
           cat "${{ runner.temp }}/needs_context.json"
           bazel run //js/check_all_green -- --github_event_file "${{ runner.temp }}/needs_context.json"
   deploy-request:
-    if: github.event_name == 'push'
+    # Disabled during shadow rollout; ci-post-merge.yml owns deploy-request.
+    if: false && github.event_name == 'push'
     needs: [all-green-requirement]
     runs-on: ubuntu-24.04
     steps:
@@ -327,7 +328,8 @@ jobs:
           refname: ${{ github.ref_name }}
           deploy_mode: force_new
   merge-to-main:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release-branch-')
+    # Disabled during shadow rollout; ci-post-merge.yml owns merge-to-main.
+    if: false && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release-branch-')
     needs: [all-green-requirement]
     runs-on: ubuntu-24.04
     steps:

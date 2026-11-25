@@ -253,7 +253,7 @@ jobs:
         run: |
           python3 scripts/modules_sharder.py /tmp/projects.lst "$PWD" ${{ matrix.actual_shard }} assembleCanary,bundleCanary,generateCanaryPlayResources /tmp/gradle.tasks_canary.lst
 
-          ./gradlew -PwithAutoVersioning -DdeployChannel=canart -PonlyPublishSupporting=canary \
+          ./gradlew -PwithAutoVersioning -DdeployChannel=canary -PonlyPublishSupporting=canary \
               $(cat /tmp/gradle.tasks_canary.lst)
       - name: fix-fs
         if: always()
