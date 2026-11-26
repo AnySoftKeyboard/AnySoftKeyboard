@@ -1,0 +1,56 @@
+---
+codecov:
+  require_ci_to_pass: yes
+coverage:
+  precision: 2
+  round: down
+  range: "68...100"
+  ignore:
+    - "bazel-*/**"
+    - "build/**"
+    - "**/build/**"
+    - "js/**/index.*"
+    - "**/generated/**"
+    - "ime/app/src/canary"
+    - "ime/app/src/test"
+    - "ime/app/src/main/java/com/anysoftkeyboard/ui/dev"
+    - "ime/app/src/main/java/android"
+    - "ime/app/src/main/java/com/google/android/voiceime"
+    - "ime/app/src/main/java/com/emtronics/dragsortrecycler/DragSortRecycler.java"
+  status:
+    default_rules:
+      flag_coverage_not_uploaded_behavior: pass
+    project:
+      default:
+        target: auto
+        threshold: 5%
+        base: auto
+        branches:
+          - main
+        if_not_found: success
+        if_ci_failed: error
+        only_pulls: false
+    patch:
+      default:
+        target: auto
+        threshold: 5%
+        base: auto
+        if_not_found: success
+        if_ci_failed: error
+flag_management:
+  default_rules:
+    carryforward: true
+flags:
+  tooling-unit-test:
+    carryforward: true
+  android-ime:
+    carryforward: true
+  android-addons:
+    carryforward: true
+  android-all-sdks:
+    carryforward: true
+  android-all-addons:
+    carryforward: true
+comment:
+  layout: "diff, files, flags"
+  behavior: default

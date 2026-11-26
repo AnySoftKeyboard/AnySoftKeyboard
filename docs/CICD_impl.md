@@ -22,6 +22,7 @@ You are implementing a new four-stage CI/CD pipeline with automated post-merge f
    - `scripts/modules_sharder.py`
    - `scripts/ci/ci_setup.sh`, `scripts/ci/ci_check.sh`, `scripts/ci/ci_check_lint.sh`, `scripts/ci/ci_fix_fs.sh`, `scripts/ci/ci_merge_to_default_branch.sh`
    - `js/check_all_green/index.ts`, `js/check_all_green/green_checker.ts` (and its `.test.ts` file)
+   - `codecov.yml` (and legacy `codecov_android.yml`, `codecov_bazel.yml`)
    - `.bazelrc` and `js/ts_test.bzl`
 3. **Hard Constraints**:
    - Do **not** add new 3rd-party npm/Gradle/Bazel dependencies without explicit user approval.
@@ -70,30 +71,15 @@ You are implementing a new four-stage CI/CD pipeline with automated post-merge f
      - `bazel test --config=ci_merge_queue //...`
      - `bazel coverage --config=ci_post_merge --build_tests_only //...`
 
-4. **Create `scripts/ci/detect_affected_scope.py` + unit tests (`scripts/ci/test_detect_affected_scope.py`)**:
-   - Inputs (CLI args):
-     - `--changed-files-file <path>` (newline-separated repo-relative file paths from `git diff --name-only`)
-     - `--projects-list <path>` (optional, or reuse `scripts/modules_sharder.py` pack-discovery/modulo-3 logic directly from `settings.gradle` so it works without even running `./gradlew projects`!)
-     - `--base-ref <branch>` (e.g. `main` or `release-branch-ime-v1.13-r2`)
-     - `--labels <comma-separated-labels>` (e.g. `ci:full`)
-     - `--github-output <path>` (writes `GITHUB_OUTPUT` key=value lines)
-   - Outputs written to `--github-output`:
-     - `run_bazel=true` (always `true`)
-     - `run_android_static=true|false`
-     - `run_lint_debug=true|false`
-     - `is_release_branch=true|false`
-     - `force_full=true|false` (true if `ci:full` label present or `is_release_branch == true`)
-     - `test_shards=<JSON array>` (subset of `["non_app", "app", "addons_0", "addons_1", "addons_2"]`)
-     - `has_test_shards=true|false`
-   - Mapping rules (must match `docs/CICD.md` Section 5):
-     - Root build/CI files (root `*.gradle*`, `gradle.properties`, `gradle/`, `buildSrc/`, `scripts/modules_sharder.py`, `.github/workflows/ci-pr.yml`) -> all 5 fast shards (`["non_app", "app", "addons_0", "addons_1", "addons_2"]`), `run_android_static=true`, `run_lint_debug=true`.
-     - `api/**`, `junit-sharding/**`, or `ime/**` (excluding `ime/app/**`) -> `non_app` (plus `app` for `api/**` and `ime/**`), `run_android_static=true` (and `run_lint_debug=true` for `api/**` and `ime/**`).
-     - `ime/app/**` (including `ime/app/build.gradle`) -> `app`, `run_android_static=true`, `run_lint_debug=true`.
-     - `addons/base/**` -> `addons_0`, `addons_1`, `addons_2`, `run_android_static=true`, `run_lint_debug=true`.
-     - `addons/languages/<pack>/**`, `addons/themes/<pack>/**`, `addons/quicktexts/<pack>/**` -> compute the exact shard (`addons_0`, `addons_1`, or `addons_2`) matching `scripts/modules_sharder.py`'s modulo-3 algorithm, plus `run_android_static=true`, `run_lint_debug=true`.
-     - Docs-only / JS-only / Bazel-only changes -> `test_shards=[]`, `has_test_shards=false`, `run_android_static=false`, `run_lint_debug=false`.
-   - Write thorough `unittest` tests in `scripts/ci/test_detect_affected_scope.py` covering every rule above plus edge cases (empty diff, multiple packs across shards, `ci:full` label, release branch base ref).
-   - Verify with `python3 -m unittest scripts/ci/test_detect_affected_scope.py`.
+4. **Create root `codecov.yml` with Carryforward Flags**:
+   - Configure `coverage.status.project` (`target: auto`, `threshold: 5%`, `base: auto`) and `coverage.status.patch` (`target: auto`, `if_not_found: success`) plus `flag_coverage_not_uploaded_behavior: pass`.
+   - Enable `carryforward: true` globally (`flag_management.default_rules.carryforward: true`) and explicitly for the five flags:
+     - `tooling-unit-test` (Bazel)
+     - `android-ime` (`app`, `non_app`)
+     - `android-addons` (`addons_0`, `addons_1`, `addons_2`)
+     - `android-all-sdks` (`app_all_sdks`)
+     - `android-all-addons` (`app_all_addons`)
+   - Keep `codecov_android.yml` and `codecov_bazel.yml` intact while legacy `checks.yml` remains in shadow mode.
 
 ---
 
@@ -107,37 +93,37 @@ Create `.github/workflows/ci-pr.yml`:
 - **Concurrency**:
   - `group: ci-pr-${{ github.event.pull_request.number }}`
   - `cancel-in-progress: true`
-- **Permissions**: `contents: read`, `pull-requests: write` (to clear stale `merge-queue-failed` label on `synchronize`).
+- **Permissions**: `contents: read`.
 - **Jobs**:
   1. `detect-scope`:
-     - Checks out with `fetch-depth: 0` (or uses `gh api` / `git fetch origin ${{ github.event.pull_request.base.sha }}` to compute changed files reliably even on large PRs).
-     - Runs `scripts/ci/detect_affected_scope.py`.
-     - On `synchronize`, removes `merge-queue-failed` label if present (ignore errors if label absent).
-     - Exposes all outputs.
+     - Runs only when `!startsWith(github.base_ref, 'release-branch-') && !contains(github.event.pull_request.labels.*.name, 'ci:full')`.
+     - Zero git checkout; calls `gh api --paginate "repos/${REPO}/pulls/${PR_NUM}/files"` (falling back to both buckets `true` if API fails or hits 3,000 files).
+     - Computes `run_ime`, `run_addons`, `has_android_changes`, and `test_shards` JSON array (`non_app`/`app` when `run_ime == true`, `addons_0/1/2` when `run_addons == true`).
   2. `bazel`:
-     - Runs `bazel query //...`, `bazel build //...`, `bazel test --config=ci_pr --build_tests_only //...` (fast, excludes `ci:postmerge`, no coverage/Codecov), `//js/checkers`, `actionlint`, `//tools:format.check`.
+     - Runs on normal PRs: `bazel query //...`, `bazel build //...`, `bazel coverage --config=ci_pr --build_tests_only //...` (fast, excludes `ci:postmerge`), `//js/checkers`, `actionlint`, `//tools:format.check`, and uploads Codecov flag `tooling-unit-test` with `codecov.yml`.
   3. `static-checks`:
      - `needs: [detect-scope]`
-     - `if: needs.detect-scope.outputs.run_android_static == 'true'`
+     - `if: needs.detect-scope.outputs.has_android_changes == 'true'`
      - Uses `./.github/actions/setup-android-gradle`, runs `./scripts/ci/ci_check.sh`, `ci_fix_fs.sh`, uploads checkstyle reports.
   4. `lint-debug`:
      - `needs: [detect-scope]`
-     - `if: needs.detect-scope.outputs.run_lint_debug == 'true'`
+     - `if: needs.detect-scope.outputs.has_android_changes == 'true'`
      - Uses `./.github/actions/setup-android-gradle`, runs `./gradlew --stacktrace :ime:app:lintDebug --continue`, uploads lint reports.
   5. `robolectric-jars`:
      - `needs: [detect-scope]`
-     - `if: needs.detect-scope.outputs.has_test_shards == 'true'`
+     - `if: needs.detect-scope.outputs.has_android_changes == 'true'`
      - Uses `./.github/actions/setup-robolectric` with `download-on-miss: 'true'`.
   6. `tests`:
      - `needs: [detect-scope, robolectric-jars]`
-     - `if: needs.detect-scope.outputs.has_test_shards == 'true'`
+     - `if: needs.detect-scope.outputs.has_android_changes == 'true'`
      - Dynamic matrix: `shard_variant: ${{ fromJSON(needs.detect-scope.outputs.test_shards) }}`
      - Uses `./.github/actions/setup-android-gradle` and `./.github/actions/setup-robolectric`.
-     - Runs `scripts/modules_sharder.py` with `tasks = testDebugUnitTest` (**no** `testDebugUnitTestCoverage`, **no** Codecov upload).
-     - For `shard_variant == 'app'`, `scripts/modules_sharder.py` automatically appends `-PexcludeTestClasses="**/*AllSdkTest*"` (matching `checks.yml`).
+     - Runs `scripts/modules_sharder.py` with Jacoco coverage tasks (`testDebugUnitTest,testDebugUnitTestCoverage` for `non_app`/`addons_*`, and `testDebugUnitTest` + `ime:app:testDebugUnitTestCoverage` for `app`, where `modules_sharder.py` appends `-PexcludeTestClasses="**/*AllSdkTest*"`).
+     - Uploads Jacoco coverage to Codecov (`codecov.yml`) using `android-ime` (`app`/`non_app`) or `android-addons` (`addons_0/1/2`).
      - Uploads test failure reports.
-  7. `release-branch-extra-checks` (when `needs.detect-scope.outputs.is_release_branch == 'true'`):
-     - Runs the additional checks required to keep release branches strictly gated pre-merge: `lintCanary`, `lintRelease`, `lintAllAddOns`, `app_all_sdks`, `app_all_addons`, and `deploy-dry-run` (or invoke a reusable workflow `.github/workflows/_full-verification.yml` so there is zero duplication between `ci-post-merge.yml` and release-branch PRs! **Prefer a reusable workflow `.github/workflows/_full-verification.yml`** to keep everything DRY).
+  7. `full-verification`:
+     - `if: ${{ startsWith(github.base_ref, 'release-branch-') || contains(github.event.pull_request.labels.*.name, 'ci:full') }}`
+     - Invokes reusable `.github/workflows/_full-verification.yml` so release-branch and `ci:full` PRs run the complete verification suite without duplicating workflow YAML.
   8. `pr-all-green`:
      - `needs: [detect-scope, bazel, static-checks, lint-debug, robolectric-jars, tests, ...]`
      - `if: always()`
@@ -166,6 +152,8 @@ Create `.github/workflows/ci-merge-queue.yml`:
      - Runs repo-wide compile & debug assembly verification:
        ```bash
        ./gradlew --stacktrace \
+         compileJava \
+         compileTestJava \
          compileDebugJavaWithJavac \
          compileDebugUnitTestJavaWithJavac \
          :ime:app:assembleDebug \
@@ -178,8 +166,8 @@ Create `.github/workflows/ci-merge-queue.yml`:
      - `if: always()`
      - Runs `//js/check_all_green`.
      - **Failure notification step (`if: failure()`)**:
-       - Extracts PR number(s) from `${{ github.ref_name }}` (pattern `pr-([0-9]+)-`) and/or commit history.
-       - For each PR number, uses `gh pr comment` and `gh pr edit --add-label merge-queue-failed` to notify the author that the PR was evicted from the Merge Queue, remains **open**, and links directly to `${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}`.
+       - Extracts PR number(s) from `${{ github.ref_name }}` (pattern `pr-([0-9]+)-`) and commits bounded by `merge_group.base_sha..HEAD`.
+       - For each PR number, uses `gh pr comment` to notify the author that the PR was evicted from the Merge Queue, remains **open**, and links directly to `${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}`.
        - Does not fail the step if commenting fails (`continue-on-error: true`), while preserving the `merge-queue-all-green` job failure exit code.
 
 ---
@@ -207,7 +195,7 @@ Create `.github/workflows/ci-post-merge.yml` (and optionally `.github/workflows/
     - `static-checks`
     - `linters` (all 4 variants + OOM log check + reports)
     - `robolectric-jars`
-    - `tests` (all 7 shards + Jacoco coverage + Codecov `android-unit-test` + reports)
+    - `tests` (all 7 shards + Jacoco coverage + split Codecov flags `android-addons`, `android-ime`, `android-all-sdks`, `android-all-addons` + reports)
     - `deploy-dry-run` (all 4 shards with `install-imagemagick: 'true'`)
     - `post-merge-all-green` (`needs: [bazel, static-checks, linters, robolectric-jars, tests, deploy-dry-run]`, `if: always()`)
   - **CD Handoff (`deploy-request`)**:
@@ -300,10 +288,12 @@ Run all of the following and ensure zero failures:
 1. `bazel run //:format`
 2. `bazel test //js/check_all_green/...`
 3. `bazel test //...`
-4. `python3 -m unittest scripts/ci/test_detect_affected_scope.py`
-5. `bazel run @multitool//tools/actionlint:cwd -- -config-file "$PWD/.github/actionlint.yaml"`
-6. `bazel run //js/checkers -- --root_dir "$PWD"`
-7. Verify shell scripts with `bash -n scripts/ci/ci_auto_revert.sh scripts/ci/ci_collect_failure_context.sh` and confirm executable permissions (`chmod +x`).
+4. `bazel coverage --config=ci_pr --build_tests_only //...`
+5. `bazel test --config=ci_merge_queue //...`
+6. `bazel coverage --config=ci_post_merge --build_tests_only //...`
+7. `bazel run @multitool//tools/actionlint:cwd -- -config-file "$PWD/.github/actionlint.yaml"`
+8. `bazel run //js/checkers -- --root_dir "$PWD"`
+9. Verify shell scripts with `bash -n scripts/ci/ci_auto_revert.sh scripts/ci/ci_collect_failure_context.sh` and confirm executable permissions (`chmod +x`).
 
 ---
 
@@ -312,7 +302,7 @@ Run all of the following and ensure zero failures:
 In the final PR description, include a clear checklist for repository maintainers:
 
 - [ ] Add `GEMINI_API_KEY` secret in GitHub Repository Settings -> Secrets and variables -> Actions.
-- [ ] Create labels if not already present: `ci:full`, `merge-queue-failed`, `ci-revert`, `agent-resolved-revert`, `ci-fix-forward`, `ci-failure`, `post-merge`, `automated-rca`, `revert-conflict`, `needs-human`.
+- [ ] Create labels if not already present: `ci:full`, `ci-revert`, `agent-resolved-revert`, `ci-fix-forward`, `ci-failure`, `post-merge`, `automated-rca`, `revert-conflict`, `needs-human`.
 - [ ] Configure GitHub Ruleset for `main`: enable Merge Queue and set required checks to `pr-all-green` and `merge-queue-all-green`.
 - [ ] Configure GitHub Ruleset for `release-branch-*-v*.*-r*`: require full pre-merge check (`pr-all-green`).
-- [ ] After verifying one green cycle on `main`, remove legacy `.github/workflows/checks.yml` (if kept for shadow rollout).
+- [ ] After merging, let one green `ci-post-merge` cycle complete on `main` to seed Codecov carryforward baselines for all 5 flags, then remove legacy `.github/workflows/checks.yml`, `codecov_android.yml`, and `codecov_bazel.yml`.

@@ -12,55 +12,82 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
-  pull-requests: write
 env:
   TERM: dumb
   GRADLE_OPTS: "-Dorg.gradle.daemon=false"
   TMPDIR: "/tmp"
 jobs:
   detect-scope:
+    if: ${{ !startsWith(github.base_ref, 'release-branch-') && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     runs-on: ubuntu-24.04
     outputs:
-      run_bazel: ${{ steps.scope.outputs.run_bazel }}
-      run_android_static: ${{ steps.scope.outputs.run_android_static }}
-      run_lint_debug: ${{ steps.scope.outputs.run_lint_debug }}
-      is_release_branch: ${{ steps.scope.outputs.is_release_branch }}
-      force_full: ${{ steps.scope.outputs.force_full }}
+      run_ime: ${{ steps.scope.outputs.run_ime }}
+      run_addons: ${{ steps.scope.outputs.run_addons }}
+      has_android_changes: ${{ steps.scope.outputs.has_android_changes }}
       test_shards: ${{ steps.scope.outputs.test_shards }}
-      has_test_shards: ${{ steps.scope.outputs.has_test_shards }}
     steps:
-      - uses: actions/checkout@v6.0.3
-        with:
-          fetch-depth: 0
-      - name: Clear stale merge-queue-failed label on synchronize
-        if: github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'merge-queue-failed')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh pr edit "${{ github.event.pull_request.number }}" \
-            --repo "${{ github.repository }}" \
-            --remove-label "merge-queue-failed" || true
-      - name: Compute affected scope
+      - name: Compute affected scope via GitHub PR files API
         id: scope
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_REF: ${{ github.base_ref }}
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUM: ${{ github.event.pull_request.number }}
         run: |
-          if ! git diff --name-only "${BASE_SHA}...${HEAD_SHA}" > "${{ runner.temp }}/changed_files.txt"; then
-            git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" > "${{ runner.temp }}/changed_files.txt"
+          RUN_IME="false"
+          RUN_ADDONS="false"
+
+          FILES_FILE="${{ runner.temp }}/pr_files.txt"
+          if ! gh api --paginate "repos/${REPO}/pulls/${PR_NUM}/files" --jq '.[].filename' > "${FILES_FILE}"; then
+            echo "Failed to fetch PR files via gh api; falling back to running both Android buckets."
+            RUN_IME="true"
+            RUN_ADDONS="true"
+          else
+            FILE_COUNT=$(wc -l < "${FILES_FILE}" | tr -d ' ')
+            echo "Fetched ${FILE_COUNT} changed file(s):"
+            cat "${FILES_FILE}"
+
+            # GitHub's PR files endpoint caps at 3000 files; fall back safely if reached.
+            if [[ "${FILE_COUNT}" -ge 3000 ]]; then
+              RUN_IME="true"
+              RUN_ADDONS="true"
+            else
+              ROOT_SHARED_RE='^(gradle/|buildSrc/|build\.gradle(\.kts)?$|settings\.gradle(\.kts)?$|gradle\.properties$|scripts/modules_sharder\.py$)'
+              IME_RE='^(ime/|api/|junit-sharding/|addons/languages/english/|scripts/ci/)'
+              ADDONS_RE='^(addons/|api/)'
+
+              if grep -qE "${ROOT_SHARED_RE}" "${FILES_FILE}"; then
+                RUN_IME="true"
+                RUN_ADDONS="true"
+              else
+                if grep -qE "${IME_RE}" "${FILES_FILE}"; then
+                  RUN_IME="true"
+                fi
+                if grep -qE "${ADDONS_RE}" "${FILES_FILE}"; then
+                  RUN_ADDONS="true"
+                fi
+              fi
+            fi
           fi
-          echo "Changed files:"
-          cat "${{ runner.temp }}/changed_files.txt"
-          python3 scripts/ci/detect_affected_scope.py \
-            --changed-files-file "${{ runner.temp }}/changed_files.txt" \
-            --base-ref "${BASE_REF}" \
-            --labels "${LABELS}" \
-            --github-output "${GITHUB_OUTPUT}"
+
+          HAS_ANDROID="false"
+          SHARDS_JSON="[]"
+          if [[ "${RUN_IME}" == "true" && "${RUN_ADDONS}" == "true" ]]; then
+            HAS_ANDROID="true"
+            SHARDS_JSON='["non_app","app","addons_0","addons_1","addons_2"]'
+          elif [[ "${RUN_IME}" == "true" ]]; then
+            HAS_ANDROID="true"
+            SHARDS_JSON='["non_app","app"]'
+          elif [[ "${RUN_ADDONS}" == "true" ]]; then
+            HAS_ANDROID="true"
+            SHARDS_JSON='["addons_0","addons_1","addons_2"]'
+          fi
+
+          echo "run_ime=${RUN_IME}" >> "${GITHUB_OUTPUT}"
+          echo "run_addons=${RUN_ADDONS}" >> "${GITHUB_OUTPUT}"
+          echo "has_android_changes=${HAS_ANDROID}" >> "${GITHUB_OUTPUT}"
+          echo "test_shards=${SHARDS_JSON}" >> "${GITHUB_OUTPUT}"
   bazel:
-    needs: [detect-scope]
-    if: needs.detect-scope.outputs.force_full != 'true' && needs.detect-scope.outputs.run_bazel == 'true'
+    if: ${{ !startsWith(github.base_ref, 'release-branch-') && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6.0.3
@@ -74,16 +101,25 @@ jobs:
           repository-cache: true
       - run: bazel query //...
       - run: bazel build //...
-      - run: bazel test --config=ci_pr --build_tests_only //...
+      - run: bazel coverage --config=ci_pr --build_tests_only //...
       - name: internal checkers
         run: bazel run //js/checkers -- --root_dir "${{ github.workspace }}"
       - name: Github Action Linter
         run: bazel run @multitool//tools/actionlint:cwd -- -config-file "${{ github.workspace }}/.github/actionlint.yaml"
       - name: Code formatting
         run: bazel run //tools:format.check
+      - name: bazel code-coverage
+        uses: codecov/codecov-action@v5.5.2
+        with:
+          fail_ci_if_error: false
+          codecov_yml_path: "${{ github.workspace }}/codecov.yml"
+          directory: "${{ github.workspace }}/bazel-out"
+          flags: tooling-unit-test
+          name: "job-name-${{ github.run_id }}"
+          verbose: true
   static-checks:
     needs: [detect-scope]
-    if: needs.detect-scope.outputs.force_full != 'true' && needs.detect-scope.outputs.run_android_static == 'true'
+    if: needs.detect-scope.outputs.has_android_changes == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -109,7 +145,7 @@ jobs:
           path: collected_reports
   lint-debug:
     needs: [detect-scope]
-    if: needs.detect-scope.outputs.force_full != 'true' && needs.detect-scope.outputs.run_lint_debug == 'true'
+    if: needs.detect-scope.outputs.has_android_changes == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -135,7 +171,7 @@ jobs:
           path: collected_reports
   robolectric-jars:
     needs: [detect-scope]
-    if: needs.detect-scope.outputs.force_full != 'true' && needs.detect-scope.outputs.has_test_shards == 'true'
+    if: needs.detect-scope.outputs.has_android_changes == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -145,7 +181,7 @@ jobs:
           download-on-miss: "true"
   tests:
     needs: [detect-scope, robolectric-jars]
-    if: needs.detect-scope.outputs.force_full != 'true' && needs.detect-scope.outputs.has_test_shards == 'true'
+    if: needs.detect-scope.outputs.has_android_changes == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -161,10 +197,37 @@ jobs:
         uses: ./.github/actions/setup-robolectric
       - name: generate projects list for sharding
         run: ./gradlew projects | grep Project > /tmp/projects.lst
+      - name: Configure shard tasks and Codecov flag
+        id: shard_cfg
+        env:
+          SHARD: ${{ matrix.shard_variant }}
+        run: |
+          if [[ "${SHARD}" == "app" ]]; then
+            echo "tasks=testDebugUnitTest" >> "${GITHUB_OUTPUT}"
+            echo "extra_args=ime:app:testDebugUnitTestCoverage" >> "${GITHUB_OUTPUT}"
+            echo "codecov_flag=android-ime" >> "${GITHUB_OUTPUT}"
+          elif [[ "${SHARD}" == "non_app" ]]; then
+            echo "tasks=testDebugUnitTest,testDebugUnitTestCoverage" >> "${GITHUB_OUTPUT}"
+            echo "extra_args=" >> "${GITHUB_OUTPUT}"
+            echo "codecov_flag=android-ime" >> "${GITHUB_OUTPUT}"
+          else
+            echo "tasks=testDebugUnitTest,testDebugUnitTestCoverage" >> "${GITHUB_OUTPUT}"
+            echo "extra_args=" >> "${GITHUB_OUTPUT}"
+            echo "codecov_flag=android-addons" >> "${GITHUB_OUTPUT}"
+          fi
       - name: shard
-        run: python3 scripts/modules_sharder.py /tmp/projects.lst "$PWD" ${{ matrix.shard_variant }} testDebugUnitTest /tmp/gradle.tasks.lst
+        run: python3 scripts/modules_sharder.py /tmp/projects.lst "$PWD" ${{ matrix.shard_variant }} ${{ steps.shard_cfg.outputs.tasks }} /tmp/gradle.tasks.lst
       - name: tests
-        run: ./gradlew $(cat /tmp/gradle.tasks.lst)
+        run: ./gradlew $(cat /tmp/gradle.tasks.lst) ${{ steps.shard_cfg.outputs.extra_args }}
+      - name: Android code-coverage
+        uses: codecov/codecov-action@v5.5.2
+        with:
+          fail_ci_if_error: false
+          codecov_yml_path: "${{ github.workspace }}/codecov.yml"
+          directory: "${{ github.workspace }}/build/jacoco"
+          flags: ${{ steps.shard_cfg.outputs.codecov_flag }}
+          name: "job-name-${{ github.run_id }}"
+          verbose: true
       - name: fix-fs
         if: always()
         run: ./scripts/ci/ci_fix_fs.sh
@@ -179,8 +242,7 @@ jobs:
           name: tests-${{ matrix.shard_variant }}
           path: collected_reports
   full-verification:
-    needs: [detect-scope]
-    if: needs.detect-scope.outputs.force_full == 'true'
+    if: ${{ startsWith(github.base_ref, 'release-branch-') || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     uses: ./.github/workflows/_full-verification.yml
     secrets: inherit
   pr-all-green:

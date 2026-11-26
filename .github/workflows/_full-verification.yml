@@ -37,7 +37,7 @@ jobs:
         uses: codecov/codecov-action@v5.5.2
         with:
           fail_ci_if_error: false
-          codecov_yml_path: "${{ github.workspace }}/codecov_bazel.yml"
+          codecov_yml_path: "${{ github.workspace }}/codecov.yml"
           directory: "${{ github.workspace }}/bazel-out"
           flags: tooling-unit-test
           name: "job-name-${{ github.run_id }}"
@@ -129,30 +129,37 @@ jobs:
             actual_shard: addons_0
             tasks: "testDebugUnitTest,testDebugUnitTestCoverage"
             extra_args: ""
+            codecov_flag: android-addons
           - shard_variant: addons_1
             actual_shard: addons_1
             tasks: "testDebugUnitTest,testDebugUnitTestCoverage"
             extra_args: ""
+            codecov_flag: android-addons
           - shard_variant: addons_2
             actual_shard: addons_2
             tasks: "testDebugUnitTest,testDebugUnitTestCoverage"
             extra_args: ""
+            codecov_flag: android-addons
           - shard_variant: app
             actual_shard: app
             tasks: "testDebugUnitTest"
             extra_args: '-PexcludeTestClasses="**/*AllSdkTest*" ime:app:testDebugUnitTestCoverage'
+            codecov_flag: android-ime
           - shard_variant: app_all_sdks
             actual_shard: app
             tasks: "testDebugUnitTest"
             extra_args: '--tests="*AllSdkTest*" ime:app:testDebugUnitTestCoverage'
+            codecov_flag: android-all-sdks
           - shard_variant: app_all_addons
             actual_shard: app
             tasks: "testAllAddOnsUnitTest"
             extra_args: '--tests="*LoadedKeyboardsVerificationTest*" ime:app:testAllAddOnsUnitTestCoverage'
+            codecov_flag: android-all-addons
           - shard_variant: non_app
             actual_shard: non_app
             tasks: "testDebugUnitTest,testDebugUnitTestCoverage"
             extra_args: ""
+            codecov_flag: android-ime
     steps:
       - uses: actions/checkout@v6.0.3
         with:
@@ -170,9 +177,9 @@ jobs:
         uses: codecov/codecov-action@v5.5.2
         with:
           fail_ci_if_error: false
-          codecov_yml_path: "${{ github.workspace }}/codecov_android.yml"
+          codecov_yml_path: "${{ github.workspace }}/codecov.yml"
           directory: "${{ github.workspace }}/build/jacoco"
-          flags: android-unit-test
+          flags: ${{ matrix.codecov_flag }}
           name: "job-name-${{ github.run_id }}"
           verbose: true
       - name: fix-fs
