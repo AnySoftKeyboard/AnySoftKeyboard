@@ -4,9 +4,7 @@ on:
   pull_request:
     branches:
       - "*"
-    paths-ignore:
-      - deployment/halt_deployment_marker
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened]
 concurrency:
   group: ci-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -51,9 +49,9 @@ jobs:
               RUN_IME="true"
               RUN_ADDONS="true"
             else
-              ROOT_SHARED_RE='^(gradle/|buildSrc/|build\.gradle(\.kts)?$|settings\.gradle(\.kts)?$|gradle\.properties$|scripts/modules_sharder\.py$)'
-              IME_RE='^(ime/|api/|junit-sharding/|addons/languages/english/|scripts/ci/)'
-              ADDONS_RE='^(addons/|api/)'
+              ROOT_SHARED_RE='^(gradle/|buildSrc/|config/|build\.gradle(\.kts)?$|settings\.gradle(\.kts)?$|gradle\.properties$|scripts/modules_sharder\.py$|scripts/ci/|scripts/robolectric_jars_versions\.txt$|scripts/download_robolectric_jars_to_machine\.sh$|\.github/actions/setup-android-gradle/|\.github/actions/setup-robolectric/|\.github/workflows/ci-pr\.yml$|\.github/workflows/_full-verification\.yml$)'
+              IME_RE='^(ime/|api/|junit-sharding/|addons/base/|addons/languages/english/)'
+              ADDONS_RE='^(addons/|api/|ime/(base|base-rx|base-test|pixel)/|junit-sharding/)'
 
               if grep -qE "${ROOT_SHARED_RE}" "${FILES_FILE}"; then
                 RUN_IME="true"

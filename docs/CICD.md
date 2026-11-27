@@ -25,7 +25,7 @@ flowchart TD
     PRChecks --> PRGate["Required Check:<br/>pr-all-green"]
 
     PRGate -->|"Approved + Enqueued"| MQ["Stage 2: ci-merge-queue.yml<br/>GitHub Native Merge Queue (merge_group)"]
-    MQ --> MQChecks["Repo-Wide Integration Checks<br/>Bazel Build + --config=ci_merge_queue + Format +<br/>Gradle Compile & assembleDebug"]
+    MQ --> MQChecks["Repo-Wide Integration Checks<br/>Bazel Build + --config=ci_merge_queue + //js/checkers +<br/>Format + Gradle Compile & assembleDebug"]
     MQChecks --> MQGate["Required Check:<br/>merge-queue-all-green"]
 
     MQGate -->|"Failed"| MQEvict["PR Evicted from Queue<br/>PR Remains Open + Bot Failure Comment"]
@@ -53,12 +53,12 @@ flowchart TD
 | :-------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- | :------------------------------------------------ | :-------------------------------------------------------------------- | :------------------------------------- |
 | **Bazel `query` & `build //...`**                                                                                                       | Yes                                                                                    | Yes                                               | Yes                                                                   | Yes                                    |
 | **Bazel tests (tag-filtered via `.bazelrc`)**                                                                                           | `--config=ci_pr` (excludes `ci:postmerge`) w/ coverage + Codecov (`tooling-unit-test`) | `--config=ci_merge_queue` (`ci:merge_queue` only) | `--config=ci_post_merge` (all non-manual tests w/ coverage + Codecov) | `--config=ci_post_merge` (w/ coverage) |
-| **Bazel `//js/checkers`, `actionlint`, `//tools:format.check`**                                                                         | Yes                                                                                    | `format.check` & `actionlint`                     | Yes                                                                   | Yes                                    |
+| **Bazel `//js/checkers`, `actionlint`, `//tools:format.check`**                                                                         | Yes                                                                                    | Yes                                               | Yes                                                                   | Yes                                    |
 | **Bazel binary smoke tests (`-h`)**                                                                                                     | No                                                                                     | No                                                | Yes                                                                   | Yes                                    |
-| **Static checks (`generatePacksMarkDown`, `tasks`, `checkstyleMain`)**                                                                  | If Android/Gradle changed (`run_ime` or `run_addons`)                                  | No                                                | Yes                                                                   | Yes                                    |
+| **Static checks (`tasks`, `checkstyleMain`; `generatePacksMarkDown` runs in `packs_md_update.yml`)**                                    | If Android/Gradle changed (`run_ime` or `run_addons`)                                  | No                                                | Yes                                                                   | Yes                                    |
 | **Android Lint: `:ime:app:lintDebug`**                                                                                                  | If Android/Gradle changed (`run_ime` or `run_addons`)                                  | No                                                | Yes                                                                   | Yes                                    |
 | **Android Lint: `lintCanary`, `lintRelease`, `lintAllAddOns`**                                                                          | No                                                                                     | No                                                | Yes                                                                   | Yes                                    |
-| **Gradle Compile / Type-Check (`compileDebug*`, `assembleDebug`)**                                                                      | Implicit via tests/lint                                                                | Yes (repo-wide API check)                         | Implicit via full suite                                               | Implicit via full suite                |
+| **Gradle Compile / Type-Check (`compileJava`, `compileTestJava`, `compileDebug*`, `assembleDebug`)**                                    | Implicit via tests/lint                                                                | Yes (Java, `:ime:app`, `:api`, `:addons:base`)    | Implicit via full suite                                               | Implicit via full suite                |
 | **Unit Tests: `non_app`, `app`, `addons_0/1/2` w/ Jacoco + Carryforward Codecov**                                                       | Affected buckets (`run_ime` -> `non_app`, `app`; `run_addons` -> `addons_0/1/2`)       | No                                                | Covered by full matrix                                                | Covered by full matrix                 |
 | **Unit Tests: Full 7 shards (`addons_0/1/2`, `app`, `app_all_sdks`, `app_all_addons`, `non_app`) + Jacoco + Codecov**                   | Only with `ci:full` label                                                              | No                                                | Yes                                                                   | Yes                                    |
 | **Release Bundling: `deploy-dry-run` (4 shards: logos, `assembleRelease`, `bundleRelease`, `signDebugBundle`, Play resources, canary)** | No                                                                                     | No                                                | Yes                                                                   | Yes                                    |
@@ -69,7 +69,7 @@ flowchart TD
 ### Rationale for Each Stage
 
 - **Pre-Merge PR (`ci-pr.yml`)**: Optimized for fast iteration without sacrificing coverage visibility. Skipping `app_all_sdks`, `app_all_addons`, release/canary lints, `ci:postmerge` Bazel tests, and `deploy-dry-run` keeps feedback loops short while running affected unit tests with Jacoco + Codecov carryforward flags (`patch` diff coverage and speculative `project` coverage vs `main`).
-- **Merge Queue (`ci-merge-queue.yml`)**: When independent PRs pass Stage 1 against an older `main`, cross-PR semantic regressions typically manifest as API signature mismatches, broken test compilation, resource/manifest collisions, or broken Bazel targets. Running repo-wide compilation, debug assembly, `bazel build //...`, and `ci:merge_queue` contract tests catches these rapidly on the speculative merge commit without re-running heavy suites.
+- **Merge Queue (`ci-merge-queue.yml`)**: When independent PRs pass Stage 1 against an older `main`, cross-PR regressions often appear as broken Java/Kotlin compilation, broken Bazel targets, formatting issues, or duplicate addon IDs. Running `bazel build //...`, `--config=ci_merge_queue`, `//js/checkers`, `format.check`, `actionlint`, and repo-wide Java/Android debug compilation (`:ime:app`, `:api`, `:addons:base`, pure-Java modules) catches these on the speculative merge commit before landing on `main`, while full `allAddOns`/release/lint verification runs in Stage 3.
 - **Post-Merge (`ci-post-merge.yml`)**: Acts as the authoritative release gate before CD. Every merged commit must pass the full 7-shard unit test matrix (including all-SDK and all-addons suites), coverage reporting, all 4 Android Lint variants, all Bazel tests (including `ci:postmerge`), and all 4 `deploy-dry-run` release/canary bundling shards.
 
 ---
@@ -108,19 +108,19 @@ coverage:ci_post_merge --test_tag_filters=-manual
 
 ### Triggers & Concurrency
 
-- Triggers on `pull_request` (all branches, ignoring `deployment/halt_deployment_marker`; types: `opened`, `synchronize`, `reopened`, `labeled`, `unlabeled`).
+- Triggers on `pull_request` (all branches; types: `opened`, `synchronize`, `reopened` so unrelated label changes do not cancel running checks).
 - Concurrency group: `ci-pr-${{ github.event.pull_request.number }}` with `cancel-in-progress: true` so new pushes cancel superseded PR runs immediately.
 
 ### Coarse Two-Bucket Scope Detection (Zero-Checkout `gh api`)
 
 For non-release-branch PRs without the `ci:full` label, a lightweight `detect-scope` job fetches changed filenames via `gh api --paginate "repos/${REPO}/pulls/${PR_NUM}/files"` (with no git checkout) and outputs:
 
-| Output                | Trigger Conditions                                                                                                                                                                                                                           |
-| :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run_ime`             | Any change under `ime/`, `api/`, `junit-sharding/`, `addons/languages/english/`, `scripts/ci/`, or shared root build files (`build.gradle*`, `settings.gradle*`, `gradle.properties`, `gradle/`, `buildSrc/`, `scripts/modules_sharder.py`). |
-| `run_addons`          | Any change under `addons/`, `api/`, or the shared root build files above.                                                                                                                                                                    |
-| `has_android_changes` | `true` if `run_ime == 'true'` or `run_addons == 'true'` (controls `static-checks`, `lint-debug`, `robolectric-jars`, and `tests`).                                                                                                           |
-| `test_shards`         | `["non_app", "app"]` when `run_ime` is `true`, plus `["addons_0", "addons_1", "addons_2"]` when `run_addons` is `true` (or `[]` if neither).                                                                                                 |
+| Output                | Trigger Conditions                                                                                                                                                                                                                                                                                                                                                                           |
+| :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------- | ---------------------------------------------------------------- |
+| `run_ime`             | Any change under `ime/`, `api/`, `junit-sharding/`, `addons/base/`, `addons/languages/english/`, or shared CI/build files (`build.gradle*`, `settings.gradle*`, `gradle.properties`, `gradle/`, `buildSrc/`, `config/`, `scripts/ci/`, `scripts/*robolectric*`, `scripts/modules_sharder.py`, `ci-pr.yml`, `_full-verification.yml`, `.github/actions/setup-{android-gradle,robolectric}/`). |
+| `run_addons`          | Any change under `addons/`, `api/`, `ime/(base                                                                                                                                                                                                                                                                                                                                               | base-rx | base-test | pixel)/`, `junit-sharding/`, or the shared CI/build files above. |
+| `has_android_changes` | `true` if `run_ime == 'true'` or `run_addons == 'true'` (controls `static-checks`, `lint-debug`, `robolectric-jars`, and `tests`).                                                                                                                                                                                                                                                           |
+| `test_shards`         | `["non_app", "app"]` when `run_ime` is `true`, plus `["addons_0", "addons_1", "addons_2"]` when `run_addons` is `true` (or `[]` if neither).                                                                                                                                                                                                                                                 |
 
 - **Always-on Bazel**: `bazel` runs on every PR via `bazel coverage --config=ci_pr --build_tests_only //...`, relying on Hermetiq + Bazel disk/repository caches and uploading `tooling-unit-test` coverage to Codecov.
 - **Full-suite override**: PRs targeting `release-branch-*-v*.*-r*` or carrying the `ci:full` label skip `detect-scope` and the fast PR jobs and invoke reusable `.github/workflows/_full-verification.yml` directly via GitHub `if:` expressions.
@@ -157,17 +157,17 @@ Root `codecov.yml` enables `carryforward: true` across five granular flags (`too
 ### Jobs in `ci-merge-queue.yml`
 
 1. **`bazel-build`**:
-   - Runs `bazel build //...`, `bazel test --config=ci_merge_queue //...`, `bazel run //tools:format.check`, and `actionlint`.
+   - Runs `bazel build //...`, `bazel test --config=ci_merge_queue //...`, `bazel run //js/checkers -- --root_dir "${{ github.workspace }}"`, `bazel run //tools:format.check`, and `actionlint`.
 2. **`android-compile`**:
    - Uses `.github/actions/setup-android-gradle` (JDK 21, Android SDK, NDK, Gradle cache).
-   - Runs repo-wide compilation (including pure-Java modules such as `:junit-sharding`) and debug assembly without executing Robolectric or release R8 bundling:
+   - Runs pure-Java and Android debug compilation/assembly without executing Robolectric or release R8 bundling:
      - `./gradlew --stacktrace compileJava compileTestJava compileDebugJavaWithJavac compileDebugUnitTestJavaWithJavac :ime:app:assembleDebug :api:assembleDebug :addons:base:assembleDebug`
 3. **`merge-queue-all-green`**:
    - Aggregate gate via `//js/check_all_green`. Required status check for the `main` Ruleset merge queue.
 
 ### Eviction Notification
 
-- When `merge-queue-all-green` fails on a `merge_group` run, a failure-handler step extracts the PR number(s) from `${{ github.ref_name }}` and commits bounded by `merge_group.base_sha..HEAD` and posts a comment confirming the PR was evicted and remains **open**, with a direct link to the failed run.
+- When `merge-queue-all-green` fails on a `merge_group` run, a failure-handler step extracts PR number(s) from `${{ github.ref_name }}` and resolves PRs associated with commits in `merge_group.base_sha..HEAD` via `commits/{sha}/pulls`, then posts a comment confirming the PR was evicted and remains **open**, with a direct link to the failed run.
 
 ---
 
@@ -183,7 +183,7 @@ Root `codecov.yml` enables `carryforward: true` across five granular flags (`too
 `ci-post-merge.yml` invokes `.github/workflows/_full-verification.yml` (shared with `ci:full` and release-branch PRs in `ci-pr.yml`), which runs:
 
 1. `bazel` — `query`, `build`, `bazel coverage --config=ci_post_merge --build_tests_only //...`, `//js/checkers`, `actionlint`, `//tools:format.check`, binary smoke tests (`-h`), and Codecov upload (`tooling-unit-test`).
-2. `static-checks` — `generatePacksMarkDown`, `./gradlew tasks`, `checkstyleMain`, checkstyle report upload.
+2. `static-checks` — `./gradlew tasks`, `checkstyleMain`, checkstyle report upload (`generatePacksMarkDown` runs separately in `.github/workflows/packs_md_update.yml`).
 3. `linters` — all 4 variants (`lintDebug`, `lintCanary`, `lintRelease`, `lintAllAddOns`), OOM check, lint report upload.
 4. `robolectric-jars` — cache/download Robolectric jars.
 5. `tests` — full 7-shard matrix (`addons_0`, `addons_1`, `addons_2`, `app`, `app_all_sdks`, `app_all_addons`, `non_app`) with Jacoco coverage, Codecov uploads (`android-addons`, `android-ime`, `android-all-sdks`, `android-all-addons`), and test report artifacts.
@@ -217,12 +217,12 @@ Root `codecov.yml` enables `carryforward: true` across five granular flags (`too
 
 A `retry-or-triage` job inspects the failing commit (`head_sha`):
 
-1. **Revert/Bot Loop Guard**: If the failing commit message starts with `Revert "` or originates from a recovery bot branch (`bot-pr/ci-revert-` / `bot-pr/ci-fix-forward-`), recovery stops immediately and files a high-priority GitHub Issue (`ci-failure`, `post-merge`, `needs-human`).
+1. **Revert/Bot Loop & Blame Guard**: If the failing commit message starts with `Revert "` or originates from a recovery bot branch (`bot-pr/ci-revert-` / `bot-pr/ci-fix-forward-`), recovery stops immediately and files a high-priority GitHub Issue (`ci-failure`, `post-merge`, `needs-human`). If the parent commit on `main` already failed `ci-post-merge`, `auto-revert` is skipped (`skip_revert=true`) so subsequent commits are not falsely reverted.
 2. **Idempotency Guard**: Skips creating a duplicate Revert PR or Fix-Forward PR if an open PR already exists for `bot-pr/ci-revert-<short-sha>` or `bot-pr/ci-fix-forward-<short-sha>`.
 
 ### Track A: Auto-Revert PR (`auto-revert`)
 
-Runs in parallel with Track B:
+Runs in parallel with Track B (checks out with `persist-credentials: false`; `BOT_MASTER_RW_GITHUB_TOKEN` is only supplied to the final `git push` / `gh` calls):
 
 1. Checks out `main` (`fetch-depth: 0`) and creates `bot-pr/ci-revert-<short-sha>`.
 2. Runs `scripts/ci/ci_auto_revert.sh <failing_sha>`:
@@ -232,7 +232,7 @@ Runs in parallel with Track B:
 
 ### Track B: Fix-Forward PR or Root-Cause Issue (`fix-forward`)
 
-Runs in parallel with Track A:
+Runs in parallel with Track A (checks out with `persist-credentials: false` and sets up Android/Gradle, Robolectric jars, and Bazel):
 
 1. **Collect Failure Context (`scripts/ci/ci_collect_failure_context.sh`)**:
    - Collects failed job metadata, truncated failed job logs (`gh run view <run_id> --log-failed`), uploaded test/lint/checkstyle artifacts, and `git show <failing_sha>` into `scratch/ci_failure_context/`.
@@ -248,9 +248,9 @@ Runs in parallel with Track A:
        "failure_reason": "Why it could not be fixed (when status is unfixed)"
      }
      ```
-3. **Outcome Handling**:
-   - **`status == "fixed"` with verified diff**: Commits (`[LLM] Fix post-merge CI failure in <short-sha>`), pushes, and opens a Fix-Forward PR (`ci-fix-forward`, `post-merge`) cross-linking the companion Revert PR so maintainers can merge whichever option they prefer.
-   - **`status == "unfixed"` (or agent error / no verified diff)**: Files a GitHub Issue (`ci-failure`, `post-merge`, `automated-rca`) containing the failing SHA, original PR link, failed workflow run URL, root-cause analysis, attempted fixes, why it failed to fix, and a link to the companion Revert PR.
+3. **Deterministic Verification & Outcome Handling**:
+   - **`status == "fixed"` with verified diff**: Workflow deterministically runs `//tools:format.check`, `bazel test --config=ci_pr --build_tests_only //...`, `actionlint`, `//js/checkers`, and (if Android/Gradle files changed) Gradle Java compilation; if verified, commits (`[LLM] Fix post-merge CI failure in <short-sha>`), pushes with `BOT_MASTER_RW_GITHUB_TOKEN`, and opens a Fix-Forward PR (`ci-fix-forward`, `post-merge`) cross-linking any companion Revert PR.
+   - **`status == "unfixed"` (or agent error / verification failure / no diff)**: Resets working tree and files a GitHub Issue (`ci-failure`, `post-merge`, `automated-rca`) containing the failing SHA, original PR link, failed workflow run URL, root-cause analysis, attempted fixes, why it failed to fix, and a link to any companion Revert PR.
 
 ---
 

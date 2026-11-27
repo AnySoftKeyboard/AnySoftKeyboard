@@ -107,6 +107,17 @@ jobs:
             SKIP_FIX="true"
           fi
 
+          # Guard against blaming an innocent commit when an earlier commit already broke main.
+          PARENT_SHA=$(printf '%s' "${COMMIT_JSON}" | jq -r '.parents[0].sha // ""')
+          if [[ -n "${PARENT_SHA}" ]]; then
+            PARENT_CONCLUSION=$(gh api "repos/${REPO}/actions/workflows/ci-post-merge.yml/runs?head_sha=${PARENT_SHA}&branch=main&event=push&per_page=5" \
+              --jq '.workflow_runs[0].conclusion // ""' 2>/dev/null || echo "")
+            if [[ "${PARENT_CONCLUSION}" == "failure" ]]; then
+              echo "Parent commit ${PARENT_SHA} already failed ci-post-merge; skipping auto-revert on ${HEAD_SHA} to avoid blaming a subsequent commit."
+              SKIP_REVERT="true"
+            fi
+          fi
+
           echo "skip_revert=${SKIP_REVERT}" >> "${GITHUB_OUTPUT}"
           echo "skip_fix_forward=${SKIP_FIX}" >> "${GITHUB_OUTPUT}"
           echo "action=recover" >> "${GITHUB_OUTPUT}"
@@ -119,7 +130,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.3
         with:
-          token: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          persist-credentials: false
           fetch-depth: 0
           ref: main
       - name: Configure git identity
@@ -238,7 +249,8 @@ jobs:
           ${DETAILS}"
           fi
 
-          git push --force-with-lease origin "${REVERT_BRANCH}"
+          AUTH_HEADER=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" push --force-with-lease origin "${REVERT_BRANCH}"
           ORIG_PR_URL=$(gh api "repos/${REPO}/commits/${FAILING_SHA}/pulls" --jq '.[0].html_url // ""' || true)
           FAILED_JOBS=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" \
             --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "- [" + .name + "](" + .html_url + ")"] | join("\n")' || true)
@@ -287,7 +299,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.3
         with:
-          token: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          persist-credentials: false
           fetch-depth: 0
           ref: main
       - name: Configure git identity
@@ -304,6 +316,10 @@ jobs:
           disk-cache: ${{ github.workflow }}
           repository-cache: true
       - uses: ./.github/actions/setup-android-gradle
+      - name: setup robolectric
+        uses: ./.github/actions/setup-robolectric
+        with:
+          download-on-miss: "true"
       - name: Create fix-forward branch and collect failure context
         id: prep
         env:
@@ -390,9 +406,34 @@ jobs:
           fi
 
           if [[ "${STATUS}" == "fixed" ]] && [[ "${STAGED_DIFF}" == "true" ]]; then
+            echo "Running deterministic pre-PR verification on agent edits..."
+            VERIFY_OK="true"
+            if ! bazel run //tools:format.check; then
+              echo "format.check failed; attempting bazel run //:format..."
+              bazel run //:format || VERIFY_OK="false"
+              git add -u
+              bazel run //tools:format.check || VERIFY_OK="false"
+            fi
+            if [[ "${VERIFY_OK}" == "true" ]]; then
+              bazel test --config=ci_pr --build_tests_only //... || VERIFY_OK="false"
+              bazel run @multitool//tools/actionlint:cwd -- -config-file "${PWD}/.github/actionlint.yaml" || VERIFY_OK="false"
+              bazel run //js/checkers -- --root_dir "${PWD}" || VERIFY_OK="false"
+            fi
+            if [[ "${VERIFY_OK}" == "true" ]] && git diff --cached --name-only | grep -qE '^(ime/|api/|addons/|buildSrc/|gradle/|junit-sharding/|.*\.gradle)'; then
+              ./gradlew --stacktrace compileJava compileTestJava compileDebugJavaWithJavac compileDebugUnitTestJavaWithJavac || VERIFY_OK="false"
+            fi
+            if [[ "${VERIFY_OK}" != "true" ]]; then
+              STATUS="unfixed"
+              FAILURE_REASON="Deterministic pre-PR verification (format/Bazel/compile) failed after agent edits. ${FAILURE_REASON}"
+              git reset --hard HEAD
+            fi
+          fi
+
+          if [[ "${STATUS}" == "fixed" ]] && [[ "${STAGED_DIFF}" == "true" ]]; then
             git commit -m "[LLM] Fix post-merge CI failure in ${SHORT_SHA}" \
               -m "Addresses post-merge CI failure on ${FAILING_SHA} (${RUN_URL}). ${SUMMARY}"
-            git push --force-with-lease origin "${FIX_BRANCH}"
+            AUTH_HEADER=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" push --force-with-lease origin "${FIX_BRANCH}"
 
             PR_BODY=$(cat <<EOF
           Automated fix-forward candidate for post-merge CI failure on \`${FAILING_SHA}\` (\`${COMMIT_SUBJECT}\`).

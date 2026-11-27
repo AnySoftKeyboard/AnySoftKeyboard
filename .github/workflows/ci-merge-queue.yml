@@ -25,6 +25,8 @@ jobs:
           repository-cache: true
       - run: bazel build //...
       - run: bazel test --config=ci_merge_queue //...
+      - name: internal checkers
+        run: bazel run //js/checkers -- --root_dir "${{ github.workspace }}"
       - name: Github Action Linter
         run: bazel run @multitool//tools/actionlint:cwd -- -config-file "${{ github.workspace }}/.github/actionlint.yaml"
       - name: Code formatting
@@ -85,12 +87,17 @@ jobs:
           if [[ "${REF_NAME}" =~ pr-([0-9]+)- ]]; then
             PR_NUMBERS="${BASH_REMATCH[1]}"
           fi
-          # Only scan commits introduced in this merge group (bounded by merge_group.base_sha..HEAD).
+          # Only scan commits introduced in this merge group (bounded by merge_group.base_sha..HEAD)
+          # and resolve actual associated PRs via GitHub's commits/{sha}/pulls API rather than grepping #num.
           COMMIT_PRS=""
           if [[ -n "${BASE_SHA}" ]]; then
             git fetch --no-tags --depth=50 origin "${BASE_SHA}" >/dev/null 2>&1 || true
             if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-              COMMIT_PRS=$(git log "${BASE_SHA}..HEAD" --pretty=format:%s | grep -oE '#[0-9]+' | tr -d '#' || true)
+              while IFS= read -r SHA; do
+                [[ -z "${SHA}" ]] && continue
+                PRS_FOR_SHA=$(gh api "repos/${REPO}/commits/${SHA}/pulls" --jq '.[].number' 2>/dev/null || true)
+                COMMIT_PRS="${COMMIT_PRS}"$'\n'"${PRS_FOR_SHA}"
+              done < <(git log "${BASE_SHA}..HEAD" --pretty=format:%H)
             fi
           fi
           ALL_PRS=$(printf '%s\n%s\n' "${PR_NUMBERS}" "${COMMIT_PRS}" | grep -E '^[0-9]+$' | sort -u)

@@ -27,7 +27,7 @@ coverage:
         base: auto
         branches:
           - main
-        if_not_found: success
+        if_not_found: error
         if_ci_failed: error
         only_pulls: false
     patch:
