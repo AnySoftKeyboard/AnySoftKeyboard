@@ -3,7 +3,7 @@ Pachete pro sa limba sarda/Pacchetto per la lingua sarda
 Caraterìsticas/Caratteristiche:
 
 Ditzionàriu de sa limba sarda in LSC cun prus de 40.000 paràulas (450.000 formas), adatadu partende dae su curretore ortogràficu CROS.
-Sas paràulas prus impreadas in sos testos benint propostas in antis.
+Sas paràulas prus impreadas in sos testos benint propostas pro primas.
 Custu est unu pachete de estensione pro AnySoftKeyboard.
 In antis installa AnySoftKeyboard, e a pustis ischerta su tecladu in sardu dae sas impostatziones de s'aplicatzione.
 
