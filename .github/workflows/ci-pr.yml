@@ -106,6 +106,8 @@ jobs:
         run: bazel run @multitool//tools/actionlint:cwd -- -config-file "${{ github.workspace }}/.github/actionlint.yaml"
       - name: Code formatting
         run: bazel run //tools:format.check
+      - name: Python CI script tests
+        run: python3 -m unittest discover -s scripts/ci -p "test_*.py"
       - name: bazel code-coverage
         uses: codecov/codecov-action@v5.5.2
         with:

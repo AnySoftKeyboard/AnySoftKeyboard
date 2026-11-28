@@ -213,22 +213,22 @@ Root `codecov.yml` enables `carryforward: true` across five granular flags (`too
 - If the retry passes, `deploy-request` executes normally and no recovery PRs are opened.
 - If `run_attempt >= 2` and still failing, proceeds to triage and parallel recovery.
 
-### Loop & Deduplication Guardrails
+### Loop & Deduplication Guardrails (`scripts/ci/ci_recovery.py`)
 
-A `retry-or-triage` job inspects the failing commit (`head_sha`):
+A `retry-or-triage` job calls `scripts/ci/ci_recovery.py triage` on the failing commit (`head_sha`):
 
-1. **Revert/Bot Loop & Blame Guard**: If the failing commit message starts with `Revert "` or originates from a recovery bot branch (`bot-pr/ci-revert-` / `bot-pr/ci-fix-forward-`), recovery stops immediately and files a high-priority GitHub Issue (`ci-failure`, `post-merge`, `needs-human`). If the parent commit on `main` already failed `ci-post-merge`, `auto-revert` is skipped (`skip_revert=true`) so subsequent commits are not falsely reverted.
+1. **Revert/Bot Loop & Blame Guard**: If the failing commit message starts with `Revert "` or originates from a recovery bot branch (`bot-pr/ci-revert-` / `bot-pr/ci-fix-forward-`), recovery stops immediately and files a high-priority GitHub Issue (`ci-failure`, `post-merge`, `needs-human`, assigned to `menny`, mentioning `@AnySoftKeyboard/maintainers`). If the parent commit on `main` already failed `ci-post-merge`, `auto-revert` is skipped (`skip_revert=true`) so subsequent commits are not falsely reverted.
 2. **Idempotency Guard**: Skips creating a duplicate Revert PR or Fix-Forward PR if an open PR already exists for `bot-pr/ci-revert-<short-sha>` or `bot-pr/ci-fix-forward-<short-sha>`.
 
-### Track A: Auto-Revert PR (`auto-revert`)
+### Track A: Auto-Revert PR (`auto-revert` & `ci-intelligent-revert.yml`)
 
 Runs in parallel with Track B (checks out with `persist-credentials: false`; `BOT_MASTER_RW_GITHUB_TOKEN` is only supplied to the final `git push` / `gh` calls):
 
 1. Checks out `main` (`fetch-depth: 0`) and creates `bot-pr/ci-revert-<short-sha>`.
 2. Runs `scripts/ci/ci_auto_revert.sh <failing_sha>`:
    - Uses `git revert -m 1 --no-edit <sha>` for merge commits and `git revert --no-edit <sha>` for regular commits.
-   - **Clean revert**: pushes branch and opens a PR targeting `main` titled `Revert "<original subject>" (post-merge CI failure)` with links to the failed run, failing jobs, and original PR/commit, requesting review from `@AnySoftKeyboard/maintainers` (labels: `ci-revert`, `post-merge`). Opened for human review/approval; never auto-merged.
-   - **Conflict fallback (Gemini CLI Agent)**: If `git revert` hits merge conflicts, invokes `google-github-actions/run-gemini-cli` with `.github/prompts/resolve-revert-conflict.md` to resolve conflicts while preserving subsequent commits, run `git revert --continue --no-edit`, format, and compile-check. Opens the Revert PR with label `agent-resolved-revert` for careful human review, or files a GitHub Issue (`ci-failure`, `revert-conflict`) if unable to resolve safely.
+   - **Clean revert**: `scripts/ci/ci_recovery.py publish-revert` pushes the branch and opens a PR targeting `main` titled `Revert "<original subject>" (post-merge CI failure)` with links to the failed run, failing jobs, and original PR/commit, requesting review from `@AnySoftKeyboard/maintainers` and assigning `menny` (labels: `ci-revert`, `post-merge`). Opened for human review/approval; never auto-merged.
+   - **Conflict fallback (`.github/workflows/ci-intelligent-revert.yml`)**: If `git revert` hits merge conflicts, `ci_recovery.py dispatch-intelligent-revert` triggers `.github/workflows/ci-intelligent-revert.yml` (`workflow_dispatch`), which sets up Bazel + Android/Gradle, invokes `google-github-actions/run-gemini-cli` with `.github/prompts/resolve-revert-conflict.md` to resolve conflicts while preserving subsequent commits, and calls `ci_recovery.py handle-intelligent-revert` to either open the Revert PR with label `agent-resolved-revert` or file a GitHub Issue (`ci-failure`, `revert-conflict`, assigned to `menny`, mentioning `@AnySoftKeyboard/maintainers`).
 
 ### Track B: Fix-Forward PR or Root-Cause Issue (`fix-forward`)
 
@@ -248,9 +248,9 @@ Runs in parallel with Track A (checks out with `persist-credentials: false` and 
        "failure_reason": "Why it could not be fixed (when status is unfixed)"
      }
      ```
-3. **Deterministic Verification & Outcome Handling**:
-   - **`status == "fixed"` with verified diff**: Workflow deterministically runs `//tools:format.check`, `bazel test --config=ci_pr --build_tests_only //...`, `actionlint`, `//js/checkers`, and (if Android/Gradle files changed) Gradle Java compilation; if verified, commits (`[LLM] Fix post-merge CI failure in <short-sha>`), pushes with `BOT_MASTER_RW_GITHUB_TOKEN`, and opens a Fix-Forward PR (`ci-fix-forward`, `post-merge`) cross-linking any companion Revert PR.
-   - **`status == "unfixed"` (or agent error / verification failure / no diff)**: Resets working tree and files a GitHub Issue (`ci-failure`, `post-merge`, `automated-rca`) containing the failing SHA, original PR link, failed workflow run URL, root-cause analysis, attempted fixes, why it failed to fix, and a link to any companion Revert PR.
+3. **Deterministic Verification & Outcome Handling (`scripts/ci/ci_recovery.py handle-fix-forward`)**:
+   - **`status == "fixed"` with verified diff**: Deterministically runs `//tools:format.check`, `bazel test --config=ci_pr --build_tests_only //...`, `actionlint`, `//js/checkers`, and (if Android/Gradle files changed) Gradle Java compilation; if verified, commits (`[LLM] Fix post-merge CI failure in <short-sha>`), pushes with `BOT_MASTER_RW_GITHUB_TOKEN`, and opens a Fix-Forward PR (`ci-fix-forward`, `post-merge`, reviewer `@AnySoftKeyboard/maintainers`, assignee `menny`) cross-linking any companion Revert PR.
+   - **`status == "unfixed"` (or agent error / verification failure / no diff)**: Resets working tree and files a GitHub Issue (`ci-failure`, `post-merge`, `automated-rca`, assigned to `menny`, mentioning `@AnySoftKeyboard/maintainers`) containing the failing SHA, original PR link, failed workflow run URL, root-cause analysis, attempted fixes, why it failed to fix, and a link to any companion Revert PR.
 
 ---
 
@@ -275,10 +275,11 @@ Encapsulates Java 21 (Temurin), `android-actions/setup-android@v4`, NDK `29.0.14
 - `ci-merge-queue.yml`: `contents: read`, `pull-requests: write` (for eviction comment).
 - `ci-post-merge.yml`: `contents: read` (elevated operations use `BOT_MASTER_RW_GITHUB_TOKEN` only in `deploy-request` and `merge-to-main`).
 - `ci-post-merge-recovery.yml`: `contents: write`, `pull-requests: write`, `issues: write`, `actions: write`.
+- `ci-intelligent-revert.yml`: `contents: write`, `pull-requests: write`, `issues: write`.
 
-### Required Repository Labels
+### Required Repository Labels & Prerequisites
 
-The workflows use (and `ci-post-merge-recovery.yml` creates best-effort if missing) these labels: `ci:full`, `ci-revert`, `agent-resolved-revert`, `ci-fix-forward`, `ci-failure`, `post-merge`, `automated-rca`, `revert-conflict`, `needs-human`.
+See `docs/CICD_prerequirements.md` for all one-time admin prerequisites (secrets, rulesets, Codecov baseline, team/assignee setup, and the required labels `ci:full`, `ci-revert`, `agent-resolved-revert`, `ci-fix-forward`, `ci-failure`, `post-merge`, `automated-rca`, `revert-conflict`, `needs-human`). Recovery workflows assume these labels already exist.
 
 ---
 

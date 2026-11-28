@@ -234,45 +234,16 @@ Create the helper scripts, Gemini CLI prompt templates, and recovery workflow:
    - `.github/prompts/fix-forward-post-merge.md`:
      - Instructs Gemini CLI to read `AGENTS.md` and `scratch/ci_failure_context/*`, identify root cause, implement a minimal fix without adding 3rd-party dependencies, run the specific failing Gradle/Bazel check(s) locally + `bazel run //:format`, and write `scratch/fix_forward_result.json` (`{"status": "fixed" | "unfixed", "summary": "...", "root_cause": "...", "changes_made": "...", "verification": "...", "failure_reason": "..."}`).
 
-4. **Create `.github/workflows/ci-post-merge-recovery.yml`**:
-   - **Name**: `ci-post-merge-recovery`
-   - **Trigger**:
-     ```yaml
-     on:
-       workflow_run:
-         workflows: ['ci-post-merge']
-         types: [completed]
-     ```
-   - **Permissions**: `contents: write`, `pull-requests: write`, `issues: write`, `actions: write`.
-   - **Jobs**:
-     1. **`retry-or-triage`**:
-        - Runs only when `github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'`.
-        - If `github.event.workflow_run.run_attempt == 1`:
-          - Calls `gh api -X POST "repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}/rerun-failed-jobs"` using `BOT_MASTER_RW_GITHUB_TOKEN`.
-          - Sets output `action=retried` and exits.
-        - If `run_attempt >= 2`:
-          - Checks out `main` (`fetch-depth: 10`), inspects commit message and author of `head_sha`.
-          - If commit is already a revert/recovery commit (`^Revert "` or branch/PR from recovery bot): opens a high-priority GitHub Issue (`ci-failure`, `post-merge`, `needs-human`) and sets `action=loop_halted`.
-          - Checks whether the parent commit (`head_sha^1`) already failed `ci-post-merge` on `main`; if so, sets `skip_revert=true` to avoid blaming a subsequent commit.
-          - Checks if `bot-pr/ci-revert-<short-sha>` or `bot-pr/ci-fix-forward-<short-sha>` already has an open PR, sets outputs `action=recover`, `short_sha`, `failing_sha`, `run_id`, `run_url`, `skip_revert`, `skip_fix_forward`.
-     2. **`auto-revert`**:
-        - `needs: [retry-or-triage]`
-        - `if: needs.retry-or-triage.outputs.action == 'recover' && needs.retry-or-triage.outputs.skip_revert != 'true'`
-        - Checks out with `persist-credentials: false`; `BOT_MASTER_RW_GITHUB_TOKEN` is only passed to the final `git push` / `gh` steps.
-        - Runs `scripts/ci/ci_auto_revert.sh`.
-        - On exit `0`: pushes `bot-pr/ci-revert-<short-sha>` and opens Revert PR via `gh pr create` (for human review, requesting `AnySoftKeyboard/maintainers`, labels `ci-revert`, `post-merge`).
-        - On exit `2` (conflict): invokes `google-github-actions/run-gemini-cli` with `GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}` and `.github/prompts/resolve-revert-conflict.md`.
-          - Reads `scratch/revert_result.json`: if `resolved`, pushes and opens Revert PR with label `agent-resolved-revert`; if `failed`, opens GitHub Issue (`ci-failure`, `revert-conflict`).
-     3. **`fix-forward`**:
-        - `needs: [retry-or-triage]`
-        - `if: needs.retry-or-triage.outputs.action == 'recover' && needs.retry-or-triage.outputs.skip_fix_forward != 'true'`
-        - Checks out with `persist-credentials: false` and sets up Android/Gradle (`.github/actions/setup-android-gradle`), Robolectric jars (`.github/actions/setup-robolectric`), and Bazel so the agent can run local verification commands.
-        - Runs `scripts/ci/ci_collect_failure_context.sh` into `scratch/ci_failure_context/`.
-        - Checks out new branch `bot-pr/ci-fix-forward-<short-sha>` from `origin/main`.
-        - Invokes `google-github-actions/run-gemini-cli` with `GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}` and `.github/prompts/fix-forward-post-merge.md`.
-        - Reads `scratch/fix_forward_result.json` and deterministically runs `//tools:format.check`, `bazel test --config=ci_pr --build_tests_only //...`, `actionlint`, `//js/checkers`, and (if Android/Gradle files changed) Gradle Java compilation:
-          - If `status == "fixed"` and deterministic checks pass with staged changes: commits (`[LLM] Fix post-merge CI failure in <short-sha>`), pushes with `BOT_MASTER_RW_GITHUB_TOKEN`, and opens Fix-Forward PR (`ci-fix-forward`, `post-merge`) cross-linking any open Revert PR for `<short-sha>`.
-          - Otherwise: resets working tree and opens a GitHub Issue (`ci-failure`, `post-merge`, `automated-rca`) containing the full root-cause analysis, attempted steps, failure reason, failed run URL, and link to any companion Revert PR.
+4. **Create `scripts/ci/ci_recovery.py` (+ `scripts/ci/test_ci_recovery.py`)**:
+   - Subcommands: `triage`, `publish-revert`, `dispatch-intelligent-revert`, `handle-intelligent-revert`, `handle-fix-forward`.
+   - Assumes required labels exist (documented in `docs/CICD_prerequirements.md`), assigns recovery issues and PRs to `menny`, mentions `@AnySoftKeyboard/maintainers` on issues, and requests review from `AnySoftKeyboard/maintainers` on PRs.
+5. **Create `.github/workflows/ci-post-merge-recovery.yml` & `.github/workflows/ci-intelligent-revert.yml`**:
+   - **`ci-post-merge-recovery.yml`** (`workflow_run` on `ci-post-merge`, `completed`):
+     - `retry-or-triage`: runs `python3 scripts/ci/ci_recovery.py triage`.
+     - `auto-revert`: checks out with `persist-credentials: false`, runs `scripts/ci/ci_auto_revert.sh`; on exit `0` calls `ci_recovery.py publish-revert`; on exit `2` calls `ci_recovery.py dispatch-intelligent-revert` to trigger `ci-intelligent-revert.yml`.
+     - `fix-forward`: checks out with `persist-credentials: false`, sets up Hermetiq, Bazel, Android/Gradle, and Robolectric (`download-on-miss: 'true'`), collects failure context, invokes `google-github-actions/run-gemini-cli`, and calls `ci_recovery.py handle-fix-forward` (deterministic verification + PR or RCA issue).
+   - **`ci-intelligent-revert.yml`** (`workflow_dispatch`):
+     - Checks out with `persist-credentials: false`, runs `ci_auto_revert.sh`, sets up Hermetiq/Bazel/Android, runs Gemini CLI with `.github/prompts/resolve-revert-conflict.md`, and calls `ci_recovery.py handle-intelligent-revert`.
 
 ---
 
@@ -293,18 +264,13 @@ Run all of the following and ensure zero failures:
 4. `bazel coverage --config=ci_pr --build_tests_only //...`
 5. `bazel test --config=ci_merge_queue //...`
 6. `bazel coverage --config=ci_post_merge --build_tests_only //...`
-7. `bazel run @multitool//tools/actionlint:cwd -- -config-file "$PWD/.github/actionlint.yaml"`
-8. `bazel run //js/checkers -- --root_dir "$PWD"`
-9. Verify shell scripts with `bash -n scripts/ci/ci_auto_revert.sh scripts/ci/ci_collect_failure_context.sh` and confirm executable permissions (`chmod +x`).
+7. `python3 -m unittest discover -s scripts/ci -p "test_*.py"`
+8. `bazel run @multitool//tools/actionlint:cwd -- -config-file "$PWD/.github/actionlint.yaml"`
+9. `bazel run //js/checkers -- --root_dir "$PWD"`
+10. Verify shell scripts with `bash -n scripts/ci/ci_check.sh scripts/ci/ci_auto_revert.sh scripts/ci/ci_collect_failure_context.sh` and confirm executable permissions (`chmod +x`).
 
 ---
 
 ### Phase 8: Post-PR Manual Admin Steps (Include in PR Description)
 
-In the final PR description, include a clear checklist for repository maintainers:
-
-- [ ] Add `GEMINI_API_KEY` secret in GitHub Repository Settings -> Secrets and variables -> Actions.
-- [ ] Create labels if not already present: `ci:full`, `ci-revert`, `agent-resolved-revert`, `ci-fix-forward`, `ci-failure`, `post-merge`, `automated-rca`, `revert-conflict`, `needs-human`.
-- [ ] Configure GitHub Ruleset for `main`: enable Merge Queue and set required checks to `pr-all-green` and `merge-queue-all-green`.
-- [ ] Configure GitHub Ruleset for `release-branch-*-v*.*-r*`: require full pre-merge check (`pr-all-green`).
-- [ ] After merging, let one green `ci-post-merge` cycle complete on `main` to seed Codecov carryforward baselines for all 5 flags.
+See `docs/CICD_prerequirements.md` for the full setup checklist to complete before/when enabling the pipeline.

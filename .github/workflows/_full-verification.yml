@@ -31,6 +31,8 @@ jobs:
         run: bazel run @multitool//tools/actionlint:cwd -- -config-file "${{ github.workspace }}/.github/actionlint.yaml"
       - name: Code formatting
         run: bazel run //tools:format.check
+      - name: Python CI script tests
+        run: python3 -m unittest discover -s scripts/ci -p "test_*.py"
       - name: ensure all bazel binaries are working
         run: bazel query 'kind("js_binary", //...) union kind("java_binary", //...)' | xargs -I %s bazel run %s -- -h || true
       - name: bazel code-coverage
