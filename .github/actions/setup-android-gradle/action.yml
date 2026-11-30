@@ -1,6 +1,6 @@
 ---
 name: "setup-android-gradle"
-description: "Set up JDK 21, Android SDK, NDK, Gradle cache, and optionally ImageMagick for Android CI jobs"
+description: "Set up JDK, Android SDK, NDK, Gradle cache, and optionally ImageMagick for Android CI jobs"
 inputs:
   install-imagemagick:
     description: "Whether to install ImageMagick (needed for deploy-dry-run store logo generation)"
@@ -12,13 +12,13 @@ runs:
     - uses: actions/setup-java@v5.2.0
       with:
         distribution: "temurin"
-        java-version: "21"
+        java-version-file: ".java-version"
     - uses: android-actions/setup-android@v4
-      with:
-        cmdline-tools-version: 13114758
     - name: Install NDK
       shell: bash
-      run: echo "y" | sdkmanager "ndk;29.0.14206865"
+      run: |
+        NDK_VERSION=$(python3 -c "import tomllib; print(tomllib.load(open('gradle/libs.versions.toml', 'rb'))['versions']['ndk'])")
+        echo "y" | sdkmanager "ndk;${NDK_VERSION}"
     - name: Install ImageMagick
       if: inputs.install-imagemagick == 'true'
       shell: bash

@@ -37,10 +37,10 @@ You are implementing a new four-stage CI/CD pipeline with automated post-merge f
 ### Phase 1: Shared Composite Action & Core Tooling Updates
 
 1. **Create `.github/actions/setup-android-gradle/action.yml`**:
-   - Extract the repeated Android/Gradle setup steps from `checks.yml`:
-     - `actions/setup-java@v5.2.0` (Temurin, Java 21)
-     - `android-actions/setup-android@v4` (`cmdline-tools-version: 13114758`)
-     - Install NDK `29.0.14206865` via `sdkmanager`
+   - Extract the repeated Android/Gradle setup steps:
+     - `actions/setup-java@v5.2.0` (`distribution: 'temurin'`, `java-version-file: '.java-version'`)
+     - `android-actions/setup-android@v4`
+     - Install NDK via `sdkmanager` using `[versions].ndk` from `gradle/libs.versions.toml` (shared single source of truth with `gradle/root_all_projects_ext.gradle`)
      - `gradle/actions/setup-gradle@v5`
      - Run `./scripts/ci/ci_setup.sh`
    - Add an optional boolean input `install-imagemagick` (default `'false'`) for `deploy-dry-run` shards.
@@ -56,16 +56,16 @@ You are implementing a new four-stage CI/CD pipeline with automated post-merge f
      - Any `cancelled` -> fail
    - Verify with `bazel test //js/check_all_green/...`.
 
-3. **Add Bazel Phase Tag Filtering (`.bazelrc` & `js/ts_test.bzl`)**:
-   - Update `js/ts_test.bzl` so `ts_test(...)` accepts an optional `tags = []` parameter and forwards `tags = tags` to `js_test(...)`.
+3. **Add Bazel Phase Tag Filtering (`.bazelrc`, `js/ts_test.bzl`, `js/ts.bzl`, `tools/java.bzl`)**:
+   - Update `js/ts_test.bzl`, `js/ts.bzl`, and `tools/java.bzl` so repository macros assign default CI phase tags (`ci:premerge` for `small`/`medium`, `ci:postmerge` for `large`/`enormous`) unless overridden via `tags = [...]`.
    - Add named phase configs to `.bazelrc`:
      ```text
      # CI phase test filtering
      test:ci_pr --test_tag_filters=-ci:postmerge,-manual
      test:ci_merge_queue --test_tag_filters=ci:merge_queue,-manual
-     coverage:ci_post_merge --test_tag_filters=-manual
+     test:ci_post_merge --test_tag_filters=-manual
      ```
-   - Tag at least one fast repo-wide contract test (e.g., `//js/check_all_green:green_checker_tests` in `js/check_all_green/BUILD.bazel`) with `tags = ["ci:merge_queue"]` so `bazel test --config=ci_merge_queue //...` always matches at least one target (avoiding Bazel exit code `4` for zero tests found).
+   - Tag fast repo-wide contract tests (`//js/check_all_green:green_checker_tests`, `//js/checkers:unique_addon_id_tests`) with `tags = ["ci:merge_queue"]` so `bazel test --config=ci_merge_queue //...` always matches targets (avoiding Bazel exit code `4` for zero tests found).
    - Verify all three configs locally:
      - `bazel test --config=ci_pr //...`
      - `bazel test --config=ci_merge_queue //...`

@@ -30,4 +30,5 @@ def ts_library(name, srcs, deps, **kwargs):
         srcs = [name],
         testonly = True,
         size = "small",
+        tags = ["ci:premerge"],
     )

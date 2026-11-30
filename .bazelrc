@@ -28,4 +28,4 @@ build --jobs=HOST_CPUS*2
 # CI phase test filtering
 test:ci_pr --test_tag_filters=-ci:postmerge,-manual
 test:ci_merge_queue --test_tag_filters=ci:merge_queue,-manual
-coverage:ci_post_merge --test_tag_filters=-manual
+test:ci_post_merge --test_tag_filters=-manual

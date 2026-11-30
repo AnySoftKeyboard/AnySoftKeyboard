@@ -7,6 +7,7 @@ alwaysApply: true
 # Building
 
 - this project uses Bazel build system for TypeScript and some Java code.
+- Prefer wrapping official 3rd-party Bazel rules (e.g., `js_test`, `ts_project`, `java_junit5_test`) in repository macros (under `//js/` or `//tools/`) to enforce shared defaults such as CI phase `tags`, linters, and test flags. Use raw 3rd-party rules directly only for one-off targets where a shared macro adds indirection without shared defaults.
 - this project uses Gradle build system for Android related code (mostly under the forlder `/ime`, `/api` and `/addons`).
 - Prefer not adding new 3rd party dependencies.
 - Do not add 3rd-party dependencies without approval. If you have a solution that requires a new 3rd party, ask for an approval before implementing this solution.

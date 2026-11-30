@@ -93,14 +93,13 @@ Bazel tests are organically assigned to CI phases using target `tags` and named 
 # CI phase test filtering
 test:ci_pr --test_tag_filters=-ci:postmerge,-manual
 test:ci_merge_queue --test_tag_filters=ci:merge_queue,-manual
-coverage:ci_post_merge --test_tag_filters=-manual
+test:ci_post_merge --test_tag_filters=-manual
 ```
 
 ### Usage in Rules & Macros
 
-- `js/ts_test.bzl` accepts an optional `tags = []` argument on `ts_test(...)` and forwards it to `js_test(...)`.
-- Standard Bazel `*_test` rules (`java_test`, `sh_test`, `py_test`, etc.) use the same `tags = [...]` attribute directly.
-- At least one fast contract test (e.g., `//js/check_all_green:green_checker_tests`) carries `tags = ["ci:merge_queue"]` so `bazel test --config=ci_merge_queue //...` always matches at least one target and does not exit with Bazel's code `4` (no tests found).
+- `js/ts_test.bzl` (`ts_test(...)`), `js/ts.bzl` (`eslint_test` inside `ts_library(...)`), and `tools/java.bzl` (`java_junit5_test(...)`) enforce default CI phase tags (`ci:premerge` for `small`/`medium`, `ci:postmerge` for `large`/`enormous`) unless overridden via `tags = [...]`.
+- At least one fast contract test (e.g., `//js/check_all_green:green_checker_tests`, `//js/checkers:unique_addon_id_tests`) carries `tags = ["ci:merge_queue"]` so `bazel test --config=ci_merge_queue //...` always matches at least one target and does not exit with Bazel's code `4` (no tests found).
 
 ---
 
@@ -258,7 +257,7 @@ Runs in parallel with Track A (checks out with `persist-credentials: false` and 
 
 ### Shared Composite Action: `.github/actions/setup-android-gradle`
 
-Encapsulates Java 21 (Temurin), `android-actions/setup-android@v4`, NDK `29.0.14206865`, `gradle/actions/setup-gradle@v5`, `./scripts/ci/ci_setup.sh`, and optional ImageMagick installation (`install-imagemagick` input) so all Android jobs across PR, Merge Queue, Post-Merge, and Recovery share a single setup definition.
+Encapsulates Temurin JDK (read from `.java-version`), `android-actions/setup-android@v4`, NDK (read from `gradle/libs.versions.toml` `[versions].ndk`), `gradle/actions/setup-gradle@v5`, `./scripts/ci/ci_setup.sh`, and optional ImageMagick installation (`install-imagemagick` input) so all Android jobs across PR, Merge Queue, Post-Merge, and Recovery share a single setup definition synced with Gradle's toolchain versions.
 
 ### Secrets
 

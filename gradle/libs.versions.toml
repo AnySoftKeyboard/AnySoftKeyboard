@@ -1,6 +1,7 @@
 [versions]
 # Android SDK and Build Tools
 androidBuildTools = "36.1.0"
+ndk = "29.0.14206865"
 sdkTarget = "36"
 sdkCompile = "37"
 sdkMinimum = "23"
