@@ -266,7 +266,7 @@ Encapsulates Temurin JDK (read from `.java-version`), `android-actions/setup-and
 | `HERMETIQ_CRED_HELPER`          | PR, Merge Queue, Post-Merge, Recovery                                | Bazel remote/hermetic cache authentication                                                        |
 | `BOT_MASTER_RW_GITHUB_TOKEN`    | Post-Merge, Recovery                                                 | `deploy-request`, `merge-to-main`, rerunning failed jobs, opening Revert/Fix-Forward PRs & Issues |
 | `BOT_MASTER_RW_GITHUB_USERNAME` | Post-Merge                                                           | `deploy-request`                                                                                  |
-| `GEMINI_API_KEY`                | Recovery (`ci-post-merge-recovery.yml`, `ci-intelligent-revert.yml`) | Authentication for `google-github-actions/run-gemini-cli`                                         |
+| `GEMINI_2_5_FLASH_API_KEY`      | Recovery (`ci-post-merge-recovery.yml`, `ci-intelligent-revert.yml`) | Authentication for `google-github-actions/run-gemini-cli`                                         |
 
 ### Least-Privilege Workflow Permissions
 
