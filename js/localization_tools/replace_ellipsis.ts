@@ -6,7 +6,7 @@ import { locateStringResourcesFolders } from './utils.js';
  */
 export function replaceEllipsisInFile(filePath: string): boolean {
   const content = fs.readFileSync(filePath, 'utf8');
-  const replaced = content.replace(/\.\.\./g, '…');
+  const replaced = content.replace(/\.\.\./g, '...');
   if (content !== replaced) {
     fs.writeFileSync(filePath, replaced, 'utf8');
     return true;
