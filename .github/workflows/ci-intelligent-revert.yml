@@ -1,0 +1,133 @@
+---
+name: ci-intelligent-revert
+on:
+  workflow_dispatch:
+    inputs:
+      failing_sha:
+        description: "Failing commit SHA on main to revert"
+        required: true
+        type: string
+      short_sha:
+        description: "Short commit SHA"
+        required: true
+        type: string
+      commit_subject:
+        description: "Commit subject line"
+        required: true
+        type: string
+      run_id:
+        description: "Failed ci-post-merge workflow run ID"
+        required: true
+        type: string
+      run_url:
+        description: "Failed ci-post-merge workflow run URL"
+        required: true
+        type: string
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+env:
+  TERM: dumb
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  TMPDIR: "/tmp"
+jobs:
+  resolve-revert-conflict:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: main
+      - name: Configure git identity
+        run: |
+          git config --global --add safe.directory "${PWD}"
+          git config --global user.email "ask@evendanan.net"
+          git config --global user.name "Polyglot"
+      - name: Attempt revert and expect conflict markers
+        id: revert
+        env:
+          FAILING_SHA: ${{ inputs.failing_sha }}
+          SHORT_SHA: ${{ inputs.short_sha }}
+        run: |
+          cp scripts/ci/ci_recovery.py "${{ runner.temp }}/ci_recovery.py"
+          REVERT_BRANCH="bot-pr/ci-revert-${SHORT_SHA}"
+          echo "revert_branch=${REVERT_BRANCH}" >> "${GITHUB_OUTPUT}"
+          set +e
+          ./scripts/ci/ci_auto_revert.sh "${FAILING_SHA}" "${REVERT_BRANCH}"
+          RC=$?
+          set -e
+          echo "exit_code=${RC}" >> "${GITHUB_OUTPUT}"
+          if [[ "${RC}" -ne 0 && "${RC}" -ne 2 ]]; then
+            exit "${RC}"
+          fi
+      - uses: ./.github/actions/setup-hermetiq
+        if: steps.revert.outputs.exit_code == '2'
+        env:
+          HERMETIQ_CRED_HELPER: ${{ secrets.HERMETIQ_CRED_HELPER }}
+      - uses: bazel-contrib/setup-bazel@0.19.0
+        if: steps.revert.outputs.exit_code == '2'
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - uses: ./.github/actions/setup-android-gradle
+        if: steps.revert.outputs.exit_code == '2'
+      - name: Resolve revert conflicts with Gemini CLI
+        if: steps.revert.outputs.exit_code == '2'
+        continue-on-error: true
+        uses: google-github-actions/run-gemini-cli@v0.1.22
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          settings: |-
+            {
+              "model": {
+                "maxSessionTurns": 30
+              }
+            }
+          prompt: |
+            Follow the instructions in `.github/prompts/resolve-revert-conflict.md`.
+            Failing commit SHA: ${{ inputs.failing_sha }}
+            Failed CI run URL: ${{ inputs.run_url }}
+      - name: Publish clean Revert PR
+        if: steps.revert.outputs.exit_code == '0'
+        env:
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          FAILING_SHA: ${{ inputs.failing_sha }}
+          SHORT_SHA: ${{ inputs.short_sha }}
+          COMMIT_SUBJECT: ${{ inputs.commit_subject }}
+          RUN_ID: ${{ inputs.run_id }}
+          RUN_URL: ${{ inputs.run_url }}
+          REVERT_BRANCH: ${{ steps.revert.outputs.revert_branch }}
+        run: |
+          python3 "${{ runner.temp }}/ci_recovery.py" publish-revert \
+            --repo "${REPO}" \
+            --failing-sha "${FAILING_SHA}" \
+            --short-sha "${SHORT_SHA}" \
+            --commit-subject "${COMMIT_SUBJECT}" \
+            --run-id "${RUN_ID}" \
+            --run-url "${RUN_URL}" \
+            --revert-branch "${REVERT_BRANCH}"
+      - name: Publish Revert PR or file conflict issue
+        if: steps.revert.outputs.exit_code == '2'
+        env:
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          FAILING_SHA: ${{ inputs.failing_sha }}
+          SHORT_SHA: ${{ inputs.short_sha }}
+          COMMIT_SUBJECT: ${{ inputs.commit_subject }}
+          RUN_ID: ${{ inputs.run_id }}
+          RUN_URL: ${{ inputs.run_url }}
+          REVERT_BRANCH: ${{ steps.revert.outputs.revert_branch }}
+        run: |
+          python3 "${{ runner.temp }}/ci_recovery.py" handle-intelligent-revert \
+            --repo "${REPO}" \
+            --failing-sha "${FAILING_SHA}" \
+            --short-sha "${SHORT_SHA}" \
+            --commit-subject "${COMMIT_SUBJECT}" \
+            --run-id "${RUN_ID}" \
+            --run-url "${RUN_URL}" \
+            --revert-branch "${REVERT_BRANCH}"

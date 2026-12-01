@@ -83,12 +83,12 @@ test.describe('DeploymentRequestProcessor', () => {
       assert.equal(createDeploymentParams.environment, 'test_env2');
     });
 
-    test.test('required_contexts is exactly ["all-green-requirement"]', async () => {
+    test.test('required_contexts is exactly ["post-merge-all-green"]', async () => {
       const config = new DeploymentConfiguration('test', ['env1'], () => 0);
       const processor = new DeploymentRequestProcessor(mockApi, 'owner', 'repo');
       await processor.processDeploymentStep('sha', 'ref', config, 0);
 
-      assert.deepEqual(createDeploymentParams.required_contexts, ['all-green-requirement']);
+      assert.deepEqual(createDeploymentParams.required_contexts, ['post-merge-all-green']);
     });
 
     test.test('ref name is passed', async () => {

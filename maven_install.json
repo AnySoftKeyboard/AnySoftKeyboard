@@ -10,40 +10,25 @@
     "org.junit.jupiter:junit-jupiter-engine": -1338329043,
     "org.junit.platform:junit-platform-launcher": 1004378135,
     "org.junit.platform:junit-platform-reporting": 1580573097,
-    "repositories": -1949687017
+    "repositories": 160468714
   },
   "__RESOLVED_ARTIFACTS_HASH": {
     "com.google.code.findbugs:jsr305": 870839855,
-    "com.google.code.findbugs:jsr305:jar:sources": -935881202,
     "com.google.code.gson:gson": -1575757252,
-    "com.google.code.gson:gson:jar:sources": -350708227,
     "com.google.errorprone:error_prone_annotations": 833623751,
-    "com.google.errorprone:error_prone_annotations:jar:sources": 231035411,
     "com.google.guava:failureaccess": -1890754729,
-    "com.google.guava:failureaccess:jar:sources": 1500322647,
     "com.google.guava:guava": -163533230,
-    "com.google.guava:guava:jar:sources": 2103972560,
     "com.google.guava:listenablefuture": 1079558157,
     "com.google.j2objc:j2objc-annotations": 248818742,
-    "com.google.j2objc:j2objc-annotations:jar:sources": -378364028,
     "org.apiguardian:apiguardian-api": 1279798469,
-    "org.apiguardian:apiguardian-api:jar:sources": 729595858,
     "org.checkerframework:checker-qual": -1533199059,
-    "org.checkerframework:checker-qual:jar:sources": -1750922234,
     "org.junit.jupiter:junit-jupiter-api": 556112644,
-    "org.junit.jupiter:junit-jupiter-api:jar:sources": -354735379,
     "org.junit.jupiter:junit-jupiter-engine": -304631919,
-    "org.junit.jupiter:junit-jupiter-engine:jar:sources": -2071977911,
     "org.junit.platform:junit-platform-commons": -1524741049,
-    "org.junit.platform:junit-platform-commons:jar:sources": -2067903777,
     "org.junit.platform:junit-platform-engine": 1621037909,
-    "org.junit.platform:junit-platform-engine:jar:sources": 1421593848,
     "org.junit.platform:junit-platform-launcher": -1427192746,
-    "org.junit.platform:junit-platform-launcher:jar:sources": -1349889171,
     "org.junit.platform:junit-platform-reporting": 1202877142,
-    "org.junit.platform:junit-platform-reporting:jar:sources": -1673717130,
-    "org.opentest4j:opentest4j": -1584531193,
-    "org.opentest4j:opentest4j:jar:sources": 908495767
+    "org.opentest4j:opentest4j": -1584531193
   },
   "conflict_resolution": {
     "com.google.errorprone:error_prone_annotations:2.5.1": "com.google.errorprone:error_prone_annotations:2.18.0"
@@ -51,36 +36,31 @@
   "artifacts": {
     "com.google.code.findbugs:jsr305": {
       "shasums": {
-        "jar": "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7",
-        "sources": "1c9e85e272d0708c6a591dc74828c71603053b48cc75ae83cce56912a2aa063b"
+        "jar": "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7"
       },
       "version": "3.0.2"
     },
     "com.google.code.gson:gson": {
       "shasums": {
-        "jar": "d3999291855de495c94c743761b8ab5176cfeabe281a5ab0d8e8d45326fd703e",
-        "sources": "ba5bddb1a89eb721fcca39f3b34294532060f851e2407a82d82134a41eec4719"
+        "jar": "d3999291855de495c94c743761b8ab5176cfeabe281a5ab0d8e8d45326fd703e"
       },
       "version": "2.8.9"
     },
     "com.google.errorprone:error_prone_annotations": {
       "shasums": {
-        "jar": "9e6814cb71816988a4fd1b07a993a8f21bb7058d522c162b1de849e19bea54ae",
-        "sources": "a2c0783981c8ad48faaa6ea8de6f1926d8e87c125f5df5ce531a9810b943e032"
+        "jar": "9e6814cb71816988a4fd1b07a993a8f21bb7058d522c162b1de849e19bea54ae"
       },
       "version": "2.18.0"
     },
     "com.google.guava:failureaccess": {
       "shasums": {
-        "jar": "a171ee4c734dd2da837e4b16be9df4661afab72a41adaf31eb84dfdaf936ca26",
-        "sources": "092346eebbb1657b51aa7485a246bf602bb464cc0b0e2e1c7e7201fadce1e98f"
+        "jar": "a171ee4c734dd2da837e4b16be9df4661afab72a41adaf31eb84dfdaf936ca26"
       },
       "version": "1.0.1"
     },
     "com.google.guava:guava": {
       "shasums": {
-        "jar": "bd7fa227591fb8509677d0d1122cf95158f3b8a9f45653f58281d879f6dc48c5",
-        "sources": "9105dfc522fb440b39ff8da07cc56aacf65a9f765044c7803a9f32e36e05a22b"
+        "jar": "bd7fa227591fb8509677d0d1122cf95158f3b8a9f45653f58281d879f6dc48c5"
       },
       "version": "32.0.1-jre"
     },
@@ -92,71 +72,61 @@
     },
     "com.google.j2objc:j2objc-annotations": {
       "shasums": {
-        "jar": "f02a95fa1a5e95edb3ed859fd0fb7df709d121a35290eff8b74dce2ab7f4d6ed",
-        "sources": "7413eed41f111453a08837f5ac680edded7faed466cbd35745e402e13f4cc3f5"
+        "jar": "f02a95fa1a5e95edb3ed859fd0fb7df709d121a35290eff8b74dce2ab7f4d6ed"
       },
       "version": "2.8"
     },
     "org.apiguardian:apiguardian-api": {
       "shasums": {
-        "jar": "b509448ac506d607319f182537f0b35d71007582ec741832a1f111e5b5b70b38",
-        "sources": "277a7a4315412817beb6655b324dc7276621e95ebff00b8bf65e17a27b685e2d"
+        "jar": "b509448ac506d607319f182537f0b35d71007582ec741832a1f111e5b5b70b38"
       },
       "version": "1.1.2"
     },
     "org.checkerframework:checker-qual": {
       "shasums": {
-        "jar": "e316255bbfcd9fe50d165314b85abb2b33cb2a66a93c491db648e498a82c2de1",
-        "sources": "443fa6151982bb4c6ce62e2938f53660085b13a7dceb517202777b87d0dea2c7"
+        "jar": "e316255bbfcd9fe50d165314b85abb2b33cb2a66a93c491db648e498a82c2de1"
       },
       "version": "3.33.0"
     },
     "org.junit.jupiter:junit-jupiter-api": {
       "shasums": {
-        "jar": "1808ee87e0f718cd6e25f3b75afc17956ac8a3edc48c7e9bab9f19f9a79e3801",
-        "sources": "cb38569ae9005eb54c7cbc181b842e6eb01be57ae0d785f9167d9e019b44a670"
+        "jar": "1808ee87e0f718cd6e25f3b75afc17956ac8a3edc48c7e9bab9f19f9a79e3801"
       },
       "version": "5.8.2"
     },
     "org.junit.jupiter:junit-jupiter-engine": {
       "shasums": {
-        "jar": "753b7726cdd158bb34cedb94c161e2291896f47832a1e9eda53d970020a8184e",
-        "sources": "9ed4edf417cbc6028c634a0b407061433327c9ef4235fca35b9183da855e2e8f"
+        "jar": "753b7726cdd158bb34cedb94c161e2291896f47832a1e9eda53d970020a8184e"
       },
       "version": "5.8.2"
     },
     "org.junit.platform:junit-platform-commons": {
       "shasums": {
-        "jar": "d2e015fca7130e79af2f4608dc54415e4b10b592d77333decb4b1a274c185050",
-        "sources": "7ae3683c452ee4259b2d205d56c7172fd178180b02d20b4430368ef6ee501c3b"
+        "jar": "d2e015fca7130e79af2f4608dc54415e4b10b592d77333decb4b1a274c185050"
       },
       "version": "1.8.2"
     },
     "org.junit.platform:junit-platform-engine": {
       "shasums": {
-        "jar": "0b7d000f8c3e8e5f7d6b819649936e7b9938314e87c8f983805218ea57567e59",
-        "sources": "4cfda26b1dc0812fcf0a14b0bb5612b7c697e50afd79819d2e07b1faef9c239b"
+        "jar": "0b7d000f8c3e8e5f7d6b819649936e7b9938314e87c8f983805218ea57567e59"
       },
       "version": "1.8.2"
     },
     "org.junit.platform:junit-platform-launcher": {
       "shasums": {
-        "jar": "822156409fd83e682e4c5199b3460054299b538a058c2c6d0f5c9b6a5bdb7594",
-        "sources": "ee8440e84c23e52519b57e77a30627f80d91ac148244162ee2eea1ba809c1bdc"
+        "jar": "822156409fd83e682e4c5199b3460054299b538a058c2c6d0f5c9b6a5bdb7594"
       },
       "version": "1.8.2"
     },
     "org.junit.platform:junit-platform-reporting": {
       "shasums": {
-        "jar": "d28048333b378d166f9ad38c2a8e34ac0fa1a29cc016cb279df53c8b54628fc3",
-        "sources": "489df906d84675ba6d078e076a5ffd8c8feec62e390539d6d61938de98b269f4"
+        "jar": "d28048333b378d166f9ad38c2a8e34ac0fa1a29cc016cb279df53c8b54628fc3"
       },
       "version": "1.8.2"
     },
     "org.opentest4j:opentest4j": {
       "shasums": {
-        "jar": "58812de60898d976fb81ef3b62da05c6604c18fd4a249f5044282479fc286af2",
-        "sources": "b63495ef700fb2af2cdee8dd68659b27822650058234a602f9ed1d14b909a1a8"
+        "jar": "58812de60898d976fb81ef3b62da05c6604c18fd4a249f5044282479fc286af2"
       },
       "version": "1.2.0"
     }
@@ -319,53 +289,48 @@
     "org.opentest4j:opentest4j": ["org.opentest4j"]
   },
   "repositories": {
-    "https://repo1.maven.org/maven2/": [
+    "https://maven-central.storage-download.googleapis.com/maven2/": [
       "com.google.code.findbugs:jsr305",
-      "com.google.code.findbugs:jsr305:jar:sources",
       "com.google.code.gson:gson",
-      "com.google.code.gson:gson:jar:sources",
       "com.google.errorprone:error_prone_annotations",
-      "com.google.errorprone:error_prone_annotations:jar:sources",
       "com.google.guava:failureaccess",
-      "com.google.guava:failureaccess:jar:sources",
       "com.google.guava:guava",
-      "com.google.guava:guava:jar:sources",
       "com.google.guava:listenablefuture",
       "com.google.j2objc:j2objc-annotations",
-      "com.google.j2objc:j2objc-annotations:jar:sources",
       "org.apiguardian:apiguardian-api",
-      "org.apiguardian:apiguardian-api:jar:sources",
       "org.checkerframework:checker-qual",
-      "org.checkerframework:checker-qual:jar:sources",
       "org.junit.jupiter:junit-jupiter-api",
-      "org.junit.jupiter:junit-jupiter-api:jar:sources",
       "org.junit.jupiter:junit-jupiter-engine",
-      "org.junit.jupiter:junit-jupiter-engine:jar:sources",
       "org.junit.platform:junit-platform-commons",
-      "org.junit.platform:junit-platform-commons:jar:sources",
       "org.junit.platform:junit-platform-engine",
-      "org.junit.platform:junit-platform-engine:jar:sources",
       "org.junit.platform:junit-platform-launcher",
-      "org.junit.platform:junit-platform-launcher:jar:sources",
       "org.junit.platform:junit-platform-reporting",
-      "org.junit.platform:junit-platform-reporting:jar:sources",
-      "org.opentest4j:opentest4j",
-      "org.opentest4j:opentest4j:jar:sources"
+      "org.opentest4j:opentest4j"
+    ],
+    "https://repo1.maven.org/maven2/": [
+      "com.google.code.findbugs:jsr305",
+      "com.google.code.gson:gson",
+      "com.google.errorprone:error_prone_annotations",
+      "com.google.guava:failureaccess",
+      "com.google.guava:guava",
+      "com.google.guava:listenablefuture",
+      "com.google.j2objc:j2objc-annotations",
+      "org.apiguardian:apiguardian-api",
+      "org.checkerframework:checker-qual",
+      "org.junit.jupiter:junit-jupiter-api",
+      "org.junit.jupiter:junit-jupiter-engine",
+      "org.junit.platform:junit-platform-commons",
+      "org.junit.platform:junit-platform-engine",
+      "org.junit.platform:junit-platform-launcher",
+      "org.junit.platform:junit-platform-reporting",
+      "org.opentest4j:opentest4j"
     ]
   },
   "services": {
     "org.junit.jupiter:junit-jupiter-engine": {
       "org.junit.platform.engine.TestEngine": ["org.junit.jupiter.engine.JupiterTestEngine"]
     },
-    "org.junit.jupiter:junit-jupiter-engine:jar:sources": {
-      "org.junit.platform.engine.TestEngine": ["org.junit.jupiter.engine.JupiterTestEngine"]
-    },
     "org.junit.platform:junit-platform-launcher": {
-      "org.junit.platform.launcher.TestExecutionListener": [
-        "org.junit.platform.launcher.listeners.UniqueIdTrackingListener"
-      ]
-    },
-    "org.junit.platform:junit-platform-launcher:jar:sources": {
       "org.junit.platform.launcher.TestExecutionListener": [
         "org.junit.platform.launcher.listeners.UniqueIdTrackingListener"
       ]

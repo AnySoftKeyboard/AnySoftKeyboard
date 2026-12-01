@@ -59,7 +59,7 @@ export class DeploymentRequestProcessor {
       auto_merge: false,
       environment: environmentToDeploy,
       description: `Deployment for '${environmentToDeploy}' from ('${previousEnvironment}').`,
-      required_contexts: ['all-green-requirement'],
+      required_contexts: ['post-merge-all-green'],
       payload: {
         environments_to_kill: environmentsToKill,
         previous_environment: previousEnvironment,

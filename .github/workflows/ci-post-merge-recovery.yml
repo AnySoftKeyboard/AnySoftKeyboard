@@ -1,0 +1,181 @@
+---
+name: ci-post-merge-recovery
+on:
+  workflow_run:
+    workflows: ["ci-post-merge"]
+    types: [completed]
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+env:
+  TERM: dumb
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  TMPDIR: "/tmp"
+jobs:
+  retry-or-triage:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    outputs:
+      action: ${{ steps.triage.outputs.action }}
+      failing_sha: ${{ steps.triage.outputs.failing_sha }}
+      short_sha: ${{ steps.triage.outputs.short_sha }}
+      commit_subject: ${{ steps.triage.outputs.commit_subject }}
+      run_id: ${{ steps.triage.outputs.run_id }}
+      run_url: ${{ steps.triage.outputs.run_url }}
+      skip_revert: ${{ steps.triage.outputs.skip_revert }}
+      skip_fix_forward: ${{ steps.triage.outputs.skip_fix_forward }}
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          sparse-checkout: |
+            scripts/ci
+      - name: Check retry vs recovery
+        id: triage
+        env:
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          python3 scripts/ci/ci_recovery.py triage \
+            --repo "${REPO}" \
+            --run-id "${RUN_ID}" \
+            --run-url "${RUN_URL}" \
+            --run-attempt "${RUN_ATTEMPT}" \
+            --head-sha "${HEAD_SHA}" \
+            --github-output "${GITHUB_OUTPUT}"
+  auto-revert:
+    needs: [retry-or-triage]
+    if: >-
+      needs.retry-or-triage.outputs.action == 'recover' && needs.retry-or-triage.outputs.skip_revert != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: main
+      - name: Configure git identity
+        run: |
+          git config --global --add safe.directory "${PWD}"
+          git config --global user.email "ask@evendanan.net"
+          git config --global user.name "Polyglot"
+      - name: Attempt deterministic git revert or dispatch intelligent revert
+        env:
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          FAILING_SHA: ${{ needs.retry-or-triage.outputs.failing_sha }}
+          SHORT_SHA: ${{ needs.retry-or-triage.outputs.short_sha }}
+          COMMIT_SUBJECT: ${{ needs.retry-or-triage.outputs.commit_subject }}
+          RUN_ID: ${{ needs.retry-or-triage.outputs.run_id }}
+          RUN_URL: ${{ needs.retry-or-triage.outputs.run_url }}
+        run: |
+          REVERT_BRANCH="bot-pr/ci-revert-${SHORT_SHA}"
+          set +e
+          ./scripts/ci/ci_auto_revert.sh "${FAILING_SHA}" "${REVERT_BRANCH}"
+          RC=$?
+          set -e
+          if [[ "${RC}" -eq 0 ]]; then
+            python3 scripts/ci/ci_recovery.py publish-revert \
+              --repo "${REPO}" \
+              --failing-sha "${FAILING_SHA}" \
+              --short-sha "${SHORT_SHA}" \
+              --commit-subject "${COMMIT_SUBJECT}" \
+              --run-id "${RUN_ID}" \
+              --run-url "${RUN_URL}" \
+              --revert-branch "${REVERT_BRANCH}"
+          elif [[ "${RC}" -eq 2 ]]; then
+            python3 scripts/ci/ci_recovery.py dispatch-intelligent-revert \
+              --repo "${REPO}" \
+              --failing-sha "${FAILING_SHA}" \
+              --short-sha "${SHORT_SHA}" \
+              --commit-subject "${COMMIT_SUBJECT}" \
+              --run-id "${RUN_ID}" \
+              --run-url "${RUN_URL}"
+          else
+            exit "${RC}"
+          fi
+  fix-forward:
+    needs: [retry-or-triage]
+    if: >-
+      needs.retry-or-triage.outputs.action == 'recover' && needs.retry-or-triage.outputs.skip_fix_forward != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: main
+      - name: Configure git identity
+        run: |
+          git config --global --add safe.directory "${PWD}"
+          git config --global user.email "ask@evendanan.net"
+          git config --global user.name "Polyglot"
+      - uses: ./.github/actions/setup-hermetiq
+        env:
+          HERMETIQ_CRED_HELPER: ${{ secrets.HERMETIQ_CRED_HELPER }}
+      - uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+      - uses: ./.github/actions/setup-android-gradle
+      - name: setup robolectric
+        uses: ./.github/actions/setup-robolectric
+        with:
+          download-on-miss: "true"
+      - name: Create fix-forward branch and collect failure context
+        id: prep
+        env:
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ needs.retry-or-triage.outputs.run_id }}
+          FAILING_SHA: ${{ needs.retry-or-triage.outputs.failing_sha }}
+          SHORT_SHA: ${{ needs.retry-or-triage.outputs.short_sha }}
+        run: |
+          cp scripts/ci/ci_recovery.py "${{ runner.temp }}/ci_recovery.py"
+          FIX_BRANCH="bot-pr/ci-fix-forward-${SHORT_SHA}"
+          echo "fix_branch=${FIX_BRANCH}" >> "${GITHUB_OUTPUT}"
+          git checkout -B "${FIX_BRANCH}" origin/main
+          ./scripts/ci/ci_collect_failure_context.sh "${RUN_ID}" "${FAILING_SHA}" "scratch/ci_failure_context"
+      - name: Diagnose and attempt fix-forward with Gemini CLI
+        continue-on-error: true
+        uses: google-github-actions/run-gemini-cli@v0.1.22
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          settings: |-
+            {
+              "model": {
+                "maxSessionTurns": 40
+              }
+            }
+          prompt: |
+            Follow the instructions in `.github/prompts/fix-forward-post-merge.md`.
+            Failing commit SHA: ${{ needs.retry-or-triage.outputs.failing_sha }}
+            Failed CI run URL: ${{ needs.retry-or-triage.outputs.run_url }}
+      - name: Verify and publish Fix-Forward PR or Root-Cause Issue
+        env:
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          FAILING_SHA: ${{ needs.retry-or-triage.outputs.failing_sha }}
+          SHORT_SHA: ${{ needs.retry-or-triage.outputs.short_sha }}
+          COMMIT_SUBJECT: ${{ needs.retry-or-triage.outputs.commit_subject }}
+          RUN_ID: ${{ needs.retry-or-triage.outputs.run_id }}
+          RUN_URL: ${{ needs.retry-or-triage.outputs.run_url }}
+          FIX_BRANCH: ${{ steps.prep.outputs.fix_branch }}
+        run: |
+          python3 "${{ runner.temp }}/ci_recovery.py" handle-fix-forward \
+            --repo "${REPO}" \
+            --failing-sha "${FAILING_SHA}" \
+            --short-sha "${SHORT_SHA}" \
+            --commit-subject "${COMMIT_SUBJECT}" \
+            --run-id "${RUN_ID}" \
+            --run-url "${RUN_URL}" \
+            --fix-branch "${FIX_BRANCH}"

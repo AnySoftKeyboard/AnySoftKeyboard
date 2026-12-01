@@ -92,9 +92,13 @@ maven.install(
         "org.junit.platform:junit-platform-launcher:1.8.2",
         "org.junit.platform:junit-platform-reporting:1.8.2",
     ],
-    fetch_sources = True,
+    fetch_sources = False,
     known_contributing_modules = ["protobuf"],
     lock_file = "//:maven_install.json",
+    repositories = [
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+        "https://repo1.maven.org/maven2/",
+    ],
 )
 use_repo(
     maven,
@@ -114,7 +118,10 @@ http_jar(
 http_jar(
     name = "ktfmt",
     integrity = "sha256-dtBcYU/hhkeIVXFw/olBD3UTSGap+EAR+b1XDKElJrE=",
-    url = "https://repo1.maven.org/maven2/com/facebook/ktfmt/0.53/ktfmt-0.53-jar-with-dependencies.jar",
+    urls = [
+        "https://maven-central.storage-download.googleapis.com/maven2/com/facebook/ktfmt/0.53/ktfmt-0.53-jar-with-dependencies.jar",
+        "https://repo1.maven.org/maven2/com/facebook/ktfmt/0.53/ktfmt-0.53-jar-with-dependencies.jar",
+    ],
 )
 
 http_archive(

@@ -1,3 +1,13 @@
+pluginManagement {
+    repositories {
+        google()
+        // Query Google's Maven Central mirror before gradlePluginPortal() so CI runners avoid
+        // Maven Central HTTP 429 rate limits on transitive plugin dependencies.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        gradlePluginPortal()
+    }
+}
+
 rootProject.name = 'AnySoftKeyboard'
 
 include ':api'

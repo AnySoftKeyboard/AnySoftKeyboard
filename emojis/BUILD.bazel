@@ -1,5 +1,6 @@
-load("@contrib_rules_jvm//java:defs.bzl", "JUNIT5_DEPS", "java_junit5_test")
+load("@contrib_rules_jvm//java:defs.bzl", "JUNIT5_DEPS")
 load("@rules_java//java:defs.bzl", "java_binary", "java_library")
+load("//tools:java.bzl", "java_junit5_test")
 
 java_library(
     name = "emoji_utils",

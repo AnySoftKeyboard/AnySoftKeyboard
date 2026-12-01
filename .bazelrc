@@ -1,4 +1,5 @@
 common --@aspect_rules_ts//ts:skipLibCheck=honor_tsconfig
+common --downloader_config=tools/bazel_downloader.cfg
 # Java configs
 common --java_language_version=21
 common --java_runtime_version=remotejdk_21
@@ -24,3 +25,8 @@ common --strategy=NpmLifecycleHook=sandboxed,local
 
 # Concurrency
 build --jobs=HOST_CPUS*2
+
+# CI phase test filtering
+test:ci_pr --test_tag_filters=-ci:postmerge,-manual
+test:ci_merge_queue --test_tag_filters=ci:merge_queue,-manual
+test:ci_post_merge --test_tag_filters=-manual

@@ -1,0 +1,66 @@
+---
+name: ci-post-merge
+on:
+  push:
+    paths-ignore:
+      - deployment/halt_deployment_marker
+    branches:
+      - main
+      - "release-branch-*-v*.*-r*"
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  TERM: dumb
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  TMPDIR: "/tmp"
+jobs:
+  full-verification:
+    uses: ./.github/workflows/_full-verification.yml
+    secrets: inherit
+  post-merge-all-green:
+    needs: [full-verification]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checking if all passed
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")' <<< "${NEEDS_JSON}" > /dev/null
+  deploy-request:
+    if: github.event_name == 'push'
+    needs: [post-merge-all-green]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: ./.github/actions/deploy-request
+        with:
+          gh_user: ${{ secrets.BOT_MASTER_RW_GITHUB_USERNAME }}
+          gh_token: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          refname: ${{ github.ref_name }}
+          deploy_mode: force_new
+  merge-to-main:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release-branch-')
+    needs: [post-merge-all-green]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          token: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          fetch-depth: 0
+          ref: main
+      - name: create-merge-commit
+        run: ./scripts/ci/ci_merge_to_default_branch.sh ${{ github.ref }}
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v8.1.1
+        with:
+          token: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          commit-message: "Merge to default branch from ${{ github.ref_name }}."
+          title: "Automated Merge to default branch from ${{ github.ref_name }}."
+          committer: "Polyglot <ask@evendanan.net>"
+          author: "Polyglot <ask@evendanan.net>"
+          body: "Generated from commit ${{ github.sha }} on ${{ github.ref }}."
+          team-reviewers: maintainers
+          branch: "bot-pr/merge-to-default-branch-from-${{ github.ref_name }}"
+          base: main
+          delete-branch: true
