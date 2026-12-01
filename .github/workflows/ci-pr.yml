@@ -129,9 +129,6 @@ jobs:
       - uses: ./.github/actions/setup-android-gradle
       - name: check
         run: ./scripts/ci/ci_check.sh
-      - name: fix-fs
-        if: always()
-        run: ./scripts/ci/ci_fix_fs.sh
       - uses: ./.github/actions/collect-reports
         if: always()
         with:
@@ -155,9 +152,6 @@ jobs:
       - uses: ./.github/actions/setup-android-gradle
       - name: lintDebug
         run: ./gradlew --stacktrace :ime:app:lintDebug --continue
-      - name: fix-fs
-        if: always()
-        run: ./scripts/ci/ci_fix_fs.sh
       - uses: ./.github/actions/collect-reports
         if: always()
         with:
@@ -228,9 +222,6 @@ jobs:
           flags: ${{ steps.shard_cfg.outputs.codecov_flag }}
           name: "job-name-${{ github.run_id }}"
           verbose: true
-      - name: fix-fs
-        if: always()
-        run: ./scripts/ci/ci_fix_fs.sh
       - uses: ./.github/actions/collect-reports
         if: always()
         with:

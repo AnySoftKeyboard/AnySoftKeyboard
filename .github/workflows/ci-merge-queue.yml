@@ -49,9 +49,6 @@ jobs:
             :ime:app:assembleDebug \
             :api:assembleDebug \
             :addons:base:assembleDebug
-      - name: fix-fs
-        if: always()
-        run: ./scripts/ci/ci_fix_fs.sh
   ci-all-green:
     needs: [bazel-build, android-compile]
     if: always()
