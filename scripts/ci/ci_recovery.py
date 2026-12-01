@@ -532,63 +532,71 @@ def _stage_fix_forward_changes(*, runner: Runner = _default_run) -> bool:
 
 
 def _run_deterministic_verification(*, runner: Runner = _default_run) -> Optional[str]:
-    fmt = runner(["bazel", "run", "//tools:format.check"], capture=True, check=False)
-    if fmt.returncode != 0:
-        auto_fmt = runner(["bazel", "run", "//:format"], capture=True, check=False)
-        if auto_fmt.returncode != 0:
-            return "bazel run //:format failed"
-        runner(["git", "add", "-u"], capture=True, check=True)
-        recheck = runner(
-            ["bazel", "run", "//tools:format.check"], capture=True, check=False
-        )
-        if recheck.returncode != 0:
-            return "bazel run //tools:format.check failed after formatting"
+    saved_tokens = {
+        key: os.environ.pop(key)
+        for key in ("GH_TOKEN", "GITHUB_TOKEN")
+        if key in os.environ
+    }
+    try:
+        fmt = runner(["bazel", "run", "//tools:format.check"], capture=True, check=False)
+        if fmt.returncode != 0:
+            auto_fmt = runner(["bazel", "run", "//:format"], capture=True, check=False)
+            if auto_fmt.returncode != 0:
+                return "bazel run //:format failed"
+            runner(["git", "add", "-u"], capture=True, check=True)
+            recheck = runner(
+                ["bazel", "run", "//tools:format.check"], capture=True, check=False
+            )
+            if recheck.returncode != 0:
+                return "bazel run //tools:format.check failed after formatting"
 
-    for cmd, label in (
-        (
-            ["bazel", "test", "--config=ci_pr", "--build_tests_only", "//..."],
-            "bazel test --config=ci_pr",
-        ),
-        (
-            [
-                "bazel",
-                "run",
-                "@multitool//tools/actionlint:cwd",
-                "--",
-                "-config-file",
-                f"{os.getcwd()}/.github/actionlint.yaml",
-            ],
-            "actionlint",
-        ),
-        (
-            ["bazel", "run", "//js/checkers", "--", "--root_dir", os.getcwd()],
-            "js/checkers",
-        ),
-    ):
-        proc = runner(cmd, capture=True, check=False)
-        if proc.returncode != 0:
-            return f"{label} failed"
+        for cmd, label in (
+            (
+                ["bazel", "test", "--config=ci_pr", "--build_tests_only", "//..."],
+                "bazel test --config=ci_pr",
+            ),
+            (
+                [
+                    "bazel",
+                    "run",
+                    "@multitool//tools/actionlint:cwd",
+                    "--",
+                    "-config-file",
+                    f"{os.getcwd()}/.github/actionlint.yaml",
+                ],
+                "actionlint",
+            ),
+            (
+                ["bazel", "run", "//js/checkers", "--", "--root_dir", os.getcwd()],
+                "js/checkers",
+            ),
+        ):
+            proc = runner(cmd, capture=True, check=False)
+            if proc.returncode != 0:
+                return f"{label} failed"
 
-    staged_files = runner(
-        ["git", "diff", "--cached", "--name-only"], capture=True, check=True
-    ).stdout.splitlines()
-    if any(ANDROID_CHANGED_RE.match(p) for p in staged_files):
-        gradle_proc = runner(
-            [
-                "./gradlew",
-                "--stacktrace",
-                "compileJava",
-                "compileTestJava",
-                "compileDebugJavaWithJavac",
-                "compileDebugUnitTestJavaWithJavac",
-            ],
-            capture=True,
-            check=False,
-        )
-        if gradle_proc.returncode != 0:
-            return "Gradle compilation check failed"
+        staged_files = runner(
+            ["git", "diff", "--cached", "--name-only"], capture=True, check=True
+        ).stdout.splitlines()
+        if any(ANDROID_CHANGED_RE.match(p) for p in staged_files):
+            gradle_proc = runner(
+                [
+                    "./gradlew",
+                    "--stacktrace",
+                    "compileJava",
+                    "compileTestJava",
+                    "compileDebugJavaWithJavac",
+                    "compileDebugUnitTestJavaWithJavac",
+                ],
+                capture=True,
+                check=False,
+            )
+            if gradle_proc.returncode != 0:
+                return "Gradle compilation check failed"
 
-    return None
+        return None
+    finally:
+        os.environ.update(saved_tokens)
 
 
 def cmd_handle_fix_forward(

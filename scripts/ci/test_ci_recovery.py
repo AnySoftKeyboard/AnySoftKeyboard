@@ -314,6 +314,47 @@ class CiRecoveryTest(unittest.TestCase):
         self.assertLessEqual(len(sanitized), 120)
         self.assertTrue(sanitized.startswith("First line with spaces"))
 
+    def test_deterministic_verification_scrubs_tokens_from_env(self) -> None:
+        observed_envs: List[Dict[str, Optional[str]]] = []
+
+        def capturing_runner(
+            cmd: Sequence[str],
+            *,
+            capture: bool = True,
+            check: bool = True,
+            env: Optional[Dict[str, str]] = None,
+        ) -> subprocess.CompletedProcess:
+            observed_envs.append(
+                {
+                    "GH_TOKEN": os.environ.get("GH_TOKEN"),
+                    "GITHUB_TOKEN": os.environ.get("GITHUB_TOKEN"),
+                }
+            )
+            return subprocess.CompletedProcess(list(cmd), 0, stdout="", stderr="")
+
+        old_gh = os.environ.get("GH_TOKEN")
+        old_github = os.environ.get("GITHUB_TOKEN")
+        os.environ["GH_TOKEN"] = "secret-gh"
+        os.environ["GITHUB_TOKEN"] = "secret-github"
+        try:
+            err = ci_recovery._run_deterministic_verification(runner=capturing_runner)
+            self.assertIsNone(err)
+            self.assertTrue(observed_envs)
+            for snap in observed_envs:
+                self.assertIsNone(snap["GH_TOKEN"])
+                self.assertIsNone(snap["GITHUB_TOKEN"])
+            self.assertEqual(os.environ.get("GH_TOKEN"), "secret-gh")
+            self.assertEqual(os.environ.get("GITHUB_TOKEN"), "secret-github")
+        finally:
+            if old_gh is None:
+                os.environ.pop("GH_TOKEN", None)
+            else:
+                os.environ["GH_TOKEN"] = old_gh
+            if old_github is None:
+                os.environ.pop("GITHUB_TOKEN", None)
+            else:
+                os.environ["GITHUB_TOKEN"] = old_github
+
 
 if __name__ == "__main__":
     unittest.main()

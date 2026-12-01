@@ -139,15 +139,15 @@ jobs:
           - shard_variant: app
             actual_shard: app
             tasks: "testDebugUnitTest"
-            extra_args: '-PexcludeTestClasses="**/*AllSdkTest*" ime:app:testDebugUnitTestCoverage'
+            extra_args: "ime:app:testDebugUnitTestCoverage"
             codecov_flag: android-ime
           - shard_variant: app_all_sdks
-            actual_shard: app
+            actual_shard: app_all_sdks
             tasks: "testDebugUnitTest"
-            extra_args: '--tests="*AllSdkTest*" ime:app:testDebugUnitTestCoverage'
+            extra_args: "ime:app:testDebugUnitTestCoverage"
             codecov_flag: android-all-sdks
           - shard_variant: app_all_addons
-            actual_shard: app
+            actual_shard: binaries_app
             tasks: "testAllAddOnsUnitTest"
             extra_args: '--tests="*LoadedKeyboardsVerificationTest*" ime:app:testAllAddOnsUnitTestCoverage'
             codecov_flag: android-all-addons

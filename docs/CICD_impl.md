@@ -1,5 +1,7 @@
 # Agent Implementation Prompt: New AnySoftKeyboard CI/CD Pipeline
 
+> **Historical Specification**: This file preserves the initial implementation prompt. Post-review refinements replaced `//js/check_all_green` with inline `jq` gates, unified PR/Merge Queue checks under `ci-all-green`, and removed `ci_fix_fs.sh` — see [docs/CICD.md](CICD.md) for the live pipeline documentation.
+
 > **How to use this document**: Provide this file as the primary prompt to a coding agent working in a clean branch based on latest `origin/main`. The agent must read `docs/CICD.md` and `AGENTS.md` first and execute the phases in order.
 
 ---
