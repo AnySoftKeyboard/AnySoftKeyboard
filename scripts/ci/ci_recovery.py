@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -527,13 +528,18 @@ def _sanitize_title_fragment(
     return (cleaned or fallback)[:max_len]
 
 
+def _cleanup_recovery_workdir() -> None:
+    shutil.rmtree(Path(".ci-recovery"), ignore_errors=True)
+
+
 def cmd_handle_intelligent_revert(
     args: argparse.Namespace, *, runner: Runner = _default_run
 ) -> int:
     _run_git_no_hooks(["checkout", "--", ".gemini"], runner=runner, check=False)
     status = "failed"
-    details = "No scratch/revert_result.json produced (or agent exited early)."
+    details = "No .ci-recovery/revert_result.json produced (or agent exited early)."
     data, parse_err = _load_result_json(args.result_file)
+    _cleanup_recovery_workdir()
     if parse_err is not None:
         details = parse_err
     elif data is not None:
@@ -707,9 +713,10 @@ def cmd_handle_fix_forward(
     root_cause = "See failed workflow run."
     changes_made = "None"
     verification = "None"
-    failure_reason = "No scratch/fix_forward_result.json produced."
+    failure_reason = "No .ci-recovery/fix_forward_result.json produced."
 
     data, parse_err = _load_result_json(args.result_file)
+    _cleanup_recovery_workdir()
     if parse_err is not None:
         failure_reason = parse_err
     elif data is not None:
@@ -848,7 +855,7 @@ def build_parser() -> argparse.ArgumentParser:
     intl.add_argument("--run-url", required=True)
     intl.add_argument("--revert-branch", required=True)
     intl.add_argument(
-        "--result-file", type=Path, default=Path("scratch/revert_result.json")
+        "--result-file", type=Path, default=Path(".ci-recovery/revert_result.json")
     )
 
     fix = subparsers.add_parser("handle-fix-forward")
@@ -860,7 +867,7 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--run-url", required=True)
     fix.add_argument("--fix-branch", required=True)
     fix.add_argument(
-        "--result-file", type=Path, default=Path("scratch/fix_forward_result.json")
+        "--result-file", type=Path, default=Path(".ci-recovery/fix_forward_result.json")
     )
 
     return parser

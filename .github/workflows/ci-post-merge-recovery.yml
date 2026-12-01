@@ -145,7 +145,7 @@ jobs:
           FIX_BRANCH="bot-pr/ci-fix-forward-${SHORT_SHA}"
           echo "fix_branch=${FIX_BRANCH}" >> "${GITHUB_OUTPUT}"
           git checkout -B "${FIX_BRANCH}" origin/main
-          ./scripts/ci/ci_collect_failure_context.sh "${RUN_ID}" "${FAILING_SHA}" "scratch/ci_failure_context"
+          ./scripts/ci/ci_collect_failure_context.sh "${RUN_ID}" "${FAILING_SHA}" ".ci-recovery/ci_failure_context"
       - name: Diagnose and attempt fix-forward with Gemini CLI
         continue-on-error: true
         uses: google-github-actions/run-gemini-cli@v0.1.22
@@ -156,7 +156,12 @@ jobs:
           settings: |-
             {
               "model": {
-                "maxSessionTurns": 40
+                "maxSessionTurns": 50
+              },
+              "tools": {
+                "allowed": [
+                  "run_shell_command"
+                ]
               }
             }
           prompt: |
