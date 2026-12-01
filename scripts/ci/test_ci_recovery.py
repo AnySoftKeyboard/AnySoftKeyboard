@@ -307,6 +307,44 @@ class CiRecoveryTest(unittest.TestCase):
             joined = " ".join(issue_calls[0])
             self.assertIn("expected object, got list", joined)
 
+    def test_handle_fix_forward_fixed_without_staged_diff_sets_failure_reason(self) -> None:
+        runner = FakeRunner(
+            {
+                "git diff --cached --quiet": subprocess.CompletedProcess([], 0, stdout="", stderr=""),
+            }
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            result_file = Path(tmp) / "fix.json"
+            result_file.write_text(
+                json.dumps(
+                    {
+                        "status": "fixed",
+                        "summary": "No-op fix",
+                        "root_cause": "Transient issue",
+                        "changes_made": "None",
+                        "verification": "None",
+                        "failure_reason": "",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            args = argparse.Namespace(
+                repo="o/r",
+                failing_sha="abcdef1234",
+                short_sha="abcdef1",
+                commit_subject="Bad commit",
+                run_id="99",
+                run_url="https://run/99",
+                fix_branch="bot-pr/ci-fix-forward-abcdef1",
+                result_file=result_file,
+            )
+            rc = ci_recovery.cmd_handle_fix_forward(args, runner=runner)
+            self.assertEqual(rc, 0)
+            issue_calls = [c for c in runner.calls if c[:3] == ["gh", "issue", "create"]]
+            self.assertEqual(len(issue_calls), 1)
+            joined = " ".join(issue_calls[0])
+            self.assertIn("produced no staged repository changes", joined)
+
     def test_sanitize_title_fragment_single_line_and_bounded(self) -> None:
         raw = "\n   First line   with\tspaces " + ("x" * 150) + "\nSecond line"
         sanitized = ci_recovery._sanitize_title_fragment(raw)

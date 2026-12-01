@@ -678,6 +678,16 @@ def cmd_handle_fix_forward(
         )
         return 0
 
+    if status == "fixed" and not has_staged_diff:
+        failure_reason = (
+            "Agent reported status 'fixed' but produced no staged repository changes. "
+            f"{failure_reason}"
+        ).strip()
+    elif not failure_reason.strip():
+        failure_reason = (
+            f"Automated fix-forward stopped with status '{status}' and no failure reason."
+        )
+
     safe_summary = _sanitize_title_fragment(summary)
     issue_body = (
         f"@{MAINTAINER_TEAM} Automated fix-forward could not safely resolve the post-merge CI "
