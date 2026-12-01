@@ -181,7 +181,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard_variant: ${{ fromJSON(needs.detect-scope.outputs.test_shards) }}
+        shard_variant: ${{ fromJSON(needs.detect-scope.outputs.test_shards || '[]') }}
     steps:
       - uses: actions/checkout@v6.0.3
         with:

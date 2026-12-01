@@ -586,6 +586,27 @@ def _stage_fix_forward_changes(*, runner: Runner = _default_run) -> bool:
     return diff_check.returncode != 0
 
 
+def _android_unit_test_compile_tasks(root: Optional[Path] = None) -> List[str]:
+    repo_root = root or Path(os.getcwd())
+    tasks: List[str] = []
+    for top_dir in ("ime", "api", "addons"):
+        base = repo_root / top_dir
+        if not base.is_dir():
+            continue
+        for test_dir in sorted(base.rglob("src/test")):
+            if not test_dir.is_dir() or "build" in test_dir.parts:
+                continue
+            mod_dir = test_dir.parent.parent
+            if not (
+                (mod_dir / "build.gradle").is_file()
+                or (mod_dir / "build.gradle.kts").is_file()
+            ):
+                continue
+            rel = mod_dir.relative_to(repo_root).as_posix()
+            tasks.append(f":{rel.replace('/', ':')}:compileDebugUnitTestJavaWithJavac")
+    return tasks
+
+
 def _run_deterministic_verification(*, runner: Runner = _default_run) -> Optional[str]:
     saved_tokens = {
         key: os.environ.pop(key)
@@ -633,6 +654,23 @@ def _run_deterministic_verification(*, runner: Runner = _default_run) -> Optiona
         staged_files = _run_git_no_hooks(
             ["diff", "--cached", "--name-only"], runner=runner, check=True
         ).stdout.splitlines()
+        if any(p.startswith("scripts/ci/") for p in staged_files):
+            py_proc = runner(
+                [
+                    "python3",
+                    "-m",
+                    "unittest",
+                    "discover",
+                    "-s",
+                    "scripts/ci",
+                    "-p",
+                    "test_*.py",
+                ],
+                capture=True,
+                check=False,
+            )
+            if py_proc.returncode != 0:
+                return "Python CI unit tests failed"
         if any(ANDROID_CHANGED_RE.match(p) for p in staged_files):
             gradle_proc = runner(
                 [
@@ -641,7 +679,7 @@ def _run_deterministic_verification(*, runner: Runner = _default_run) -> Optiona
                     "compileJava",
                     "compileTestJava",
                     "compileDebugJavaWithJavac",
-                    "compileDebugUnitTestJavaWithJavac",
+                    *_android_unit_test_compile_tasks(),
                 ],
                 capture=True,
                 check=False,

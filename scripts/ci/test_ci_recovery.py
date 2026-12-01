@@ -582,6 +582,44 @@ class CiRecoveryTest(unittest.TestCase):
             self.assertIn("action=recover\n", text)
             self.assertIn("commit_subject=\n", text)
 
+    def test_android_unit_test_compile_tasks_skips_modules_without_tests(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ime" / "app" / "src" / "test").mkdir(parents=True)
+            (root / "ime" / "app" / "build.gradle").write_text("", encoding="utf-8")
+            (root / "ime" / "addons" / "keyboard_themes" / "src" / "main").mkdir(parents=True)
+            (root / "ime" / "addons" / "keyboard_themes" / "build.gradle").write_text(
+                "", encoding="utf-8"
+            )
+            (root / "addons" / "base" / "apk" / "src" / "test").mkdir(parents=True)
+            (root / "addons" / "base" / "apk" / "build.gradle").write_text("", encoding="utf-8")
+            tasks = ci_recovery._android_unit_test_compile_tasks(root)
+            self.assertEqual(
+                tasks,
+                [
+                    ":ime:app:compileDebugUnitTestJavaWithJavac",
+                    ":addons:base:apk:compileDebugUnitTestJavaWithJavac",
+                ],
+            )
+
+    def test_deterministic_verification_runs_python_tests_when_ci_scripts_staged(self) -> None:
+        runner = FakeRunner(
+            {
+                "diff --cached --name-only": subprocess.CompletedProcess(
+                    [], 0, stdout="scripts/ci/ci_recovery.py\n", stderr=""
+                ),
+            }
+        )
+        err = ci_recovery._run_deterministic_verification(runner=runner)
+        self.assertIsNone(err)
+        self.assertTrue(
+            any(
+                c[:4] == ["python3", "-m", "unittest", "discover"]
+                and "scripts/ci" in c
+                for c in runner.calls
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
