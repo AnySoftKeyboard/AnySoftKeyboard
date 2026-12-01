@@ -62,7 +62,7 @@ flowchart TD
 | **Unit Tests: `non_app`, `app`, `addons_0/1/2` w/ Jacoco + Carryforward Codecov**                                                       | Affected buckets (`run_ime` -> `non_app`, `app`; `run_addons` -> `addons_0/1/2`)       | No                                                | Covered by full matrix                                                | Covered by full matrix                 |
 | **Unit Tests: Full 7 shards (`addons_0/1/2`, `app`, `app_all_sdks`, `app_all_addons`, `non_app`) + Jacoco + Codecov**                   | Only with `ci:full` label                                                              | No                                                | Yes                                                                   | Yes                                    |
 | **Release Bundling: `deploy-dry-run` (4 shards: logos, `assembleRelease`, `bundleRelease`, `signDebugBundle`, Play resources, canary)** | No                                                                                     | No                                                | Yes                                                                   | Yes                                    |
-| **Aggregate Gate (`//js/check_all_green`)**                                                                                             | `pr-all-green`                                                                         | `merge-queue-all-green`                           | `post-merge-all-green`                                                | `pr-all-green` (full verification)     |
+| **Aggregate Gate (inline `jq` on `needs`)**                                                                                             | `pr-all-green`                                                                         | `merge-queue-all-green`                           | `post-merge-all-green`                                                | `pr-all-green` (full verification)     |
 | **CD Trigger (`deploy-request`)**                                                                                                       | No                                                                                     | No                                                | Yes (on green push)                                                   | Yes (on green push)                    |
 | **Release `merge-to-main` Bot PR**                                                                                                      | No                                                                                     | No                                                | Only on `release-branch-*` push                                       | Only on `release-branch-*` push        |
 
@@ -99,7 +99,7 @@ test:ci_post_merge --test_tag_filters=-manual
 ### Usage in Rules & Macros
 
 - `js/ts_test.bzl` (`ts_test(...)`), `js/ts.bzl` (`eslint_test` inside `ts_library(...)`), and `tools/java.bzl` (`java_junit5_test(...)`) enforce default CI phase tags (`ci:premerge` for `small`/`medium`, `ci:postmerge` for `large`/`enormous`) unless overridden via `tags = [...]`.
-- At least one fast contract test (e.g., `//js/check_all_green:green_checker_tests`, `//js/checkers:unique_addon_id_tests`) carries `tags = ["ci:merge_queue"]` so `bazel test --config=ci_merge_queue //...` always matches at least one target and does not exit with Bazel's code `4` (no tests found).
+- At least one fast contract test (e.g., `//js/checkers:unique_addon_id_tests`) carries `tags = ["ci:merge_queue"]` so `bazel test --config=ci_merge_queue //...` always matches at least one target and does not exit with Bazel's code `4` (no tests found).
 
 ---
 
@@ -135,7 +135,7 @@ Root `codecov.yml` enables `carryforward: true` across five granular flags (`too
 ### Aggregate Gate (`pr-all-green`)
 
 - Depends on all Stage 1 jobs (`if: always()`).
-- Runs `bazel run //js/check_all_green`, which treats `success` and `skipped` as passing and fails on `failure` or `cancelled`.
+- Runs an inline `jq` allow-list check on `${{ toJSON(needs) }}`, which treats `success` and `skipped` as passing and fails on any other result (`failure`, `cancelled`, or missing/unknown).
 - Exposes a single stable required check (`pr-all-green`) to GitHub Rulesets regardless of which affected shards ran.
 
 ---
@@ -162,7 +162,7 @@ Root `codecov.yml` enables `carryforward: true` across five granular flags (`too
    - Runs pure-Java and Android debug compilation/assembly without executing Robolectric or release R8 bundling:
      - `./gradlew --stacktrace compileJava compileTestJava compileDebugJavaWithJavac compileDebugUnitTestJavaWithJavac :ime:app:assembleDebug :api:assembleDebug :addons:base:assembleDebug`
 3. **`merge-queue-all-green`**:
-   - Aggregate gate via `//js/check_all_green`. Required status check for the `main` Ruleset merge queue.
+   - Aggregate gate via inline `jq` check on `${{ toJSON(needs) }}` (checking out the repo only `if: failure()` to notify evicted PRs). Required status check for the `main` Ruleset merge queue.
 
 ### Eviction Notification
 
@@ -187,11 +187,11 @@ Root `codecov.yml` enables `carryforward: true` across five granular flags (`too
 4. `robolectric-jars` — cache/download Robolectric jars.
 5. `tests` — full 7-shard matrix (`addons_0`, `addons_1`, `addons_2`, `app`, `app_all_sdks`, `app_all_addons`, `non_app`) with Jacoco coverage, Codecov uploads (`android-addons`, `android-ime`, `android-all-sdks`, `android-all-addons`), and test report artifacts.
 6. `deploy-dry-run` — full 4-shard matrix (`binaries_0`, `binaries_1`, `binaries_2`, `app`) with ImageMagick logos, `assembleRelease`, `bundleRelease`, `signDebugBundle`, `generateReleasePlayResources`, and canary builds.
-7. `full-verification-all-green` — internal reusable-workflow gate (`//js/check_all_green`).
+7. `full-verification-all-green` — internal reusable-workflow gate (inline `jq` on `needs`).
 
 `ci-post-merge.yml` then gates downstream CD steps on `post-merge-all-green`:
 
-8. `post-merge-all-green` — aggregate gate (`//js/check_all_green`) checking `full-verification`.
+8. `post-merge-all-green` — aggregate gate (inline `jq` on `needs`) checking `full-verification`.
 9. `deploy-request` (`needs: [post-merge-all-green]`, `if: github.event_name == 'push'`) — invokes `./.github/actions/deploy-request` (`deploy_mode: force_new`), emitting GitHub Deployments that trigger `.github/workflows/deploy.yml`.
 10. `merge-to-main` (`needs: [post-merge-all-green]`, `if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release-branch-')`) — merges release branch commits back to `main` via bot PR.
 

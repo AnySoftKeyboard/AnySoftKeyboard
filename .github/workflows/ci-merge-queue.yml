@@ -57,22 +57,14 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     steps:
+      - name: checking if all passed
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")' <<< "${NEEDS_JSON}" > /dev/null
       - uses: actions/checkout@v6.0.3
+        if: failure()
         with:
           fetch-depth: 20
-      - uses: ./.github/actions/setup-hermetiq
-        env:
-          HERMETIQ_CRED_HELPER: ${{ secrets.HERMETIQ_CRED_HELPER }}
-      - uses: bazel-contrib/setup-bazel@0.19.0
-        with:
-          bazelisk-cache: true
-          disk-cache: ${{ github.workflow }}
-          repository-cache: true
-      - name: checking if all passed
-        run: |
-          echo '${{ toJSON(needs) }}' > "${{ runner.temp }}/needs_context.json"
-          cat "${{ runner.temp }}/needs_context.json"
-          bazel run //js/check_all_green -- --github_event_file "${{ runner.temp }}/needs_context.json"
       - name: Notify evicted PRs on merge queue failure
         if: failure()
         continue-on-error: true
