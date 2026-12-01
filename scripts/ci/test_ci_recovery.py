@@ -667,6 +667,54 @@ class CiRecoveryTest(unittest.TestCase):
             )
         )
 
+    def test_handle_fix_forward_cleans_up_ci_recovery_dir(self) -> None:
+        runner = FakeRunner(
+            {
+                "diff --cached --quiet": subprocess.CompletedProcess([], 0, stdout="", stderr=""),
+            }
+        )
+        old_cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                recovery_dir = Path(".ci-recovery")
+                (recovery_dir / "ci_failure_context").mkdir(parents=True)
+                (recovery_dir / "ci_failure_context" / "commit_meta.txt").write_text(
+                    "meta", encoding="utf-8"
+                )
+                result_file = recovery_dir / "fix_forward_result.json"
+                result_file.write_text(
+                    json.dumps(
+                        {
+                            "status": "unfixed",
+                            "summary": "Cannot fix automatically",
+                            "root_cause": "Complex failure",
+                            "changes_made": "None",
+                            "verification": "None",
+                            "failure_reason": "Needs manual intervention",
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                args = argparse.Namespace(
+                    repo="o/r",
+                    failing_sha="abcdef1234",
+                    short_sha="abcdef1",
+                    commit_subject="Bad commit",
+                    run_id="99",
+                    run_url="https://run/99",
+                    fix_branch="bot-pr/ci-fix-forward-abcdef1",
+                    result_file=result_file,
+                )
+                rc = ci_recovery.cmd_handle_fix_forward(args, runner=runner)
+                self.assertEqual(rc, 0)
+                self.assertFalse(recovery_dir.exists())
+                issue_calls = [c for c in runner.calls if c[:3] == ["gh", "issue", "create"]]
+                self.assertEqual(len(issue_calls), 1)
+                self.assertIn("Needs manual intervention", " ".join(issue_calls[0]))
+            finally:
+                os.chdir(old_cwd)
+
 
 if __name__ == "__main__":
     unittest.main()

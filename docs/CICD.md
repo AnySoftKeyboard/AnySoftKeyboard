@@ -234,9 +234,9 @@ Runs in parallel with Track B (checks out with `persist-credentials: false`; `BO
 Runs in parallel with Track A (checks out with `persist-credentials: false` and sets up Android/Gradle, Robolectric jars, and Bazel):
 
 1. **Collect Failure Context (`scripts/ci/ci_collect_failure_context.sh`)**:
-   - Collects failed job metadata, truncated failed job logs (`gh run view <run_id> --log-failed`), uploaded test/lint/checkstyle artifacts, and `git show <failing_sha>` into `scratch/ci_failure_context/`.
+   - Collects failed job metadata, truncated failed job logs (`gh run view <run_id> --log-failed`), uploaded test/lint/checkstyle artifacts, and `git show <failing_sha>` into `.ci-recovery/ci_failure_context/`.
 2. **Invoke Gemini CLI Agent (`google-github-actions/run-gemini-cli`)**:
-   - On branch `bot-pr/ci-fix-forward-<short-sha>`, runs with `.github/prompts/fix-forward-post-merge.md` to read `AGENTS.md` and failure context, identify root cause, implement a minimal fix, verify locally with the failing Gradle/Bazel command + `bazel run //:format`, and emit `scratch/fix_forward_result.json`:
+   - On branch `bot-pr/ci-fix-forward-<short-sha>`, runs with `.github/prompts/fix-forward-post-merge.md` to read `AGENTS.md` and failure context, identify root cause, implement a minimal fix, verify locally with the failing Gradle/Bazel command + `bazel run //:format`, and emit `.ci-recovery/fix_forward_result.json`:
      ```json
      {
        "status": "fixed" | "unfixed",

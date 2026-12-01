@@ -4,8 +4,8 @@ A post-merge CI check (`ci-post-merge`) failed on `main`. You are on branch `bot
 
 ## Your Instructions
 
-1. Read `AGENTS.md` first and follow every repository constraint (do not add 3rd-party dependencies, use inclusive naming, put temporary files in `scratch/`).
-2. Read the collected failure context under `scratch/ci_failure_context/`:
+1. Read `AGENTS.md` first and follow every repository constraint (do not add 3rd-party dependencies, use inclusive naming, put any extra temporary files in `scratch/`).
+2. Read the collected failure context under `.ci-recovery/ci_failure_context/`:
    - `failed_jobs.json`
    - `failed_logs.txt`
    - `commit_meta.txt`
@@ -15,15 +15,15 @@ A post-merge CI check (`ci-post-merge`) failed on `main`. You are on branch `bot
 4. Decide whether a **minimal, safe, targeted fix** can resolve the failure without sacrificing test coverage or altering intended behavior:
    - If YES:
      a. Implement the minimal fix.
-     b. Run `bazel run //:format`.
+     b. Run `bazel run //:format` (run commands individually without shell chaining like `&&` or redirections).
      c. Locally run the specific failing Gradle or Bazel command(s) to verify the fix passes (for checkstyle/tasks, run `./gradlew --stacktrace tasks checkstyleMain --continue` directly rather than any script that resets git state).
-     d. Do **not** commit or push — the workflow handles committing and opening the PR if verified changes exist. Ensure any temporary files remain inside `scratch/` and leave no stray untracked artifacts in the repo root.
-     e. Write `scratch/fix_forward_result.json` with `"status": "fixed"`.
+     d. Do **not** commit or push — the workflow handles committing and opening the PR if verified changes exist. Ensure any temporary files remain inside `scratch/` and leave no stray untracked artifacts in the repo root (`.ci-recovery/` is managed and cleaned up by the workflow).
+     e. Write `.ci-recovery/fix_forward_result.json` with `"status": "fixed"`.
    - If NO (the failure is architectural, ambiguous, requires new dependencies/secrets, or verification still fails):
      a. Revert any experimental edits (`git checkout -- .`).
-     b. Write `scratch/fix_forward_result.json` with `"status": "unfixed"` and a thorough `root_cause` and `failure_reason`.
+     b. Write `.ci-recovery/fix_forward_result.json` with `"status": "unfixed"` and a thorough `root_cause` and `failure_reason`.
 
-## Required Output Schema (`scratch/fix_forward_result.json`)
+## Required Output Schema (`.ci-recovery/fix_forward_result.json`)
 
 ```json
 {

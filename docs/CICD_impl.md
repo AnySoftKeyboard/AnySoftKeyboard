@@ -232,9 +232,9 @@ Create the helper scripts, Gemini CLI prompt templates, and recovery workflow:
 
 3. **Create Gemini CLI Prompt Templates**:
    - `.github/prompts/resolve-revert-conflict.md`:
-     - Instructs Gemini CLI to inspect conflicted files (`git status`, `git diff`), resolve conflict markers so `<failing_sha>` is cleanly reverted while preserving subsequent commits on `main`, run `git add` + `git revert --continue --no-edit`, run `bazel run //:format` and a fast compile check, and write `scratch/revert_result.json` (`{"status": "resolved" | "failed", "summary": "...", "details": "..."}`).
+     - Instructs Gemini CLI to inspect conflicted files (`git status`, `git diff`), resolve conflict markers so `<failing_sha>` is cleanly reverted while preserving subsequent commits on `main`, run `git add` + `git revert --continue --no-edit`, run `bazel run //:format` and a fast compile check, and write `.ci-recovery/revert_result.json` (`{"status": "resolved" | "failed", "summary": "...", "details": "..."}`).
    - `.github/prompts/fix-forward-post-merge.md`:
-     - Instructs Gemini CLI to read `AGENTS.md` and `scratch/ci_failure_context/*`, identify root cause, implement a minimal fix without adding 3rd-party dependencies, run the specific failing Gradle/Bazel check(s) locally + `bazel run //:format`, and write `scratch/fix_forward_result.json` (`{"status": "fixed" | "unfixed", "summary": "...", "root_cause": "...", "changes_made": "...", "verification": "...", "failure_reason": "..."}`).
+     - Instructs Gemini CLI to read `AGENTS.md` and `.ci-recovery/ci_failure_context/*`, identify root cause, implement a minimal fix without adding 3rd-party dependencies, run the specific failing Gradle/Bazel check(s) locally + `bazel run //:format`, and write `.ci-recovery/fix_forward_result.json` (`{"status": "fixed" | "unfixed", "summary": "...", "root_cause": "...", "changes_made": "...", "verification": "...", "failure_reason": "..."}`).
 
 4. **Create `scripts/ci/ci_recovery.py` (+ `scripts/ci/test_ci_recovery.py`)**:
    - Subcommands: `triage`, `publish-revert`, `dispatch-intelligent-revert`, `handle-intelligent-revert`, `handle-fix-forward`.

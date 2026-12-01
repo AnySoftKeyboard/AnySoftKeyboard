@@ -9,10 +9,10 @@ A post-merge CI check failed on `main`, and an automated `git revert` of the fai
 3. Resolve every conflict marker cleanly so that the offending commit (`REVERT_HEAD`) is fully reverted while **preserving** all subsequent commits on `main`.
    - Do not leave any `<<<<<<<`, `=======`, or `>>>>>>>` markers in any file.
    - Stage resolved files with `git add` and complete the revert with `git revert --continue --no-edit`.
-4. Run formatting and a fast verification check:
+4. Run formatting and a fast verification check (run commands individually without shell chaining like `&&` or redirections):
    - `bazel run //:format` (if any tracked files changed after formatting, amend the revert commit with `git commit --amend --no-edit`).
    - Run a fast compile/test check relevant to the touched files (e.g., `bazel test --config=ci_pr //...` and/or `./gradlew compileDebugJavaWithJavac compileDebugUnitTestJavaWithJavac` if Android/Gradle files were touched).
-5. Write a JSON result file at `scratch/revert_result.json` with this exact schema:
+5. Write a JSON result file at `.ci-recovery/revert_result.json` with this exact schema:
    ```json
    {
      "status": "resolved",
@@ -20,4 +20,4 @@ A post-merge CI check failed on `main`, and an automated `git revert` of the fai
      "details": "Detailed markdown explanation of conflicts resolved and verification run"
    }
    ```
-   If you cannot safely resolve the conflicts or verification fails, abort cleanly (do not push broken state) and set `"status": "failed"` in `scratch/revert_result.json` with details explaining why.
+   If you cannot safely resolve the conflicts or verification fails, abort cleanly (do not push broken state) and set `"status": "failed"` in `.ci-recovery/revert_result.json` with details explaining why.
