@@ -248,7 +248,11 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
   protected void onOrientationChanged(int oldOrientation, int newOrientation) {}
 
   private void updateSoftInputWindowLayoutParameters() {
-    final Window window = getWindow().getWindow();
+    // the soft-input window is created in onCreate, but its Dialog may already be gone or
+    // its DecorView detached (for example after the display was taken over by Android-Auto).
+    // Touching the window in that state throws.
+    final Window window = getWindow() == null ? null : getWindow().getWindow();
+    if (window == null) return;
     // Override layout parameters to expand {@link SoftInputWindow} to the entire screen.
     // See {@link InputMethodService#setinputView(View)} and
     // {@link SoftInputWindow#updateWidthHeight(WindowManager.LayoutParams)}.
@@ -342,7 +346,19 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
     if (mInputViewContainer != null) {
       mInputViewContainer.resetPredictiveBackProgress();
     }
-    super.hideWindow();
+    try {
+      super.hideWindow();
+    } catch (IllegalArgumentException notAttached) {
+      // InputMethodService.hideWindow() re-configures the soft-input window, and
+      // WindowManagerGlobal throws "View ... not attached to window manager" when the
+      // DecorView was never attached (e.g. the IME was asked to show while a car display
+      // was active). The window is unusable in that state, so there is nothing to hide;
+      // swallowing this keeps the IME service (and its onDestroy) alive.
+      Logger.w(
+          TAG,
+          notAttached,
+          "Input window is not attached to the window manager; ignoring hide request");
+    }
   }
 
   /**
