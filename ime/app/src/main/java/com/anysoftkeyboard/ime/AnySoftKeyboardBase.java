@@ -17,7 +17,6 @@
 package com.anysoftkeyboard.ime;
 
 import android.annotation.SuppressLint;
-import android.app.Dialog;
 import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
@@ -251,9 +250,8 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
     // the soft-input window is created in onCreate, but its Dialog may already be gone or
     // its DecorView detached (for example after the display was taken over by Android-Auto).
     // Touching the window in that state throws.
-    final Dialog softInputWindow = getWindow();
-    if (softInputWindow == null || softInputWindow.getWindow() == null) return;
-    final Window window = softInputWindow.getWindow();
+    final Window window = getWindow() == null ? null : getWindow().getWindow();
+    if (window == null) return;
     // Override layout parameters to expand {@link SoftInputWindow} to the entire screen.
     // See {@link InputMethodService#setinputView(View)} and
     // {@link SoftInputWindow#updateWidthHeight(WindowManager.LayoutParams)}.
