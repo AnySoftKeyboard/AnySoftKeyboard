@@ -2,12 +2,12 @@
 """Orchestration helpers for post-merge CI recovery workflows."""
 
 import argparse
-import base64
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -17,10 +17,27 @@ ANDROID_CHANGED_RE = re.compile(
     r"^(ime/|api/|addons/|buildSrc/|gradle/|junit-sharding/|.*\.gradle)"
 )
 TEMP_UNTRACKED_SUFFIXES = (".log", ".tmp", ".bak", ".hprof")
+_AUTH_ARG_RE = re.compile(
+    r"((?:extraheader|authorization)\s*[:=]\s*)(.+)", re.IGNORECASE
+)
+_URL_CRED_RE = re.compile(r"(https?://)([^/@\s]+)@")
+_SCRUB_GITHUB_TOKENS_ENV: Dict[str, Optional[str]] = {
+    "GH_TOKEN": None,
+    "GITHUB_TOKEN": None,
+}
 
 
 class CommandError(RuntimeError):
     """Raised when a subprocess invocation fails."""
+
+
+def _redact_cmd_arg(arg: str) -> str:
+    redacted = _AUTH_ARG_RE.sub(r"\1<REDACTED>", arg)
+    return _URL_CRED_RE.sub(r"\1<REDACTED>@", redacted)
+
+
+def _format_redacted_cmd(cmd: Sequence[str]) -> str:
+    return " ".join(_redact_cmd_arg(part) for part in cmd)
 
 
 def _default_run(
@@ -28,11 +45,15 @@ def _default_run(
     *,
     capture: bool = True,
     check: bool = True,
-    env: Optional[Dict[str, str]] = None,
+    env: Optional[Dict[str, Optional[str]]] = None,
 ) -> subprocess.CompletedProcess:
     merged_env = os.environ.copy()
     if env:
-        merged_env.update(env)
+        for key, value in env.items():
+            if value is None:
+                merged_env.pop(key, None)
+            else:
+                merged_env[key] = value
     proc = subprocess.run(
         list(cmd),
         text=True,
@@ -42,11 +63,30 @@ def _default_run(
     )
     if check and proc.returncode != 0:
         detail = proc.stderr.strip() if proc.stderr else f"exit code {proc.returncode}"
-        raise CommandError(f"Command {' '.join(cmd)} failed: {detail}")
+        raise CommandError(f"Command {_format_redacted_cmd(cmd)} failed: {detail}")
     return proc
 
 
 Runner = Callable[..., subprocess.CompletedProcess]
+
+
+def _run_git_no_hooks(
+    git_args: Sequence[str],
+    *,
+    runner: Runner = _default_run,
+    capture: bool = True,
+    check: bool = True,
+    env: Optional[Dict[str, Optional[str]]] = None,
+) -> subprocess.CompletedProcess:
+    merged_env: Dict[str, Optional[str]] = dict(_SCRUB_GITHUB_TOKENS_ENV)
+    if env:
+        merged_env.update(env)
+    return runner(
+        ["git", "-c", "core.hooksPath=/dev/null", *git_args],
+        capture=capture,
+        check=check,
+        env=merged_env,
+    )
 
 
 def _gh_api_json(
@@ -61,20 +101,35 @@ def _push_branch_ephemeral(
 ) -> None:
     if not token:
         raise CommandError("GH_TOKEN is required to push recovery branches.")
-    basic = base64.b64encode(f"x-access-token:{token}".encode("utf-8")).decode("ascii")
-    runner(
-        [
-            "git",
-            "-c",
-            f"http.https://github.com/.extraheader=AUTHORIZATION: basic {basic}",
-            "push",
-            "--force-with-lease",
-            "origin",
-            branch,
-        ],
-        capture=True,
-        check=True,
-    )
+    with tempfile.TemporaryDirectory(prefix="ci-git-askpass-") as tmp_dir:
+        askpass_path = Path(tmp_dir) / "askpass.sh"
+        askpass_path.write_text(
+            "#!/bin/sh\n"
+            "case \"$1\" in\n"
+            "  *Username*|*username*) printf '%s\\n' 'x-access-token' ;;\n"
+            "  *) printf '%s\\n' \"${CI_GIT_PUSH_TOKEN}\" ;;\n"
+            "esac\n",
+            encoding="utf-8",
+        )
+        os.chmod(askpass_path, 0o700)
+        _run_git_no_hooks(
+            [
+                "-c",
+                "credential.helper=",
+                "push",
+                "--force-with-lease",
+                "origin",
+                branch,
+            ],
+            runner=runner,
+            capture=True,
+            check=True,
+            env={
+                "GIT_ASKPASS": str(askpass_path),
+                "GIT_TERMINAL_PROMPT": "0",
+                "CI_GIT_PUSH_TOKEN": token,
+            },
+        )
 
 
 def _create_issue(
@@ -247,7 +302,7 @@ def cmd_triage(args: argparse.Namespace, *, runner: Runner = _default_run) -> in
     )
     assert isinstance(commit_json, dict)
     commit_info = commit_json.get("commit", {})
-    commit_subject = str(commit_info.get("message", "")).splitlines()[0]
+    commit_subject = (str(commit_info.get("message") or "").splitlines() or [""])[0]
     commit_author = str(commit_info.get("author", {}).get("email") or "")
 
     assoc_refs: List[str] = []
@@ -468,7 +523,7 @@ def _sanitize_title_fragment(
 def cmd_handle_intelligent_revert(
     args: argparse.Namespace, *, runner: Runner = _default_run
 ) -> int:
-    runner(["git", "checkout", "--", ".gemini"], capture=True, check=False)
+    _run_git_no_hooks(["checkout", "--", ".gemini"], runner=runner, check=False)
     status = "failed"
     details = "No scratch/revert_result.json produced (or agent exited early)."
     data, parse_err = _load_result_json(args.result_file)
@@ -478,11 +533,11 @@ def cmd_handle_intelligent_revert(
         status = str(data.get("status") or "failed")
         details = str(data.get("details") or "")
 
-    unmerged = runner(
-        ["git", "diff", "--name-only", "--diff-filter=U"], capture=True, check=True
+    unmerged = _run_git_no_hooks(
+        ["diff", "--name-only", "--diff-filter=U"], runner=runner, check=True
     ).stdout.strip()
-    ahead_out = runner(
-        ["git", "rev-list", "--count", "origin/main..HEAD"], capture=True, check=True
+    ahead_out = _run_git_no_hooks(
+        ["rev-list", "--count", "origin/main..HEAD"], runner=runner, check=True
     ).stdout.strip()
     ahead_count = int(ahead_out or "0")
 
@@ -509,11 +564,11 @@ def cmd_handle_intelligent_revert(
 
 
 def _stage_fix_forward_changes(*, runner: Runner = _default_run) -> bool:
-    runner(["git", "checkout", "--", ".gemini"], capture=True, check=False)
-    runner(["git", "add", "-u"], capture=True, check=True)
-    untracked = runner(
-        ["git", "ls-files", "--others", "--exclude-standard"],
-        capture=True,
+    _run_git_no_hooks(["checkout", "--", ".gemini"], runner=runner, check=False)
+    _run_git_no_hooks(["add", "-u"], runner=runner, check=True)
+    untracked = _run_git_no_hooks(
+        ["ls-files", "--others", "--exclude-standard"],
+        runner=runner,
         check=True,
     ).stdout.splitlines()
     for path in untracked:
@@ -525,9 +580,9 @@ def _stage_fix_forward_changes(*, runner: Runner = _default_run) -> bool:
             or path.endswith(TEMP_UNTRACKED_SUFFIXES)
         ):
             continue
-        runner(["git", "add", "--", path], capture=True, check=True)
+        _run_git_no_hooks(["add", "--", path], runner=runner, check=True)
 
-    diff_check = runner(["git", "diff", "--cached", "--quiet"], capture=True, check=False)
+    diff_check = _run_git_no_hooks(["diff", "--cached", "--quiet"], runner=runner, check=False)
     return diff_check.returncode != 0
 
 
@@ -543,7 +598,7 @@ def _run_deterministic_verification(*, runner: Runner = _default_run) -> Optiona
             auto_fmt = runner(["bazel", "run", "//:format"], capture=True, check=False)
             if auto_fmt.returncode != 0:
                 return "bazel run //:format failed"
-            runner(["git", "add", "-u"], capture=True, check=True)
+            _run_git_no_hooks(["add", "-u"], runner=runner, check=True)
             recheck = runner(
                 ["bazel", "run", "//tools:format.check"], capture=True, check=False
             )
@@ -575,8 +630,8 @@ def _run_deterministic_verification(*, runner: Runner = _default_run) -> Optiona
             if proc.returncode != 0:
                 return f"{label} failed"
 
-        staged_files = runner(
-            ["git", "diff", "--cached", "--name-only"], capture=True, check=True
+        staged_files = _run_git_no_hooks(
+            ["diff", "--cached", "--name-only"], runner=runner, check=True
         ).stdout.splitlines()
         if any(ANDROID_CHANGED_RE.match(p) for p in staged_files):
             gradle_proc = runner(
@@ -639,20 +694,19 @@ def cmd_handle_fix_forward(
                     f"Deterministic pre-PR verification failed ({verify_err}). "
                     f"{failure_reason}"
                 ).strip()
-                runner(["git", "reset", "--hard", "HEAD"], capture=True, check=True)
+                _run_git_no_hooks(["reset", "--hard", "HEAD"], runner=runner, check=True)
                 has_staged_diff = False
 
     if status == "fixed" and has_staged_diff:
-        runner(
+        _run_git_no_hooks(
             [
-                "git",
                 "commit",
                 "-m",
                 f"[LLM] Fix post-merge CI failure in {args.short_sha}",
                 "-m",
                 f"Addresses post-merge CI failure on {args.failing_sha} ({args.run_url}). {summary}",
             ],
-            capture=True,
+            runner=runner,
             check=True,
         )
         token = os.environ.get("GH_TOKEN", "")
