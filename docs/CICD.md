@@ -261,17 +261,17 @@ Encapsulates Temurin JDK (read from `.java-version`), `android-actions/setup-and
 
 ### Secrets
 
-| Secret                          | Used By                                                              | Purpose                                                                                           |
-| :------------------------------ | :------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
-| `HERMETIQ_CRED_HELPER`          | PR, Merge Queue, Post-Merge, Recovery                                | Bazel remote/hermetic cache authentication                                                        |
-| `BOT_MASTER_RW_GITHUB_TOKEN`    | Post-Merge, Recovery                                                 | `deploy-request`, `merge-to-main`, rerunning failed jobs, opening Revert/Fix-Forward PRs & Issues |
-| `BOT_MASTER_RW_GITHUB_USERNAME` | Post-Merge                                                           | `deploy-request`                                                                                  |
-| `GEMINI_2_5_FLASH_API_KEY`      | Recovery (`ci-post-merge-recovery.yml`, `ci-intelligent-revert.yml`) | Authentication for `google-github-actions/run-gemini-cli`                                         |
+| Secret                          | Used By                                                              | Purpose                                                                                                              |
+| :------------------------------ | :------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| `HERMETIQ_CRED_HELPER`          | PR, Merge Queue, Post-Merge, Recovery                                | Bazel remote/hermetic cache authentication                                                                           |
+| `BOT_MASTER_RW_GITHUB_TOKEN`    | Merge Queue, Post-Merge, Recovery                                    | Eviction comments, `deploy-request`, `merge-to-main`, rerunning failed jobs, opening Revert/Fix-Forward PRs & Issues |
+| `BOT_MASTER_RW_GITHUB_USERNAME` | Post-Merge, Recovery                                                 | `deploy-request`, `git push` authentication for Revert/Fix-Forward PRs                                               |
+| `GEMINI_2_5_FLASH_API_KEY`      | Recovery (`ci-post-merge-recovery.yml`, `ci-intelligent-revert.yml`) | Authentication for `google-github-actions/run-gemini-cli`                                                            |
 
 ### Least-Privilege Workflow Permissions
 
 - `ci-pr.yml`: `contents: read`.
-- `ci-merge-queue.yml`: `contents: read`, `pull-requests: write` (for eviction comment).
+- `ci-merge-queue.yml`: `contents: read` (eviction comments use `BOT_MASTER_RW_GITHUB_TOKEN` only on failure).
 - `ci-post-merge.yml`: `contents: read` (elevated operations use `BOT_MASTER_RW_GITHUB_TOKEN` only in `deploy-request` and `merge-to-main`).
 - `ci-post-merge-recovery.yml`: `contents: write`, `pull-requests: write`, `issues: write`, `actions: write`.
 - `ci-intelligent-revert.yml`: `contents: write`, `pull-requests: write`, `issues: write`.

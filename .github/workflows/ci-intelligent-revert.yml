@@ -96,6 +96,7 @@ jobs:
       - name: Publish clean Revert PR
         if: steps.revert.outputs.exit_code == '0'
         env:
+          GH_USER: ${{ secrets.BOT_MASTER_RW_GITHUB_USERNAME }}
           GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           FAILING_SHA: ${{ inputs.failing_sha }}
@@ -116,6 +117,7 @@ jobs:
       - name: Publish Revert PR or file conflict issue
         if: steps.revert.outputs.exit_code == '2'
         env:
+          GH_USER: ${{ secrets.BOT_MASTER_RW_GITHUB_USERNAME }}
           GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           FAILING_SHA: ${{ inputs.failing_sha }}
