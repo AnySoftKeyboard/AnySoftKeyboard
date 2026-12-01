@@ -53,14 +53,13 @@ The workflows assume these labels already exist in **Issues -> Labels**:
      - Build concurrency: `5`
      - PRs per merge group: `1` to `5`
      - Status check timeout: `30 minutes`
-   - Required status checks:
-     - `pr-all-green` (from `ci-pr.yml`)
-     - `merge-queue-all-green` (from `ci-merge-queue.yml`)
+   - Required status check:
+     - `ci-all-green` (reported by `ci-pr.yml` on `pull_request` and `ci-merge-queue.yml` on `merge_group`)
 
 2. **Release Branches (`release-branch-*-v*.*-r*`)**
    - Target: `refs/heads/release-branch-*-v*.*-r*`.
    - Require a pull request with required approvals before merging.
-   - Required status check: `pr-all-green` (runs `_full-verification.yml` pre-merge).
+   - Required status check: `ci-all-green` (runs `_full-verification.yml` pre-merge).
    - Merge queue disabled.
 
 ---

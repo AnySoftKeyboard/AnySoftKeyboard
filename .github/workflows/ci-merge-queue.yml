@@ -52,7 +52,7 @@ jobs:
       - name: fix-fs
         if: always()
         run: ./scripts/ci/ci_fix_fs.sh
-  merge-queue-all-green:
+  ci-all-green:
     needs: [bazel-build, android-compile]
     if: always()
     runs-on: ubuntu-24.04
@@ -94,5 +94,5 @@ jobs:
           fi
           ALL_PRS=$(printf '%s\n%s\n' "${PR_NUMBERS}" "${COMMIT_PRS}" | grep -E '^[0-9]+$' | sort -u)
           for PR_NUM in ${ALL_PRS}; do
-            gh pr comment "${PR_NUM}" --repo "${REPO}" --body "This PR was evicted from the Merge Queue because \`merge-queue-all-green\` failed on the speculative merge commit. The PR remains **open** so you can inspect the failure and re-enqueue once fixed: ${RUN_URL}" || true
+            gh pr comment "${PR_NUM}" --repo "${REPO}" --body "This PR was evicted from the Merge Queue because \`ci-all-green\` failed on the speculative merge commit. The PR remains **open** so you can inspect the failure and re-enqueue once fixed: ${RUN_URL}" || true
           done

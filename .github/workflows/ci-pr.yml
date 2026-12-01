@@ -245,7 +245,7 @@ jobs:
     if: ${{ startsWith(github.base_ref, 'release-branch-') || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     uses: ./.github/workflows/_full-verification.yml
     secrets: inherit
-  pr-all-green:
+  ci-all-green:
     needs: [detect-scope, bazel, static-checks, lint-debug, robolectric-jars, tests, full-verification]
     if: always()
     runs-on: ubuntu-24.04

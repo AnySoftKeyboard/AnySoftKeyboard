@@ -22,11 +22,11 @@ AnySoftKeyboard's CI/CD system is organized into **four sequential stages** plus
 flowchart TD
     PR["Pull Request Opened / Updated"] --> Detect["Stage 1: ci-pr.yml<br/>Zero-Checkout 2-Bucket Scope Detection (gh api)"]
     Detect --> PRChecks["Fast PR Checks<br/>Bazel (--config=ci_pr) w/ Coverage + Format + Checkstyle +<br/>Affected LintDebug + Affected Unit Tests w/ Jacoco & Carryforward Codecov"]
-    PRChecks --> PRGate["Required Check:<br/>pr-all-green"]
+    PRChecks --> PRGate["Required Check:<br/>ci-all-green"]
 
     PRGate -->|"Approved + Enqueued"| MQ["Stage 2: ci-merge-queue.yml<br/>GitHub Native Merge Queue (merge_group)"]
     MQ --> MQChecks["Repo-Wide Integration Checks<br/>Bazel Build + --config=ci_merge_queue + //js/checkers +<br/>Format + Gradle Compile & assembleDebug"]
-    MQChecks --> MQGate["Required Check:<br/>merge-queue-all-green"]
+    MQChecks --> MQGate["Required Check:<br/>ci-all-green"]
 
     MQGate -->|"Failed"| MQEvict["PR Evicted from Queue<br/>PR Remains Open + Bot Failure Comment"]
     MQGate -->|"Passed -> Merged to main"| PostMerge["Stage 3: ci-post-merge.yml<br/>Full Verification on main"]
@@ -62,7 +62,7 @@ flowchart TD
 | **Unit Tests: `non_app`, `app`, `addons_0/1/2` w/ Jacoco + Carryforward Codecov**                                                       | Affected buckets (`run_ime` -> `non_app`, `app`; `run_addons` -> `addons_0/1/2`)       | No                                                | Covered by full matrix                                                | Covered by full matrix                 |
 | **Unit Tests: Full 7 shards (`addons_0/1/2`, `app`, `app_all_sdks`, `app_all_addons`, `non_app`) + Jacoco + Codecov**                   | Only with `ci:full` label                                                              | No                                                | Yes                                                                   | Yes                                    |
 | **Release Bundling: `deploy-dry-run` (4 shards: logos, `assembleRelease`, `bundleRelease`, `signDebugBundle`, Play resources, canary)** | No                                                                                     | No                                                | Yes                                                                   | Yes                                    |
-| **Aggregate Gate (inline `jq` on `needs`)**                                                                                             | `pr-all-green`                                                                         | `merge-queue-all-green`                           | `post-merge-all-green`                                                | `pr-all-green` (full verification)     |
+| **Aggregate Gate (inline `jq` on `needs`)**                                                                                             | `ci-all-green`                                                                         | `ci-all-green`                                    | `post-merge-all-green`                                                | `ci-all-green` (full verification)     |
 | **CD Trigger (`deploy-request`)**                                                                                                       | No                                                                                     | No                                                | Yes (on green push)                                                   | Yes (on green push)                    |
 | **Release `merge-to-main` Bot PR**                                                                                                      | No                                                                                     | No                                                | Only on `release-branch-*` push                                       | Only on `release-branch-*` push        |
 
@@ -132,11 +132,11 @@ Root `codecov.yml` enables `carryforward: true` across five granular flags (`too
 - `patch` status checks measure diff coverage strictly on the PR's changed lines.
 - `project` status checks combine the PR's newly uploaded flag report(s) with carried-forward baselines from `main` for any skipped flags, reporting speculative full-repo coverage without requiring all 7 shards to run on every PR.
 
-### Aggregate Gate (`pr-all-green`)
+### Aggregate Gate (`ci-all-green`)
 
 - Depends on all Stage 1 jobs (`if: always()`).
 - Runs an inline `jq` allow-list check on `${{ toJSON(needs) }}`, which treats `success` and `skipped` as passing and fails on any other result (`failure`, `cancelled`, or missing/unknown).
-- Exposes a single stable required check (`pr-all-green`) to GitHub Rulesets regardless of which affected shards ran.
+- Exposes a single stable required check (`ci-all-green`) to GitHub Rulesets across both `pull_request` (`ci-pr.yml`) and `merge_group` (`ci-merge-queue.yml`), regardless of which affected shards ran.
 
 ---
 
@@ -151,7 +151,7 @@ Root `codecov.yml` enables `carryforward: true` across five granular flags (`too
       types: [checks_requested]
   ```
 - GitHub creates a speculative merge commit (`gh-readonly-queue/main/pr-<NUMBER>-<SHA>`) combining `main` with queued PR(s), catching git merge conflicts before CI starts.
-- **PR Stays Open on Failure**: In GitHub's native Merge Queue, a PR is never closed until the merge group passes. If `merge-queue-all-green` fails or a conflict occurs, GitHub evicts the PR from the queue and keeps it **open** so the author can fix and re-enqueue.
+- **PR Stays Open on Failure**: In GitHub's native Merge Queue, a PR is never closed until the merge group passes. If `ci-all-green` fails or a conflict occurs, GitHub evicts the PR from the queue and keeps it **open** so the author can fix and re-enqueue.
 
 ### Jobs in `ci-merge-queue.yml`
 
@@ -161,12 +161,12 @@ Root `codecov.yml` enables `carryforward: true` across five granular flags (`too
    - Uses `.github/actions/setup-android-gradle` (JDK 21, Android SDK, NDK, Gradle cache).
    - Runs pure-Java and Android debug compilation/assembly without executing Robolectric or release R8 bundling:
      - `./gradlew --stacktrace compileJava compileTestJava compileDebugJavaWithJavac compileDebugUnitTestJavaWithJavac :ime:app:assembleDebug :api:assembleDebug :addons:base:assembleDebug`
-3. **`merge-queue-all-green`**:
-   - Aggregate gate via inline `jq` check on `${{ toJSON(needs) }}` (checking out the repo only `if: failure()` to notify evicted PRs). Required status check for the `main` Ruleset merge queue.
+3. **`ci-all-green`**:
+   - Aggregate gate via inline `jq` check on `${{ toJSON(needs) }}` (checking out the repo only `if: failure()` to notify evicted PRs). Shares the `ci-all-green` check name with `ci-pr.yml` so the single `ci-all-green` required check gates both PRs and the `main` Ruleset merge queue.
 
 ### Eviction Notification
 
-- When `merge-queue-all-green` fails on a `merge_group` run, a failure-handler step extracts PR number(s) from `${{ github.ref_name }}` and resolves PRs associated with commits in `merge_group.base_sha..HEAD` via `commits/{sha}/pulls`, then posts a comment confirming the PR was evicted and remains **open**, with a direct link to the failed run.
+- When `ci-all-green` fails on a `merge_group` run, a failure-handler step extracts PR number(s) from `${{ github.ref_name }}` and resolves PRs associated with commits in `merge_group.base_sha..HEAD` via `commits/{sha}/pulls`, then posts a comment confirming the PR was evicted and remains **open**, with a direct link to the failed run.
 
 ---
 
@@ -291,11 +291,10 @@ See `docs/CICD_prerequirements.md` for all one-time admin prerequisites (secrets
      - Build concurrency: `5`.
      - PRs per merge group: `1` to `5`.
      - Status check timeout: `30 minutes`.
-   - **Required status checks**:
-     - `pr-all-green` (from `ci-pr.yml`)
-     - `merge-queue-all-green` (from `ci-merge-queue.yml`)
+   - **Required status check**:
+     - `ci-all-green` (reported by `ci-pr.yml` on `pull_request` and `ci-merge-queue.yml` on `merge_group`)
 2. **Ruleset: Release Branches (`release-branch-*-v*.*-r*`)**
    - Target: `refs/heads/release-branch-*-v*.*-r*`.
    - Require a pull request with required approvals before merging.
-   - **Required status check**: `pr-all-green` (executes full verification suite on release-branch PRs).
+   - **Required status check**: `ci-all-green` (executes full verification suite on release-branch PRs).
    - No merge queue.
