@@ -140,6 +140,7 @@ jobs:
           FAILING_SHA: ${{ needs.retry-or-triage.outputs.failing_sha }}
           SHORT_SHA: ${{ needs.retry-or-triage.outputs.short_sha }}
         run: |
+          cp scripts/ci/ci_recovery.py "${{ runner.temp }}/ci_recovery.py"
           FIX_BRANCH="bot-pr/ci-fix-forward-${SHORT_SHA}"
           echo "fix_branch=${FIX_BRANCH}" >> "${GITHUB_OUTPUT}"
           git checkout -B "${FIX_BRANCH}" origin/main
@@ -170,7 +171,7 @@ jobs:
           RUN_URL: ${{ needs.retry-or-triage.outputs.run_url }}
           FIX_BRANCH: ${{ steps.prep.outputs.fix_branch }}
         run: |
-          python3 scripts/ci/ci_recovery.py handle-fix-forward \
+          python3 "${{ runner.temp }}/ci_recovery.py" handle-fix-forward \
             --repo "${REPO}" \
             --failing-sha "${FAILING_SHA}" \
             --short-sha "${SHORT_SHA}" \

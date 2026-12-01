@@ -259,6 +259,61 @@ class CiRecoveryTest(unittest.TestCase):
             self.assertIn("@AnySoftKeyboard/maintainers", joined)
             self.assertIn("--label ci-failure,revert-conflict,post-merge", joined)
 
+    def test_handle_intelligent_revert_malformed_json_files_issue(self) -> None:
+        runner = FakeRunner(
+            {
+                "git rev-list --count": subprocess.CompletedProcess([], 0, stdout="0\n", stderr=""),
+            }
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            result_file = Path(tmp) / "revert.json"
+            result_file.write_text("```json\n{truncated", encoding="utf-8")
+            args = argparse.Namespace(
+                repo="o/r",
+                failing_sha="abcdef1234",
+                short_sha="abcdef1",
+                commit_subject="Break main",
+                run_id="99",
+                run_url="https://run/99",
+                revert_branch="bot-pr/ci-revert-abcdef1",
+                result_file=result_file,
+            )
+            rc = ci_recovery.cmd_handle_intelligent_revert(args, runner=runner)
+            self.assertEqual(rc, 0)
+            issue_calls = [c for c in runner.calls if c[:3] == ["gh", "issue", "create"]]
+            self.assertEqual(len(issue_calls), 1)
+            joined = " ".join(issue_calls[0])
+            self.assertIn("Failed to read/parse", joined)
+
+    def test_handle_fix_forward_non_object_json_files_rca_issue(self) -> None:
+        runner = FakeRunner()
+        with tempfile.TemporaryDirectory() as tmp:
+            result_file = Path(tmp) / "fix.json"
+            result_file.write_text('["not", "an", "object"]', encoding="utf-8")
+            args = argparse.Namespace(
+                repo="o/r",
+                failing_sha="abcdef1234",
+                short_sha="abcdef1",
+                commit_subject="Bad commit",
+                run_id="99",
+                run_url="https://run/99",
+                fix_branch="bot-pr/ci-fix-forward-abcdef1",
+                result_file=result_file,
+            )
+            rc = ci_recovery.cmd_handle_fix_forward(args, runner=runner)
+            self.assertEqual(rc, 0)
+            issue_calls = [c for c in runner.calls if c[:3] == ["gh", "issue", "create"]]
+            self.assertEqual(len(issue_calls), 1)
+            joined = " ".join(issue_calls[0])
+            self.assertIn("expected object, got list", joined)
+
+    def test_sanitize_title_fragment_single_line_and_bounded(self) -> None:
+        raw = "\n   First line   with\tspaces " + ("x" * 150) + "\nSecond line"
+        sanitized = ci_recovery._sanitize_title_fragment(raw)
+        self.assertNotIn("\n", sanitized)
+        self.assertLessEqual(len(sanitized), 120)
+        self.assertTrue(sanitized.startswith("First line with spaces"))
+
 
 if __name__ == "__main__":
     unittest.main()

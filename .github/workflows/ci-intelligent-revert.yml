@@ -52,6 +52,7 @@ jobs:
           FAILING_SHA: ${{ inputs.failing_sha }}
           SHORT_SHA: ${{ inputs.short_sha }}
         run: |
+          cp scripts/ci/ci_recovery.py "${{ runner.temp }}/ci_recovery.py"
           REVERT_BRANCH="bot-pr/ci-revert-${SHORT_SHA}"
           echo "revert_branch=${REVERT_BRANCH}" >> "${GITHUB_OUTPUT}"
           set +e
@@ -90,7 +91,8 @@ jobs:
             Follow the instructions in `.github/prompts/resolve-revert-conflict.md`.
             Failing commit SHA: ${{ inputs.failing_sha }}
             Failed CI run URL: ${{ inputs.run_url }}
-      - name: Publish Revert PR or file conflict issue
+      - name: Publish clean Revert PR
+        if: steps.revert.outputs.exit_code == '0'
         env:
           GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -101,7 +103,27 @@ jobs:
           RUN_URL: ${{ inputs.run_url }}
           REVERT_BRANCH: ${{ steps.revert.outputs.revert_branch }}
         run: |
-          python3 scripts/ci/ci_recovery.py handle-intelligent-revert \
+          python3 "${{ runner.temp }}/ci_recovery.py" publish-revert \
+            --repo "${REPO}" \
+            --failing-sha "${FAILING_SHA}" \
+            --short-sha "${SHORT_SHA}" \
+            --commit-subject "${COMMIT_SUBJECT}" \
+            --run-id "${RUN_ID}" \
+            --run-url "${RUN_URL}" \
+            --revert-branch "${REVERT_BRANCH}"
+      - name: Publish Revert PR or file conflict issue
+        if: steps.revert.outputs.exit_code == '2'
+        env:
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          FAILING_SHA: ${{ inputs.failing_sha }}
+          SHORT_SHA: ${{ inputs.short_sha }}
+          COMMIT_SUBJECT: ${{ inputs.commit_subject }}
+          RUN_ID: ${{ inputs.run_id }}
+          RUN_URL: ${{ inputs.run_url }}
+          REVERT_BRANCH: ${{ steps.revert.outputs.revert_branch }}
+        run: |
+          python3 "${{ runner.temp }}/ci_recovery.py" handle-intelligent-revert \
             --repo "${REPO}" \
             --failing-sha "${FAILING_SHA}" \
             --short-sha "${SHORT_SHA}" \

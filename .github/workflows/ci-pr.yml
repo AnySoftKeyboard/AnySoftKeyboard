@@ -49,7 +49,7 @@ jobs:
               RUN_IME="true"
               RUN_ADDONS="true"
             else
-              ROOT_SHARED_RE='^(gradle/|buildSrc/|config/|build\.gradle(\.kts)?$|settings\.gradle(\.kts)?$|gradle\.properties$|scripts/modules_sharder\.py$|scripts/ci/|scripts/robolectric_jars_versions\.txt$|scripts/download_robolectric_jars_to_machine\.sh$|\.github/actions/setup-android-gradle/|\.github/actions/setup-robolectric/|\.github/workflows/ci-pr\.yml$|\.github/workflows/_full-verification\.yml$)'
+              ROOT_SHARED_RE='^(gradle/|buildSrc/|config/|build\.gradle(\.kts)?$|settings\.gradle(\.kts)?$|gradle\.properties$|\.java-version$|scripts/modules_sharder\.py$|scripts/ci/|scripts/robolectric_jars_versions\.txt$|scripts/download_robolectric_jars_to_machine\.sh$|\.github/actions/(setup-android-gradle|setup-robolectric|collect-reports|test-shard-run)/|\.github/workflows/ci-pr\.yml$|\.github/workflows/_full-verification\.yml$)'
               IME_RE='^(ime/|api/|junit-sharding/|addons/base/|addons/languages/english/)'
               ADDONS_RE='^(addons/|api/|ime/(base|base-rx|base-test|pixel)/|junit-sharding/)'
 

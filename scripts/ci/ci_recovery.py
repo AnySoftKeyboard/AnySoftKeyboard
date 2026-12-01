@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 MAINTAINER_USER = "menny"
 MAINTAINER_TEAM = "AnySoftKeyboard/maintainers"
@@ -438,14 +438,43 @@ def cmd_dispatch_intelligent_revert(
         return 0
 
 
+def _load_result_json(
+    result_file: Path,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """Load an agent JSON object from disk, returning (data, error_message)."""
+    if not result_file.is_file():
+        return None, None
+    try:
+        data = json.loads(result_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        return None, f"Failed to read/parse `{result_file}`: {exc}"
+    if not isinstance(data, dict):
+        return (
+            None,
+            f"Invalid JSON structure in `{result_file}`: expected object, got {type(data).__name__}.",
+        )
+    return data, None
+
+
+def _sanitize_title_fragment(
+    text: str, *, fallback: str = "Automated recovery update", max_len: int = 120
+) -> str:
+    """Return a single-line, length-bounded title suffix from untrusted text."""
+    first_line = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    cleaned = " ".join(first_line.split())
+    return (cleaned or fallback)[:max_len]
+
+
 def cmd_handle_intelligent_revert(
     args: argparse.Namespace, *, runner: Runner = _default_run
 ) -> int:
     runner(["git", "checkout", "--", ".gemini"], capture=True, check=False)
     status = "failed"
     details = "No scratch/revert_result.json produced (or agent exited early)."
-    if args.result_file.is_file():
-        data = json.loads(args.result_file.read_text(encoding="utf-8"))
+    data, parse_err = _load_result_json(args.result_file)
+    if parse_err is not None:
+        details = parse_err
+    elif data is not None:
         status = str(data.get("status") or "failed")
         details = str(data.get("details") or "")
 
@@ -572,8 +601,10 @@ def cmd_handle_fix_forward(
     verification = "None"
     failure_reason = "No scratch/fix_forward_result.json produced."
 
-    if args.result_file.is_file():
-        data = json.loads(args.result_file.read_text(encoding="utf-8"))
+    data, parse_err = _load_result_json(args.result_file)
+    if parse_err is not None:
+        failure_reason = parse_err
+    elif data is not None:
         status = str(data.get("status") or "unfixed")
         summary = str(data.get("summary") or "")
         root_cause = str(data.get("root_cause") or "")
@@ -628,16 +659,18 @@ def cmd_handle_fix_forward(
             f"### Changes Made\n{changes_made}\n\n"
             f"### Local Verification\n{verification}\n"
         )
+        safe_summary = _sanitize_title_fragment(summary)
         _create_pr(
             repo=args.repo,
             head=args.fix_branch,
-            title=f"[LLM] Fix post-merge CI failure in {args.short_sha}: {summary}",
+            title=f"[LLM] Fix post-merge CI failure in {args.short_sha}: {safe_summary}",
             body=pr_body,
             labels="ci-fix-forward,post-merge",
             runner=runner,
         )
         return 0
 
+    safe_summary = _sanitize_title_fragment(summary)
     issue_body = (
         f"@{MAINTAINER_TEAM} Automated fix-forward could not safely resolve the post-merge CI "
         f"failure on `{args.failing_sha}` (`{args.commit_subject}`).\n\n"
@@ -650,7 +683,7 @@ def cmd_handle_fix_forward(
     )
     _create_issue(
         repo=args.repo,
-        title=f"[CI RCA] Post-merge failure in {args.short_sha}: {summary}",
+        title=f"[CI RCA] Post-merge failure in {args.short_sha}: {safe_summary}",
         body=issue_body,
         labels="ci-failure,post-merge,automated-rca",
         runner=runner,
