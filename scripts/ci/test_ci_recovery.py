@@ -462,6 +462,7 @@ class CiRecoveryTest(unittest.TestCase):
             self.assertTrue(askpass_path.is_file())
             self.assertNotIn(token, askpass_path.read_text(encoding="utf-8"))
             sub_env = os.environ.copy()
+            sub_env["CI_GIT_PUSH_USER"] = str(env["CI_GIT_PUSH_USER"])
             sub_env["CI_GIT_PUSH_TOKEN"] = str(env["CI_GIT_PUSH_TOKEN"])
             user_out = subprocess.run(
                 [str(askpass_path), "Username for 'https://github.com': "],
@@ -480,7 +481,12 @@ class CiRecoveryTest(unittest.TestCase):
             askpass_outputs.extend([user_out, pass_out])
             return subprocess.CompletedProcess(list(cmd), 0, stdout="", stderr="")
 
-        ci_recovery._push_branch_ephemeral("bot-pr/ci-revert-abc1234", token=token, runner=fake_push)
+        old_user = os.environ.pop("GH_USER", None)
+        try:
+            ci_recovery._push_branch_ephemeral("bot-pr/ci-revert-abc1234", token=token, runner=fake_push)
+        finally:
+            if old_user is not None:
+                os.environ["GH_USER"] = old_user
         joined_cmd = " ".join(observed_cmd)
         self.assertNotIn(token, joined_cmd)
         self.assertNotIn(b64_token, joined_cmd)
@@ -490,9 +496,50 @@ class CiRecoveryTest(unittest.TestCase):
         self.assertEqual(observed_env.get("GIT_TERMINAL_PROMPT"), "0")
         self.assertIsNone(observed_env.get("GH_TOKEN"))
         self.assertIsNone(observed_env.get("GITHUB_TOKEN"))
+        self.assertIsNone(observed_env.get("GH_USER"))
         self.assertEqual(askpass_outputs, ["x-access-token", token])
         self.assertEqual(len(observed_askpass), 1)
         self.assertFalse(observed_askpass[0].exists())
+
+    def test_push_branch_ephemeral_uses_configured_username(self) -> None:
+        observed_users: List[str] = []
+
+        def fake_push(
+            cmd: Sequence[str],
+            *,
+            capture: bool = True,
+            check: bool = True,
+            env: Optional[Dict[str, Optional[str]]] = None,
+        ) -> subprocess.CompletedProcess:
+            assert env is not None
+            askpass_path = Path(str(env["GIT_ASKPASS"]))
+            sub_env = os.environ.copy()
+            sub_env["CI_GIT_PUSH_USER"] = str(env["CI_GIT_PUSH_USER"])
+            sub_env["CI_GIT_PUSH_TOKEN"] = str(env["CI_GIT_PUSH_TOKEN"])
+            user_out = subprocess.run(
+                [str(askpass_path), "Username for 'https://github.com': "],
+                text=True,
+                capture_output=True,
+                env=sub_env,
+                check=True,
+            ).stdout.strip()
+            observed_users.append(user_out)
+            return subprocess.CompletedProcess(list(cmd), 0, stdout="", stderr="")
+
+        old_user = os.environ.get("GH_USER")
+        os.environ["GH_USER"] = "anysoftkeyboard-bot"
+        try:
+            ci_recovery._push_branch_ephemeral(
+                "bot-pr/ci-revert-abc1234",
+                token="ghp_test_token",
+                runner=fake_push,
+            )
+            self.assertEqual(observed_users, ["anysoftkeyboard-bot"])
+        finally:
+            if old_user is None:
+                os.environ.pop("GH_USER", None)
+            else:
+                os.environ["GH_USER"] = old_user
 
     def test_handle_fix_forward_success_disables_hooks_and_scrubs_tokens(self) -> None:
         runner = FakeRunner(

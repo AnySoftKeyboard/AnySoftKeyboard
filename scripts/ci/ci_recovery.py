@@ -24,6 +24,7 @@ _URL_CRED_RE = re.compile(r"(https?://)([^/@\s]+)@")
 _SCRUB_GITHUB_TOKENS_ENV: Dict[str, Optional[str]] = {
     "GH_TOKEN": None,
     "GITHUB_TOKEN": None,
+    "GH_USER": None,
 }
 
 
@@ -97,16 +98,21 @@ def _gh_api_json(
 
 
 def _push_branch_ephemeral(
-    branch: str, *, token: str, runner: Runner = _default_run
+    branch: str,
+    *,
+    token: str,
+    username: str = "",
+    runner: Runner = _default_run,
 ) -> None:
     if not token:
         raise CommandError("GH_TOKEN is required to push recovery branches.")
+    push_user = username or os.environ.get("GH_USER") or "x-access-token"
     with tempfile.TemporaryDirectory(prefix="ci-git-askpass-") as tmp_dir:
         askpass_path = Path(tmp_dir) / "askpass.sh"
         askpass_path.write_text(
             "#!/bin/sh\n"
             "case \"$1\" in\n"
-            "  *Username*|*username*) printf '%s\\n' 'x-access-token' ;;\n"
+            "  *Username*|*username*) printf '%s\\n' \"${CI_GIT_PUSH_USER}\" ;;\n"
             "  *) printf '%s\\n' \"${CI_GIT_PUSH_TOKEN}\" ;;\n"
             "esac\n",
             encoding="utf-8",
@@ -127,6 +133,7 @@ def _push_branch_ephemeral(
             env={
                 "GIT_ASKPASS": str(askpass_path),
                 "GIT_TERMINAL_PROMPT": "0",
+                "CI_GIT_PUSH_USER": push_user,
                 "CI_GIT_PUSH_TOKEN": token,
             },
         )

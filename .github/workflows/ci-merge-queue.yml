@@ -5,7 +5,6 @@ on:
     types: [checks_requested]
 permissions:
   contents: read
-  pull-requests: write
 env:
   TERM: dumb
   GRADLE_OPTS: "-Dorg.gradle.daemon=false"
@@ -73,7 +72,7 @@ jobs:
         if: failure()
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
           REF_NAME: ${{ github.ref_name }}
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
