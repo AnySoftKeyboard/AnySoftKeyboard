@@ -86,12 +86,7 @@ jobs:
           settings: |-
             {
               "model": {
-                "maxSessionTurns": 40
-              },
-              "tools": {
-                "allowed": [
-                  "run_shell_command"
-                ]
+                "maxSessionTurns": 60
               }
             }
           prompt: |
