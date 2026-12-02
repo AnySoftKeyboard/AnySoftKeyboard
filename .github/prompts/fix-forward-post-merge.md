@@ -16,7 +16,7 @@ A post-merge CI check (`ci-post-merge`) failed on `main`. You are on branch `bot
    - If YES:
      a. Implement the minimal fix.
      b. Run `bazel run //:format` (run commands individually without shell chaining like `&&` or redirections).
-     c. Locally run the specific failing Gradle or Bazel command(s) to verify the fix passes (for checkstyle/tasks, run `./gradlew --stacktrace tasks checkstyleMain --continue` directly rather than any script that resets git state).
+     c. Locally run the specific failing Gradle or Bazel command(s) to verify the fix passes (for Bazel tests, always pass `--test_output=errors` so failures print to stdout; never read or shell into paths outside the workspace root such as `/home/runner/.bazel/...` or `/home/runner/.gemini/...`; for checkstyle/tasks, run `./gradlew --stacktrace tasks checkstyleMain --continue` directly rather than any script that resets git state).
      d. Do **not** commit or push — the workflow handles committing and opening the PR if verified changes exist. Ensure any temporary files remain inside `scratch/` and leave no stray untracked artifacts in the repo root (`.ci-recovery/` is managed and cleaned up by the workflow).
      e. Write `.ci-recovery/fix_forward_result.json` with `"status": "fixed"`.
    - If NO (the failure is architectural, ambiguous, requires new dependencies/secrets, or verification still fails):
