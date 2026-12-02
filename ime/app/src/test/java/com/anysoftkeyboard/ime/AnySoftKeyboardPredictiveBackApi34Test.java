@@ -40,6 +40,7 @@ public class AnySoftKeyboardPredictiveBackApi34Test {
     private Dialog mDialog;
     private KeyboardViewContainerView mContainer;
     private final AtomicBoolean mHideWindowCalled = new AtomicBoolean(false);
+    private final AtomicBoolean mRequestHideSelfCalled = new AtomicBoolean(false);
     private boolean mAnimationsEnabled = true;
 
     @Override
@@ -55,6 +56,11 @@ public class AnySoftKeyboardPredictiveBackApi34Test {
     @Override
     public void hideWindow() {
       mHideWindowCalled.set(true);
+    }
+
+    @Override
+    public void requestHideSelf(int flags) {
+      mRequestHideSelfCalled.set(true);
     }
 
     @Override
@@ -104,9 +110,11 @@ public class AnySoftKeyboardPredictiveBackApi34Test {
     callback.onBackProgressed(new BackEvent(50f, 10f, 0.5f, BackEvent.EDGE_LEFT));
     Assert.assertEquals(0.5f, container.getPredictiveBackProgress(), 0.01f);
 
-    // Test back invocation triggers wired hideWindow
+    // Test back invocation triggers wired hideKeyboardFromUserGesture (hideWindow +
+    // requestHideSelf)
     callback.onBackInvoked();
     Assert.assertTrue(ime.mHideWindowCalled.get());
+    Assert.assertTrue(ime.mRequestHideSelfCalled.get());
     Assert.assertEquals(0f, container.getPredictiveBackProgress(), 0.01f);
 
     // Test idempotent unregistration

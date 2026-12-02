@@ -362,7 +362,8 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
   }
 
   /**
-   * Hides the keyboard in response to a direct user gesture (e.g. swipe-down-to-hide).
+   * Hides the keyboard in response to a direct user gesture (e.g. swipe-down-to-hide or predictive
+   * back dismiss).
    *
    * <p>On Android 11+ this additionally calls {@link #requestHideSelf(int)}, which routes the hide
    * request through the system so the focused client's soft-input state is updated too. A plain
@@ -491,7 +492,7 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
           return dialog != null ? dialog.getWindow() : null;
         },
         this::getInputViewContainer,
-        this::hideWindow,
+        this::hideKeyboardFromUserGesture,
         this::areAnimationsEnabled);
   }
 
