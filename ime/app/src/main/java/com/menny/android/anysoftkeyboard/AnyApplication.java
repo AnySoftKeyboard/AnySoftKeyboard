@@ -26,6 +26,7 @@ import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.Looper;
 import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -395,7 +396,9 @@ public class AnyApplication extends Application {
 
   @CallSuper
   protected void setupCrashHandler(SharedPreferences sp) {
-    JustPrintExceptionHandler globalErrorHandler = new JustPrintExceptionHandler();
+    final Thread.UncaughtExceptionHandler osDefaultHandler =
+        Thread.getDefaultUncaughtExceptionHandler();
+    JustPrintExceptionHandler globalErrorHandler = new JustPrintExceptionHandler(osDefaultHandler);
     RxJavaPlugins.setErrorHandler(globalErrorHandler);
     Thread.setDefaultUncaughtExceptionHandler(globalErrorHandler);
     final Resources resources = getResources();
@@ -404,9 +407,8 @@ public class AnyApplication extends Application {
         resources.getBoolean(R.bool.settings_default_show_chewbacca))) {
       final ChewbaccaUncaughtExceptionHandler chewbaccaUncaughtExceptionHandler =
           new AnyChewbaccaUncaughtExceptionHandler(this, globalErrorHandler, mNotificationDriver);
+      RxJavaPlugins.setErrorHandler(chewbaccaUncaughtExceptionHandler::reportRxError);
       Thread.setDefaultUncaughtExceptionHandler(chewbaccaUncaughtExceptionHandler);
-      RxJavaPlugins.setErrorHandler(
-          e -> chewbaccaUncaughtExceptionHandler.uncaughtException(Thread.currentThread(), e));
 
       if (chewbaccaUncaughtExceptionHandler.performCrashDetectingFlow()) {
         Logger.w(TAG, "Previous crash detected and reported!");
@@ -434,6 +436,12 @@ public class AnyApplication extends Application {
 
   private static class JustPrintExceptionHandler
       implements Consumer<Throwable>, Thread.UncaughtExceptionHandler {
+    @Nullable private final Thread.UncaughtExceptionHandler mOsDefaultHandler;
+
+    JustPrintExceptionHandler(@Nullable Thread.UncaughtExceptionHandler osDefaultHandler) {
+      mOsDefaultHandler = osDefaultHandler;
+    }
+
     @Override
     public void accept(Throwable throwable) throws Exception {
       throwable.printStackTrace();
@@ -442,13 +450,20 @@ public class AnyApplication extends Application {
 
     @Override
     public void uncaughtException(Thread t, Throwable throwable) {
-      throwable.printStackTrace();
-      Logger.e(
-          "ASK_FATAL",
-          throwable,
-          "Fatal Java error '%s' on thread '%s'",
-          throwable.getMessage(),
-          t.toString());
+      try {
+        throwable.printStackTrace();
+        Logger.e(
+            "ASK_FATAL",
+            throwable,
+            "Fatal Java error '%s' on thread '%s'",
+            throwable.getMessage(),
+            t.toString());
+      } finally {
+        final Looper mainLooper = Looper.getMainLooper();
+        if (mOsDefaultHandler != null && mainLooper != null && mainLooper.getThread() == t) {
+          mOsDefaultHandler.uncaughtException(t, throwable);
+        }
+      }
     }
   }
 

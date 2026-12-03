@@ -5,6 +5,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Pair;
@@ -18,6 +19,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -203,6 +205,42 @@ public class ChewbaccaUncaughtExceptionHandlerTest {
     Assert.assertTrue(
         "Report should contain exception message",
         text.stream().anyMatch(line -> line.contains("Failed allocation in test")));
+  }
+
+  @Test
+  public void testOsBugOnMainThreadDelegatesToPreviousHandler() {
+    Application app = ApplicationProvider.getApplicationContext();
+    Thread.UncaughtExceptionHandler previousHandler =
+        Mockito.mock(Thread.UncaughtExceptionHandler.class);
+    TestableChewbaccaUncaughtExceptionHandler underTest =
+        new TestableChewbaccaUncaughtExceptionHandler(
+            app, previousHandler, Mockito.mock(NotificationDriver.class));
+    Thread mainThread = Looper.getMainLooper().getThread();
+
+    NullPointerException npe = new NullPointerException("os bug");
+    npe.setStackTrace(
+        new StackTraceElement[] {
+          new StackTraceElement(
+              "android.inputmethodservice.IInputMethodWrapper",
+              "executeMessage",
+              "IInputMethodWrapper.java",
+              123)
+        });
+    underTest.uncaughtException(mainThread, npe);
+    Mockito.verify(previousHandler).uncaughtException(mainThread, npe);
+
+    TimeoutException timeoutException = new TimeoutException("finalize timeout");
+    timeoutException.setStackTrace(
+        new StackTraceElement[] {
+          new StackTraceElement("java.lang.Object", "finalize", "Object.java", 42)
+        });
+    underTest.uncaughtException(mainThread, timeoutException);
+    Mockito.verify(previousHandler).uncaughtException(mainThread, timeoutException);
+
+    Thread workerThread = new Thread("worker");
+    underTest.uncaughtException(workerThread, npe);
+    underTest.uncaughtException(workerThread, timeoutException);
+    Mockito.verifyNoMoreInteractions(previousHandler);
   }
 
   private static class TestableChewbaccaUncaughtExceptionHandler
