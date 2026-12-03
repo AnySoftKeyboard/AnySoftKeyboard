@@ -40,6 +40,13 @@ android {
 
             matchingFallbacks = ['debug']
         }
+
+        // LOCAL TESTING ONLY - not for PR: side-by-side install next to the released app
+        sideBySide {
+            initWith buildTypes.debug
+            applicationIdSuffix ".fixtest"
+            matchingFallbacks = ['debug']
+        }
     }
 }
 
@@ -86,6 +93,10 @@ android {
         }
 
         allAddOns {
+            buildConfigField("boolean", "TESTING_BUILD", "true")
+        }
+
+        sideBySide {
             buildConfigField("boolean", "TESTING_BUILD", "true")
         }
     }
@@ -150,5 +161,12 @@ dependencies {
         if (it.name == 'pack') {
             allAddOnsImplementation it
         }
+    }
+}
+
+// LOCAL-ONLY test workaround (not for commit): aarch64 host needs conscrypt 2.6+ (bundles aarch64 .so)
+configurations.all {
+    resolutionStrategy {
+        force 'org.conscrypt:conscrypt-openjdk-uber:2.6.0'
     }
 }

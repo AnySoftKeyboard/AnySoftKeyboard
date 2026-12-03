@@ -143,6 +143,14 @@ public abstract class AnySoftKeyboardHardware extends AnySoftKeyboardPressEffect
        * END of SPECIAL translated HW keys code section
        */
       case KeyEvent.KEYCODE_BACK:
+        android.util.Log.i(
+            "ASKBACK",
+            "onKeyDown BACK repeat="
+                + event.getRepeatCount()
+                + " inputView="
+                + (getInputView() != null)
+                + " shown="
+                + isInputViewShown());
         if (event.getRepeatCount() == 0 && getInputView() != null && handleCloseRequest()) {
           // consuming the meta keys
           if (ic != null) {
@@ -220,6 +228,11 @@ public abstract class AnySoftKeyboardHardware extends AnySoftKeyboardPressEffect
 
   @Override
   public boolean onKeyUp(int keyCode, @NonNull KeyEvent event) {
+    if (keyCode == KeyEvent.KEYCODE_BACK) {
+      android.util.Log.i(
+          "ASKBACK",
+          "onKeyUp BACK tracking=" + event.isTracking() + " canceled=" + event.isCanceled());
+    }
     switch (keyCode) {
       // Issue 248
       case KeyEvent.KEYCODE_VOLUME_DOWN:

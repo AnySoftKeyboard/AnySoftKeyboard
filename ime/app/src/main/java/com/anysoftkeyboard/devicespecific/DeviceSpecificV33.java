@@ -35,6 +35,7 @@ public class DeviceSpecificV33 extends DeviceSpecificV29 {
   public Object registerBackGestureHandler(
       @NonNull Dialog window, @NonNull Runnable onBackInvokedRunnable) {
     if (window.getWindow() == null) return null;
+    android.util.Log.i("ASKBACK", "V33 registerBackGestureHandler");
     OnBackInvokedCallback callback = onBackInvokedRunnable::run;
     window
         .getWindow()
@@ -46,6 +47,7 @@ public class DeviceSpecificV33 extends DeviceSpecificV29 {
   @Override
   public void unregisterBackGestureHandler(@NonNull Dialog window, @NonNull Object callbackToken) {
     if (window.getWindow() == null) return;
+    android.util.Log.i("ASKBACK", "V33 unregisterBackGestureHandler");
     if (callbackToken instanceof OnBackInvokedCallback) {
       window
           .getWindow()

@@ -324,6 +324,7 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
   /** This will ask the OS to hide all views of AnySoftKeyboard. */
   @Override
   public void hideWindow() {
+    android.util.Log.i("ASKBACK", "hideWindow ENTER shown=" + isInputViewShown());
     while (handleCloseRequest()) {
       Logger.i(TAG, "Still have stuff to close. Trying handleCloseRequest again.");
     }
@@ -340,6 +341,7 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
           notAttached,
           "Input window is not attached to the window manager; ignoring hide request");
     }
+    android.util.Log.i("ASKBACK", "hideWindow EXIT shown=" + isInputViewShown());
   }
 
   /**
@@ -352,8 +354,10 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
    * the IME is visible.
    */
   protected void hideKeyboardFromUserGesture() {
+    android.util.Log.i("ASKBACK", "hideKeyboardFromUserGesture");
     hideWindow();
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      android.util.Log.i("ASKBACK", "requestHideSelf(0)");
       requestHideSelf(0);
     }
   }
@@ -392,6 +396,7 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
 
   protected void updateBackCallbackState() {
     final boolean shouldRegister = hasStuffToClose();
+    android.util.Log.i("ASKBACK", "updateBackCallbackState shouldRegister=" + shouldRegister);
     if (shouldRegister && mBackCallbackToken == null) {
       mBackCallbackToken =
           AnyApplication.getDeviceSpecific()
