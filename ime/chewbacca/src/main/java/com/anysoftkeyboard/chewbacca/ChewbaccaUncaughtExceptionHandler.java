@@ -24,6 +24,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
 import androidx.annotation.NonNull;
@@ -62,6 +63,17 @@ public abstract class ChewbaccaUncaughtExceptionHandler implements UncaughtExcep
     mApp = app;
     mOsDefaultHandler = previous;
     mNotificationDriver = notificationDriver;
+  }
+
+  private static boolean isMainThread(@NonNull Thread thread) {
+    final Looper mainLooper = Looper.getMainLooper();
+    return mainLooper != null && mainLooper.getThread() == thread;
+  }
+
+  private void delegateToOsHandler(@NonNull Thread thread, Throwable ex) {
+    if (mOsDefaultHandler != null) {
+      mOsDefaultHandler.uncaughtException(thread, ex);
+    }
   }
 
   private static String getAckReportFilename() {
@@ -115,9 +127,34 @@ public abstract class ChewbaccaUncaughtExceptionHandler implements UncaughtExcep
 
   @Override
   public void uncaughtException(@NonNull Thread thread, Throwable ex) {
-    if (ex instanceof io.reactivex.exceptions.UndeliverableException && ex.getCause() != null) {
-      ex = ex.getCause();
+    boolean shouldDelegate = true;
+    try {
+      ex = unwrapRxError(ex);
+      shouldDelegate = writeReport(ex) || isMainThread(thread);
+    } finally {
+      if (shouldDelegate) {
+        delegateToOsHandler(thread, ex);
+      }
     }
+  }
+
+  public void reportRxError(Throwable ex) {
+    try {
+      writeReport(unwrapRxError(ex));
+    } catch (Throwable reportingFailure) {
+      Logger.e(TAG, reportingFailure, "Failed to report Rx error");
+    }
+  }
+
+  private static Throwable unwrapRxError(Throwable ex) {
+    if (ex instanceof io.reactivex.exceptions.UndeliverableException && ex.getCause() != null) {
+      return ex.getCause();
+    }
+    return ex;
+  }
+
+  // Returns false for known framework exceptions that can be ignored on worker threads.
+  private boolean writeReport(Throwable ex) {
     ex.printStackTrace();
     Logger.e(TAG, "Caught an unhandled exception!!!", ex);
 
@@ -130,12 +167,12 @@ public abstract class ChewbaccaUncaughtExceptionHandler implements UncaughtExcep
           || stackTrace.contains(
               "android.inputmethodservice.IInputMethodWrapper.executeMessage(IInputMethodWrapper.java")) {
         Logger.w(TAG, "An OS bug has been adverted. Move along, there is nothing to see here.");
-        return;
+        return false;
       }
     } else if (ex instanceof java.util.concurrent.TimeoutException
         && stackTrace.contains(".finalize")) {
       Logger.w(TAG, "An OS bug has been adverted. Move along, there is nothing to see here.");
-      return;
+      return false;
     }
 
     StringBuilder reportMessage = new StringBuilder();
@@ -207,11 +244,7 @@ public abstract class ChewbaccaUncaughtExceptionHandler implements UncaughtExcep
     } catch (Exception writeEx) {
       Logger.e(TAG, writeEx, "Failed to write crash report file!");
     }
-    // and sending to the OS
-    if (mOsDefaultHandler != null) {
-      Logger.i(TAG, "Sending the exception to OS exception handler...");
-      mOsDefaultHandler.uncaughtException(thread, ex);
-    }
+    return true;
   }
 
   private void sendNotification(
