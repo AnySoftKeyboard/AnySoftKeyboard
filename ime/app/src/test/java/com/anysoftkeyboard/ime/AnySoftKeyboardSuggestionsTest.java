@@ -971,4 +971,60 @@ public class AnySoftKeyboardSuggestionsTest extends AnySoftKeyboardBaseTest {
         "Should not restart word prediction on delete when auto-correct is OFF",
         mAnySoftKeyboardUnderTest.isCurrentlyPredicting());
   }
+
+  @Test
+  public void testPredictionRestoredOnStartInputWithoutStartInputViewForZita() {
+    mAnySoftKeyboardUnderTest.onFinishInput();
+    Assert.assertFalse(mAnySoftKeyboardUnderTest.isPredictionOn());
+
+    final EditorInfo zitaJournalEditor =
+        createEditorInfo(EditorInfo.IME_ACTION_NONE, EditorInfo.TYPE_CLASS_TEXT);
+    mAnySoftKeyboardUnderTest.onStartInput(zitaJournalEditor, false);
+
+    Assert.assertTrue(
+        "onStartInput alone should restore mPredictionOn for text fields",
+        mAnySoftKeyboardUnderTest.isPredictionOn());
+  }
+
+  @Test
+  public void testOnWindowHiddenDoesNotPermanentlyDisablePredictionForRandy() {
+    final EditorInfo randyRobotConsole =
+        createEditorInfo(EditorInfo.IME_ACTION_NONE, EditorInfo.TYPE_CLASS_TEXT);
+    simulateOnStartInputFlow(false, randyRobotConsole);
+
+    mAnySoftKeyboardUnderTest.simulateTextTyping("hell");
+    Assert.assertTrue(mAnySoftKeyboardUnderTest.isCurrentlyPredicting());
+
+    mAnySoftKeyboardUnderTest.onWindowHidden();
+
+    Assert.assertFalse(mAnySoftKeyboardUnderTest.isCurrentlyPredicting());
+    Assert.assertTrue(
+        "onWindowHidden should not permanently disable mPredictionOn",
+        mAnySoftKeyboardUnderTest.isPredictionOn());
+
+    mAnySoftKeyboardUnderTest.simulateTextTyping("hell");
+    verifySuggestions(true, "hell", "hello");
+  }
+
+  @Test
+  public void testDictionariesReloadedWhenRestartingAfterCloseDictionariesForMouse() {
+    final EditorInfo mouseComms =
+        createEditorInfo(EditorInfo.IME_ACTION_NONE, EditorInfo.TYPE_CLASS_TEXT);
+    simulateOnStartInputFlow(false, mouseComms);
+
+    // Finish input and allow MSG_CLOSE_DICTIONARIES to fire
+    mAnySoftKeyboardUnderTest.onFinishInput();
+    TestRxSchedulers.foregroundAdvanceBy(1000);
+    Mockito.verify(mAnySoftKeyboardUnderTest.getSuggest()).closeDictionaries();
+
+    Mockito.reset(mAnySoftKeyboardUnderTest.getSuggest());
+
+    // Restarting input with the same inputType skips onAlphabetKeyboardSet in KeyboardSwitcher,
+    // so onStartInputView must still ensure dictionaries are reloaded.
+    mAnySoftKeyboardUnderTest.onStartInput(mouseComms, true);
+    mAnySoftKeyboardUnderTest.onStartInputView(mouseComms, true);
+
+    Mockito.verify(mAnySoftKeyboardUnderTest.getSuggest(), Mockito.atLeastOnce())
+        .setupSuggestionsForKeyboard(Mockito.anyList(), Mockito.any());
+  }
 }

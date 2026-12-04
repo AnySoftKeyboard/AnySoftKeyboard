@@ -137,6 +137,8 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
    * IMEs to compose Chinese characters.
    */
   private boolean mInputFieldIsPassword;
+  private boolean mInputFieldAllowsTagsSearch;
+  private boolean mShowingStripForTagsSearch;
   private boolean mAutoCorrectOn;
   private boolean mAllowSuggestionsRestart = true;
 
@@ -263,6 +265,12 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
                       triple.getThird());
                   // starting over
                   if (showSuggestionsChanged) {
+                    Logger.i(
+                        TAG,
+                        "mShowSuggestions changed to %s (mPredictionOn=%s, isRadical=%s)",
+                        mShowSuggestions,
+                        mPredictionOn,
+                        isCurrentKeyboardRadical());
                     if (mShowSuggestions) {
                       setDictionariesForCurrentKeyboard();
                     } else {
@@ -295,65 +303,40 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
     super.onDestroy();
   }
 
-  @Override
-  public void onStartInput(EditorInfo attribute, boolean restarting) {
-    super.onStartInput(attribute, restarting);
-    // removing close request (if it was asked for a previous onFinishInput).
-    mKeyboardHandler.removeMessages(KeyboardUIStateHandler.MSG_CLOSE_DICTIONARIES);
-
-    // Reset the password marker eagerly: between onStartInput and onStartInputView the new
-    // field's variation hasn't been read yet, but any radical-mode predicate that fires in
-    // that window (e.g. from a posted runnable resetting the keyboard view) must not see the
-    // previous field's password flag.
-    mInputFieldIsPassword = false;
-    // Same race window for promoted-radical-candidate state: must not survive into a new
-    // field, where the suggestion strip would briefly show a candidate that no longer
-    // matches the (empty) buffer of the new composition.
-    mPromotedRadicalCandidate = null;
-    mPromotedRadicalBuffer = null;
-
-    abortCorrectionAndResetPredictionState(false);
-  }
-
-  @Override
-  public void onStartInputView(final EditorInfo attribute, final boolean restarting) {
-    super.onStartInputView(attribute, restarting);
-
+  private void updatePredictionStateFromEditorInfo(@Nullable final EditorInfo attribute) {
     mPredictionOn = false;
     mCompletionOn = false;
     mCompletions = EMPTY_COMPLETIONS;
     mInputFieldSupportsAutoPick = false;
     mInputFieldIsPassword = false;
+    mInputFieldAllowsTagsSearch = false;
+
+    if (attribute == null) {
+      return;
+    }
+
     // prediction should be on by default, unless disabled by a specific variation
     mPredictionOn = true;
+    mInputFieldAllowsTagsSearch = true;
 
     switch (attribute.inputType & EditorInfo.TYPE_MASK_CLASS) {
       case EditorInfo.TYPE_CLASS_DATETIME:
-        Logger.d(
-            TAG,
-            "Setting INPUT_MODE_DATETIME as keyboard due to a TYPE_CLASS_DATETIME" + " input.");
-        getKeyboardSwitcher()
-            .setKeyboardMode(KeyboardSwitcher.INPUT_MODE_DATETIME, attribute, restarting);
         mPredictionOn = false;
+        mInputFieldAllowsTagsSearch = false;
         break;
       case EditorInfo.TYPE_CLASS_NUMBER:
-        Logger.d(TAG, "Setting INPUT_MODE_NUMBERS as keyboard due to a TYPE_CLASS_NUMBER input.");
-        getKeyboardSwitcher()
-            .setKeyboardMode(KeyboardSwitcher.INPUT_MODE_NUMBERS, attribute, restarting);
         mPredictionOn = false;
+        mInputFieldAllowsTagsSearch = false;
         if ((attribute.inputType & EditorInfo.TYPE_MASK_VARIATION)
             == EditorInfo.TYPE_NUMBER_VARIATION_PASSWORD) {
           mInputFieldIsPassword = true;
         }
         break;
       case EditorInfo.TYPE_CLASS_PHONE:
-        Logger.d(TAG, "Setting INPUT_MODE_PHONE as keyboard due to a TYPE_CLASS_PHONE input.");
-        getKeyboardSwitcher()
-            .setKeyboardMode(KeyboardSwitcher.INPUT_MODE_PHONE, attribute, restarting);
         mPredictionOn = false;
+        mInputFieldAllowsTagsSearch = false;
         break;
       case EditorInfo.TYPE_CLASS_TEXT:
-        Logger.d(TAG, "A TYPE_CLASS_TEXT input.");
         final int textVariation = attribute.inputType & EditorInfo.TYPE_MASK_VARIATION;
         switch (textVariation) {
           case EditorInfo.TYPE_TEXT_VARIATION_PASSWORD:
@@ -362,6 +345,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
             Logger.d(TAG, "A password TYPE_CLASS_TEXT input with no prediction");
             mPredictionOn = false;
             mInputFieldIsPassword = true;
+            mInputFieldAllowsTagsSearch = false;
             break;
           case EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS:
           case EditorInfo.TYPE_TEXT_VARIATION_URI:
@@ -381,7 +365,75 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
           default:
             mAutoSpace = mPrefsAutoSpace;
         }
+        break;
+      default:
+        // No class. Probably a console window, or no GUI input connection
+        mAutoSpace = mPrefsAutoSpace;
+        break;
+    }
 
+    final int textFlag = attribute.inputType & EditorInfo.TYPE_MASK_FLAGS;
+    if (IMEUtil.shouldHonorNoSuggestionsFlag(textFlag)) {
+      Logger.d(TAG, "Input requested NO_SUGGESTIONS.");
+      mPredictionOn = false;
+    }
+
+    mPredictionOn = mPredictionOn && mShowSuggestions;
+  }
+
+  @Override
+  public void onStartInput(EditorInfo attribute, boolean restarting) {
+    super.onStartInput(attribute, restarting);
+    // removing close request (if it was asked for a previous onFinishInput).
+    mKeyboardHandler.removeMessages(KeyboardUIStateHandler.MSG_CLOSE_DICTIONARIES);
+
+    // Same race window for promoted-radical-candidate state: must not survive into a new
+    // field, where the suggestion strip would briefly show a candidate that no longer
+    // matches the (empty) buffer of the new composition.
+    mPromotedRadicalCandidate = null;
+    mPromotedRadicalBuffer = null;
+
+    abortCorrectionAndResetPredictionState(false);
+    updatePredictionStateFromEditorInfo(attribute);
+    Logger.d(
+        TAG,
+        "onStartInput: restarting=%s, inputType=0x%x, mPredictionOn=%s, mShowSuggestions=%s,"
+            + " isInputViewShown=%s",
+        restarting,
+        attribute != null ? attribute.inputType : 0,
+        mPredictionOn,
+        mShowSuggestions,
+        isInputViewShown());
+  }
+
+  @Override
+  public void onStartInputView(final EditorInfo attribute, final boolean restarting) {
+    super.onStartInputView(attribute, restarting);
+
+    mShowingStripForTagsSearch = false;
+    updatePredictionStateFromEditorInfo(attribute);
+
+    switch (attribute.inputType & EditorInfo.TYPE_MASK_CLASS) {
+      case EditorInfo.TYPE_CLASS_DATETIME:
+        Logger.d(
+            TAG,
+            "Setting INPUT_MODE_DATETIME as keyboard due to a TYPE_CLASS_DATETIME" + " input.");
+        getKeyboardSwitcher()
+            .setKeyboardMode(KeyboardSwitcher.INPUT_MODE_DATETIME, attribute, restarting);
+        break;
+      case EditorInfo.TYPE_CLASS_NUMBER:
+        Logger.d(TAG, "Setting INPUT_MODE_NUMBERS as keyboard due to a TYPE_CLASS_NUMBER input.");
+        getKeyboardSwitcher()
+            .setKeyboardMode(KeyboardSwitcher.INPUT_MODE_NUMBERS, attribute, restarting);
+        break;
+      case EditorInfo.TYPE_CLASS_PHONE:
+        Logger.d(TAG, "Setting INPUT_MODE_PHONE as keyboard due to a TYPE_CLASS_PHONE input.");
+        getKeyboardSwitcher()
+            .setKeyboardMode(KeyboardSwitcher.INPUT_MODE_PHONE, attribute, restarting);
+        break;
+      case EditorInfo.TYPE_CLASS_TEXT:
+        Logger.d(TAG, "A TYPE_CLASS_TEXT input.");
+        final int textVariation = attribute.inputType & EditorInfo.TYPE_MASK_VARIATION;
         switch (textVariation) {
           case EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS:
           case EditorInfo.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS:
@@ -415,32 +467,39 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
         break;
       default:
         Logger.d(TAG, "Setting INPUT_MODE_TEXT as keyboard due to a default input.");
-        // No class. Probably a console window, or no GUI input connection
-        mAutoSpace = mPrefsAutoSpace;
         getKeyboardSwitcher()
             .setKeyboardMode(KeyboardSwitcher.INPUT_MODE_TEXT, attribute, restarting);
     }
 
-    final int textFlag = attribute.inputType & EditorInfo.TYPE_MASK_FLAGS;
-    if (IMEUtil.shouldHonorNoSuggestionsFlag(textFlag)) {
-      Logger.d(TAG, "Input requested NO_SUGGESTIONS.");
-      mPredictionOn = false;
+    if (mPredictionOn || isCurrentKeyboardRadical()) {
+      // Ensure dictionaries are loaded even when restarting == true skipped onAlphabetKeyboardSet
+      // (for example, if MSG_CLOSE_DICTIONARIES already closed them after a previous finish).
+      setDictionariesForCurrentKeyboard();
     }
-
-    mPredictionOn = mPredictionOn && mShowSuggestions;
 
     mCancelSuggestionsAction.setCancelIconVisible(false);
     getInputViewContainer().addStripAction(mCancelSuggestionsAction, false);
     getInputViewContainer()
         .setActionsStripVisibility(isPredictionOn() || isCurrentKeyboardRadical());
     clearSuggestions();
+    Logger.d(
+        TAG,
+        "onStartInputView: restarting=%s, inputType=0x%x, mPredictionOn=%s, mShowSuggestions=%s,"
+            + " allowsTagsSearch=%s",
+        restarting,
+        attribute.inputType,
+        mPredictionOn,
+        mShowSuggestions,
+        mInputFieldAllowsTagsSearch);
   }
 
   @Override
   public void onFinishInput() {
     super.onFinishInput();
+    Logger.d(TAG, "onFinishInput: resetting mPredictionOn (was %s)", mPredictionOn);
     mCancelSuggestionsAction.setCancelIconVisible(false);
     mPredictionOn = false;
+    mShowingStripForTagsSearch = false;
     // Cancel any pending suggestion messages to prevent them from executing after input ends
     mKeyboardHandler.removeAllSuggestionMessages();
     mKeyboardHandler.sendEmptyMessageDelayed(
@@ -451,6 +510,11 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
   @Override
   public void onFinishInputView(boolean finishingInput) {
     super.onFinishInputView(finishingInput);
+    Logger.d(
+        TAG,
+        "onFinishInputView: finishingInput=%s, mPredictionOn=%s",
+        finishingInput,
+        mPredictionOn);
     abortCorrectionAndResetPredictionState(true);
   }
 
@@ -762,9 +826,10 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
       mPromotedRadicalCandidate = null;
       mPromotedRadicalBuffer = null;
     }
-    // In radical mode, always use the prediction path (composing + suggestions)
-    // even if normal prediction is off
-    if (isPredictionOn() || radicalMode) {
+    // In radical mode or tags-search mode, always use the prediction path (composing +
+    // suggestions) even if normal prediction is off (e.g. TYPE_TEXT_FLAG_NO_SUGGESTIONS).
+    final boolean tagsSearchMode = isStartingTagsSearch(primaryCode) || isTagsSearchActive();
+    if (isPredictionOn() || radicalMode || tagsSearchMode) {
       mWord.add(primaryCode, nearByKeyCodes);
       if (ic != null) {
         int newCursorPosition;
@@ -793,15 +858,25 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
         }
       }
       // this should be done ONLY if the key is a letter, and not a inner
-      // character (like '). In radical mode, always update suggestions since
-      // punctuation chars are part of radical sequences.
-      if (isSuggestionAffectingCharacter(primaryCode) || radicalMode) {
+      // character (like '). In radical mode or tags-search mode, always update suggestions.
+      if (isSuggestionAffectingCharacter(primaryCode) || radicalMode || tagsSearchMode) {
         postUpdateSuggestions();
       } else {
         // just replace the typed word in the candidates view
         mCandidateView.replaceTypedWord(mWord.getTypedWord());
       }
     } else {
+      if (mWord.charCount() == 0) {
+        Logger.d(
+            TAG,
+            "handleCharacter bypassed prediction: mPredictionOn=%s, mShowSuggestions=%s,"
+                + " mInputFieldAllowsTagsSearch=%s, isTagsSearchEnabled=%s, isInputViewShown=%s",
+            mPredictionOn,
+            mShowSuggestions,
+            mInputFieldAllowsTagsSearch,
+            isTagsSearchEnabled(),
+            isInputViewShown());
+      }
       if (ic != null) {
         ic.beginBatchEdit();
       }
@@ -1387,13 +1462,27 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
     // Any call into setSuggestions other than showHomophonesFor clears the
     // homophone-active flag so picks are interpreted normally.
     mHomophoneSuggestionsActive = false;
-    // Radical IMEs (Boshiamy / Cangjie / Zhuyin) are exempt from the global
-    // suggestions gate: their candidate strip IS the input mechanism, and they
-    // run with prediction off (see isCurrentlyPredicting), so applying the gate
-    // would blank out every candidate.
-    if ((!mShowSuggestions || !isPredictionOn()) && !isRadicalInputMode()) {
+    // Radical IMEs (Boshiamy / Cangjie / Zhuyin) and active emoji/quick-text tag searches
+    // are exempt from the mPredictionOn gate so they still work in fields with
+    // TYPE_TEXT_FLAG_NO_SUGGESTIONS (e.g. browser search bars).
+    final boolean tagsSearchActive = isTagsSearchActive();
+    if ((!mShowSuggestions || !isPredictionOn()) && !isRadicalInputMode() && !tagsSearchActive) {
       suggestions = Collections.emptyList();
       highlightedSuggestionIndex = -1;
+    }
+    final KeyboardViewContainerView inputViewContainer = getInputViewContainer();
+    if (inputViewContainer != null) {
+      if (tagsSearchActive
+          && !suggestions.isEmpty()
+          && !isPredictionOn()
+          && !isCurrentKeyboardRadical()) {
+        mShowingStripForTagsSearch = true;
+        inputViewContainer.setActionsStripVisibility(true);
+      } else if (mShowingStripForTagsSearch && suggestions.isEmpty()) {
+        mShowingStripForTagsSearch = false;
+        inputViewContainer.setActionsStripVisibility(
+            isPredictionOn() || isCurrentKeyboardRadical());
+      }
     }
     mCancelSuggestionsAction.setCancelIconVisible(!suggestions.isEmpty());
     if (mCandidateView != null) {
@@ -1451,6 +1540,25 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
     return mPredictionOn;
   }
 
+  protected boolean isTagsSearchEnabled() {
+    return false;
+  }
+
+  protected boolean isTagsSearchActive() {
+    return mInputFieldAllowsTagsSearch
+        && mShowSuggestions
+        && isTagsSearchEnabled()
+        && mWord.isAtTagsSearchState();
+  }
+
+  protected boolean isStartingTagsSearch(int primaryCode) {
+    return mInputFieldAllowsTagsSearch
+        && mShowSuggestions
+        && isTagsSearchEnabled()
+        && primaryCode == WordComposer.START_TAGS_SEARCH_CHARACTER
+        && mWord.isEmpty();
+  }
+
   /**
    * Checks if the current keyboard declares radical input support. This does not depend on whether
    * radical dictionaries are actually loaded yet.
@@ -1498,7 +1606,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
   }
 
   protected boolean isCurrentlyPredicting() {
-    return (isPredictionOn() || isRadicalInputMode()) && !mWord.isEmpty();
+    return (isPredictionOn() || isRadicalInputMode() || isTagsSearchActive()) && !mWord.isEmpty();
   }
 
   protected boolean isAutoCorrect() {
@@ -1509,8 +1617,9 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
     mKeyboardHandler.removeMessages(KeyboardUIStateHandler.MSG_UPDATE_SUGGESTIONS);
 
     final boolean radicalMode = isRadicalInputMode();
+    final boolean tagsSearchMode = isTagsSearchActive();
 
-    if (!radicalMode && (!isPredictionOn() || !mShowSuggestions)) {
+    if (!radicalMode && !tagsSearchMode && (!isPredictionOn() || !mShowSuggestions)) {
       clearSuggestions();
       return;
     }
@@ -1819,11 +1928,12 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
 
     super.onAlphabetKeyboardSet(keyboard);
 
-    // Update candidate strip visibility for radical keyboards that need it
+    // Update candidate strip visibility for radical keyboards or active tag searches that need it
     // even when normal prediction is off
     final KeyboardViewContainerView inputViewContainer = getInputViewContainer();
     if (inputViewContainer != null) {
-      inputViewContainer.setActionsStripVisibility(isPredictionOn() || isCurrentKeyboardRadical());
+      inputViewContainer.setActionsStripVisibility(
+          isPredictionOn() || isCurrentKeyboardRadical() || isTagsSearchActive());
     }
 
     final Locale locale = keyboard.getLocale();
