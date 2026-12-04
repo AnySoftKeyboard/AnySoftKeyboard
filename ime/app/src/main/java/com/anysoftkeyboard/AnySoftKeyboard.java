@@ -941,7 +941,7 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
     InputConnection ic = getCurrentInputConnection();
     final WordComposer currentComposedWord = getCurrentComposedWord();
     final boolean wordManipulation =
-        (isPredictionOn() || isRadicalInputMode())
+        (isPredictionOn() || isRadicalInputMode() || isTagsSearchActive())
             && currentComposedWord.cursorPosition() > 0
             && !currentComposedWord.isEmpty();
     if (isSelectionUpdateDelayed() || ic == null) {
@@ -1008,7 +1008,7 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
   private void handleForwardDelete(InputConnection ic) {
     final WordComposer currentComposedWord = getCurrentComposedWord();
     final boolean wordManipulation =
-        (isPredictionOn() || isRadicalInputMode())
+        (isPredictionOn() || isRadicalInputMode() || isTagsSearchActive())
             && currentComposedWord.cursorPosition() < currentComposedWord.charCount()
             && !currentComposedWord.isEmpty();
 
@@ -1153,8 +1153,10 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
   @Override
   public void onWindowHidden() {
     super.onWindowHidden();
+    Logger.d(
+        TAG, "onWindowHidden: aborting active correction (mPredictionOn=%s)", isPredictionOn());
 
-    abortCorrectionAndResetPredictionState(true);
+    abortCorrectionAndResetPredictionState(false);
   }
 
   private void nextAlterKeyboard(EditorInfo currentEditorInfo) {
@@ -1177,7 +1179,11 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
     setDictionariesForCurrentKeyboard();
     // Notifying if needed
     setKeyboardStatusIcon();
-    clearSuggestions();
+    if (isTagsSearchActive()) {
+      postUpdateSuggestions();
+    } else {
+      clearSuggestions();
+    }
     updateShiftStateNow();
   }
 
