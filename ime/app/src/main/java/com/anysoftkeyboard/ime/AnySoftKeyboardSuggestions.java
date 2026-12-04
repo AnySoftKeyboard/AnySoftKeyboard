@@ -139,6 +139,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
   private boolean mInputFieldIsPassword;
   private boolean mInputFieldAllowsTagsSearch;
   private boolean mShowingStripForTagsSearch;
+  private boolean mDictionariesClosed;
   private boolean mAutoCorrectOn;
   private boolean mAllowSuggestionsRestart = true;
 
@@ -471,7 +472,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
             .setKeyboardMode(KeyboardSwitcher.INPUT_MODE_TEXT, attribute, restarting);
     }
 
-    if (mPredictionOn || isCurrentKeyboardRadical()) {
+    if (mDictionariesClosed && (mPredictionOn || isCurrentKeyboardRadical())) {
       // Ensure dictionaries are loaded even when restarting == true skipped onAlphabetKeyboardSet
       // (for example, if MSG_CLOSE_DICTIONARIES already closed them after a previous finish).
       setDictionariesForCurrentKeyboard();
@@ -1247,6 +1248,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
 
       mSuggest.setupSuggestionsForKeyboard(
           buildersForKeyboard, getDictionaryLoadedListener(currentAlphabetKeyboard));
+      mDictionariesClosed = false;
     }
   }
 
@@ -1986,6 +1988,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
   }
 
   public void closeDictionaries() {
+    mDictionariesClosed = true;
     mSuggest.closeDictionaries();
   }
 
