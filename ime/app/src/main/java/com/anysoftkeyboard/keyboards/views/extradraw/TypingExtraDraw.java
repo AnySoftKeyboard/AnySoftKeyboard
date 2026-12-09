@@ -33,12 +33,12 @@ public class TypingExtraDraw implements ExtraDraw {
   public boolean onDraw(
       Canvas canvas, Paint originalPaint, AnyKeyboardViewWithExtraDraw parentKeyboardView) {
     final long currentAnimationTime = SystemClock.elapsedRealtime() - mStartTime;
-    if (currentAnimationTime > mTotalDuration) {
+    if (currentAnimationTime >= mTotalDuration) {
       return false;
     } else {
       final float typingFraction = ((float) currentAnimationTime) / ((float) mTotalDuration);
       final Paint paint = mPaintModifier.modify(originalPaint, parentKeyboardView, typingFraction);
-      if (currentAnimationTime >= mNextLetterTime) {
+      if (currentAnimationTime >= mNextLetterTime && mTypingText.length() > mCurrentText.length()) {
         mNextLetterTime += mDurationPerLetter;
         mCurrentText = mTypingText.substring(0, mCurrentText.length() + 1);
       }
