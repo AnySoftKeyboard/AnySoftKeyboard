@@ -16,10 +16,13 @@ public class VersionChangeLogs {
             14,
             "",
             Uri.parse("https://github.com/AnySoftKeyboard/AnySoftKeyboard/milestone/96"),
+            "Move the cursor by sliding along the space bar.",
+            "Option to ignore unwanted words from the main dictionary.",
+            "Native predictive-back support and swipe-down-to-hide fixes on Android 15+.",
+            "Smaller app size via resource shrinking and modularization.",
             "Support for radical-based input methods. Traditional Chinese pack coming.",
-            "Updated emoji support and layouts.",
-            "Modularity and architecture improvements.",
-            "Bug fixes & stability improvements.",
+            "Updated emoji support/layouts and new Unicode currency symbols quick-text tab.",
+            "Clipboard popup theme and auto-close fixes, plus suggestion and crash fixes.",
             "YABTU.",
             "Updated translations from the community (at crowdin.net)."));
 

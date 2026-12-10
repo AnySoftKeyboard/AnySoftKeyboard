@@ -1,8 +1,9 @@
-Support for radical-based input methods. Traditional Chinese pack coming.
-Updated emoji support and layouts.
-Modularity and architecture improvements.
-Bug fixes & stability improvements.
-YABTU.
+Cursor control by sliding along the space bar.
+Ignore unwanted words from the main dictionary.
+Smaller app size via resource shrinking.
+Support for radical-based input methods.
+Updated emoji layouts & currency quick-text tab.
+Stability, clipboard, & suggestion fixes.
 Updated translations.
 
 More: https://github.com/AnySoftKeyboard/AnySoftKeyboard/milestone/96
