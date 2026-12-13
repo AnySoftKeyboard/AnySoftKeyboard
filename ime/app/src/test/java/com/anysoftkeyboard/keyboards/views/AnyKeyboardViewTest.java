@@ -974,4 +974,91 @@ public class AnyKeyboardViewTest extends AnyKeyboardViewWithMiniKeyboardTest {
     // Soft blending (0.6 * startX + 0.4 * endX) resolves coordinate 7px into hKey, issuing hKey
     Mockito.verify(mMockKeyboardListener).onKey(eq(hCode), same(hKey), anyInt(), any(), eq(true));
   }
+
+  @Test
+  public void testTouchOffsetProviderShiftsMainViewOnlyAndDoesNotDoubleShiftForcedRelease() {
+    final AnyKeyboard.AnyKey aKey = findKey('a');
+    final AnyKeyboard.AnyKey sKey = findKey('s');
+    final AnyKeyboard.AnyKey wKey = findKey('w');
+    final int aCenterX = Keyboard.Key.getCenterX(aKey);
+    final int aCenterY = Keyboard.Key.getCenterY(aKey);
+    final int shiftX = Keyboard.Key.getCenterX(sKey) - aCenterX;
+
+    mViewUnderTest.setTouchOffsetProvider(
+        (rawX, rawY, outOffset) -> {
+          outOffset[0] = shiftX;
+          outOffset[1] = 0f;
+        });
+
+    // Pointer 0 presses at 'a' (shifted once to 's'); pointer 1 presses 'w' to force-release 0.
+    MotionEvent down0 =
+        MotionEvent.obtain(100, 100, MotionEvent.ACTION_DOWN, aCenterX, aCenterY, 0);
+    mViewUnderTest.onTouchEvent(down0);
+    down0.recycle();
+
+    final int wCenterX = Keyboard.Key.getCenterX(wKey);
+    final int wCenterY = Keyboard.Key.getCenterY(wKey);
+    MotionEvent down1 =
+        MotionEvent.obtain(
+            100,
+            120,
+            MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            2,
+            new MotionEvent.PointerProperties[] {pointerProps(0), pointerProps(1)},
+            new MotionEvent.PointerCoords[] {
+              pointerCoords(aCenterX, aCenterY), pointerCoords(wCenterX, wCenterY)
+            },
+            0,
+            0,
+            1f,
+            1f,
+            0,
+            0,
+            0,
+            0);
+    mViewUnderTest.onTouchEvent(down1);
+    down1.recycle();
+
+    MotionEvent up1 =
+        MotionEvent.obtain(
+            100,
+            140,
+            MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            2,
+            new MotionEvent.PointerProperties[] {pointerProps(0), pointerProps(1)},
+            new MotionEvent.PointerCoords[] {
+              pointerCoords(aCenterX, aCenterY), pointerCoords(wCenterX, wCenterY)
+            },
+            0,
+            0,
+            1f,
+            1f,
+            0,
+            0,
+            0,
+            0);
+    mViewUnderTest.onTouchEvent(up1);
+    up1.recycle();
+
+    // Pointer 0 must be force-released on 's' (not double-shifted onto 'd').
+    Mockito.verify(mMockKeyboardListener)
+        .onKey(eq((int) 's'), same(sKey), anyInt(), any(), eq(true));
+
+    // Mini-keyboard detector must remain unaffected (no TouchOffsetProvider attached).
+    mViewUnderTest.ensureMiniKeyboardInitialized();
+    Assert.assertNull(mViewUnderTest.getMiniKeyboard().getKeyDetector().getTouchOffsetProvider());
+  }
+
+  private static MotionEvent.PointerProperties pointerProps(int id) {
+    final MotionEvent.PointerProperties props = new MotionEvent.PointerProperties();
+    props.id = id;
+    return props;
+  }
+
+  private static MotionEvent.PointerCoords pointerCoords(float x, float y) {
+    final MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
+    coords.x = x;
+    coords.y = y;
+    return coords;
+  }
 }

@@ -41,8 +41,9 @@ class MiniKeyboardKeyDetector extends KeyDetector {
   @Override
   public int getKeyIndexAndNearbyCodes(int x, int y, @Nullable int[] allKeys) {
     final Keyboard.Key[] keys = getKeys();
-    final int touchX = getTouchX(x);
-    final int touchY = getTouchY(y);
+    final int[] touchCoordinates = getCorrectedTouchCoordinates(x, y);
+    final int touchX = touchCoordinates[0];
+    final int touchY = touchCoordinates[1];
     int closestKeyIndex = AnyKeyboardViewBase.NOT_A_KEY;
     int closestKeyDist = (y < 0) ? mSlideAllowanceSquareTop : mSlideAllowanceSquare;
     final int keyCount = keys.length;

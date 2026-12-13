@@ -20,17 +20,22 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.anysoftkeyboard.keyboards.AnyKeyboard;
 import com.anysoftkeyboard.keyboards.Keyboard;
+import com.anysoftkeyboard.touchoffset.TouchOffsetProvider;
 import java.util.Arrays;
 
 public abstract class KeyDetector {
   @Nullable protected AnyKeyboard mKeyboard;
 
   private final int[] mNearByCodes;
+  private final float[] mOffsetScratch = new float[2];
+  private final int[] mCorrectedTouchScratch = new int[2];
   @NonNull private Keyboard.Key[] mKeys = new Keyboard.Key[0];
 
   private int mCorrectionX;
 
   private int mCorrectionY;
+
+  @Nullable private TouchOffsetProvider mTouchOffsetProvider;
 
   protected boolean mProximityCorrectOn;
 
@@ -54,12 +59,66 @@ public abstract class KeyDetector {
     mCorrectionY = (int) correctionY;
   }
 
-  protected int getTouchX(int x) {
-    return x + mCorrectionX;
+  /**
+   * Attaches or clears the {@link TouchOffsetProvider} used to adjust touch coordinates after
+   * static correction.
+   */
+  public void setTouchOffsetProvider(@Nullable TouchOffsetProvider provider) {
+    mTouchOffsetProvider = provider;
   }
 
-  protected int getTouchY(int y) {
-    return y + mCorrectionY;
+  /** Returns the currently attached {@link TouchOffsetProvider}, or {@code null} if bypassed. */
+  @Nullable
+  public TouchOffsetProvider getTouchOffsetProvider() {
+    return mTouchOffsetProvider;
+  }
+
+  /**
+   * Converts a raw view X coordinate to a keyboard-content X coordinate by applying static
+   * correction without any learned offset.
+   */
+  public int toKeyboardContentX(int rawX) {
+    return rawX + mCorrectionX;
+  }
+
+  /**
+   * Converts a raw view Y coordinate to a keyboard-content Y coordinate by applying static
+   * correction without any learned offset.
+   */
+  public int toKeyboardContentY(int rawY) {
+    return rawY + mCorrectionY;
+  }
+
+  /**
+   * Transforms raw view coordinates {@code (x, y)} into corrected keyboard-content coordinates
+   * written into {@code outCoordinates} as {@code {correctedX, correctedY}}. Static correction is
+   * applied first, followed by the attached {@link TouchOffsetProvider} if present.
+   */
+  public void getCorrectedTouchCoordinates(int x, int y, @NonNull int[] outCoordinates) {
+    final int contentX = toKeyboardContentX(x);
+    final int contentY = toKeyboardContentY(y);
+    final TouchOffsetProvider provider = mTouchOffsetProvider;
+    if (provider != null) {
+      mOffsetScratch[0] = 0f;
+      mOffsetScratch[1] = 0f;
+      provider.getOffset(contentX, contentY, mOffsetScratch);
+      outCoordinates[0] = contentX + Math.round(mOffsetScratch[0]);
+      outCoordinates[1] = contentY + Math.round(mOffsetScratch[1]);
+    } else {
+      outCoordinates[0] = contentX;
+      outCoordinates[1] = contentY;
+    }
+  }
+
+  /**
+   * Returns a shared internal {@code {correctedX, correctedY}} buffer populated by {@link
+   * #getCorrectedTouchCoordinates(int, int, int[])}. Callers on the UI thread must consume the
+   * values before the next call.
+   */
+  @NonNull
+  protected int[] getCorrectedTouchCoordinates(int x, int y) {
+    getCorrectedTouchCoordinates(x, y, mCorrectedTouchScratch);
+    return mCorrectedTouchScratch;
   }
 
   protected Keyboard.Key[] getKeys() {
