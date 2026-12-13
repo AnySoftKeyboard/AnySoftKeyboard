@@ -1,0 +1,19 @@
+// CI (scripts/modules_sharder.py) calls the Android task names on each module that has tests.
+// These aliases let a pure Java module run in the same shards.
+tasks.register('testDebugUnitTest') {
+    group = 'verification'
+    description = 'Alias of the test task, for CI.'
+    dependsOn tasks.named('test')
+}
+
+tasks.register('testDebugUnitTestCoverage', JacocoReport) {
+    group = 'Reporting'
+    description = 'Jacoco coverage report of the unit tests, for CI.'
+    dependsOn tasks.named('test')
+    executionData(layout.buildDirectory.file('jacoco/test.exec'))
+    sourceSets(project.sourceSets.main)
+    reports {
+        xml.required = true
+        xml.outputLocation = file("${rootProject.buildDir}/jacoco/jacoco${project.path.replace(':', '-')}-testDebugUnitTestCoverage.xml")
+    }
+}
