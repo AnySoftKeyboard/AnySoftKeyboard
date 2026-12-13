@@ -37,6 +37,7 @@ jobs:
         with:
           gh_user: ${{ secrets.BOT_MASTER_RW_GITHUB_USERNAME }}
           gh_token: ${{ secrets.BOT_MASTER_RW_GITHUB_TOKEN }}
+          sha: ${{ github.sha }}
           refname: ${{ github.ref_name }}
           deploy_mode: force_new
   merge-to-main:
