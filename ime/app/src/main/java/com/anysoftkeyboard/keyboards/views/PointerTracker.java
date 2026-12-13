@@ -42,6 +42,12 @@ class PointerTracker {
 
     /** Horizontal distance (px) per cursor step while sliding on the space bar. */
     int spaceBarSlideStepPx = 30;
+
+    @Nullable TapListener tapListener;
+  }
+
+  interface TapListener {
+    void onTap(int rawContentX, int rawContentY, @NonNull Keyboard.Key key, int codePoint);
   }
 
   interface UIProxy {
@@ -502,12 +508,13 @@ class PointerTracker {
         }
       }
     } else {
+      final boolean wasInGestureTyping = isInGestureTyping();
       boolean notHandled = true;
-      if (isInGestureTyping()) {
+      if (wasInGestureTyping) {
         mKeyCodesInPathLength = -1;
         notHandled = !listener.onGestureTypingInputDone();
       }
-      if (notHandled) detectAndSendKey(keyIndex, x, y, eventTime, true);
+      if (notHandled) detectAndSendKey(keyIndex, x, y, eventTime, true, !wasInGestureTyping);
     }
 
     if (isValidKeyIndex(keyIndex)) {
@@ -532,7 +539,7 @@ class PointerTracker {
     if (key != null) {
       // While key is repeating, because there is no need to handle multi-tap key, we can
       // pass -1 as eventTime argument.
-      detectAndSendKey(keyIndex, key.x, key.y, -1, false);
+      detectAndSendKey(keyIndex, key.x, key.y, -1, false, false);
     }
   }
 
@@ -597,7 +604,8 @@ class PointerTracker {
     return key.getCodesCount() == 0 && key.popupResId != 0 && TextUtils.isEmpty(key.text);
   }
 
-  private void detectAndSendKey(int index, int x, int y, long eventTime, boolean withRelease) {
+  private void detectAndSendKey(
+      int index, int x, int y, long eventTime, boolean withRelease, boolean allowTapRecording) {
     final OnKeyboardActionListener listener = mListener;
     final Keyboard.Key key = getKey(index);
 
@@ -659,6 +667,19 @@ class PointerTracker {
         if (nearByKeyCodes.length >= 2 && nearByKeyCodes[0] != code && nearByKeyCodes[1] == code) {
           nearByKeyCodes[1] = nearByKeyCodes[0];
           nearByKeyCodes[0] = code;
+        }
+        final TapListener tapListener = mSharedPointerTrackersData.tapListener;
+        if (tapListener != null
+            && allowTapRecording
+            && !mIsRepeatableKey
+            && !key.repeatable
+            && withRelease
+            && !mInMultiTap
+            && mTapCount <= 0
+            && code > KeyCodes.SPACE
+            && !Character.isISOControl(code)) {
+          tapListener.onTap(
+              mKeyDetector.toKeyboardContentX(x), mKeyDetector.toKeyboardContentY(y), key, code);
         }
         if (listener != null) {
           listener.onKey(code, key, mTapCount, nearByKeyCodes, x >= 0 || y >= 0);
