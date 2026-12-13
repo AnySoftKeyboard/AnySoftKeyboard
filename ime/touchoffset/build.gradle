@@ -1,0 +1,16 @@
+apply plugin: 'java-library'
+
+apply from: "${rootDir}/gradle/jacoco.gradle"
+apply from: "${rootDir}/gradle/errorprone.gradle"
+apply from: "${rootDir}/gradle/java_ci_test_tasks.gradle"
+
+dependencies {
+    compileOnly libs.androidx.annotation
+
+    testImplementation libs.junit
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
