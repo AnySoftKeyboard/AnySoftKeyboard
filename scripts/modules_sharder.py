@@ -10,7 +10,7 @@ def _collect_gradle_modules(root_folder: str, projects_lst: str) -> List[str]:
     modules = list()
     with open(projects_lst, "r+") as settings_f:
         for line in settings_f.readlines():
-            module_groups = re.findall(r"---\s+Project\s+\'([\w:_]+?)\'", line)
+            module_groups = re.findall(r"---\s+Project\s+\'([\w:-]+?)\'", line)
             modules.extend(module_groups)
     # Removing modules that do not have source files (thinking deployment, ime, pack, etc)
     def _has_src_file(module: str) -> bool:
