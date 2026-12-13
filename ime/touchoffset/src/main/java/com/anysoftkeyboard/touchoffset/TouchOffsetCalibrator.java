@@ -27,7 +27,7 @@ import java.util.function.Supplier;
  *
  * <p>This class is not thread safe.
  */
-public final class TouchOffsetCalibrator {
+public final class TouchOffsetCalibrator implements TouchOffsetProvider {
 
   public static final int DEFAULT_WORD_CAPACITY = 32;
 
@@ -122,6 +122,7 @@ public final class TouchOffsetCalibrator {
    * Writes the offset for the given raw position into {@code outOffset} as {@code {x, y}}. Writes
    * zeros if disabled or not configured. Does not allocate.
    */
+  @Override
   public void getOffset(float rawX, float rawY, @NonNull float[] outOffset) {
     final TouchOffsetModel model = mActiveModel;
     if (!mEnabled || model == null) {

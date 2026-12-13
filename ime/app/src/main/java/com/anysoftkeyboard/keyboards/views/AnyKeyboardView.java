@@ -43,6 +43,7 @@ import com.anysoftkeyboard.keyboards.Keyboard.Row;
 import com.anysoftkeyboard.prefs.AnimationsLevel;
 import com.anysoftkeyboard.rx.GenericOnError;
 import com.anysoftkeyboard.theme.KeyboardTheme;
+import com.anysoftkeyboard.touchoffset.TouchOffsetProvider;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
 import java.util.ArrayList;
@@ -169,6 +170,14 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
   @Override
   protected KeyDetector createKeyDetector(final float slide) {
     return new ProximityKeyDetector();
+  }
+
+  /**
+   * Attaches or clears the {@link TouchOffsetProvider} used by the main keyboard's key detector.
+   * Popup mini-keyboards are not affected.
+   */
+  public void setTouchOffsetProvider(@Nullable TouchOffsetProvider provider) {
+    getKeyDetector().setTouchOffsetProvider(provider);
   }
 
   @Override

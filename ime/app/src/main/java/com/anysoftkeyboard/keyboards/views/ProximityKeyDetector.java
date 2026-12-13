@@ -42,8 +42,9 @@ class ProximityKeyDetector extends KeyDetector {
     if (keyboard == null) return 0;
 
     final Keyboard.Key[] keys = getKeys();
-    final int touchX = getTouchX(x);
-    final int touchY = getTouchY(y);
+    final int[] touchCoordinates = getCorrectedTouchCoordinates(x, y);
+    final int touchX = touchCoordinates[0];
+    final int touchY = touchCoordinates[1];
     int primaryIndex = AnyKeyboardViewBase.NOT_A_KEY;
     int closestKey = AnyKeyboardViewBase.NOT_A_KEY;
     int closestKeyDist = mProximityThresholdSquare + 1;

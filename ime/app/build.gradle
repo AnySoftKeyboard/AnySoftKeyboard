@@ -123,6 +123,7 @@ dependencies {
     implementation project(':ime:chewbacca')
     implementation project(':ime:permissions')
     implementation project(':ime:fileprovider')
+    implementation project(':ime:touchoffset')
 
     implementation libs.androidx.fragment
     implementation libs.androidx.appcompat

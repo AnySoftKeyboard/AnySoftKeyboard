@@ -391,4 +391,30 @@ public class TouchOffsetCalibratorTest {
     touches.run(); // warm-up
     assertTrue(AllocationMeter.allocatedBytes(touches) < 50_000);
   }
+
+  @Test
+  public void testTouchOffsetProviderContractAndZeroAllocation() {
+    final TouchOffsetProvider provider = mUnderTest;
+    provider.getOffset(500f, 200f, mOut);
+    assertArrayEquals(new float[2], mOut, 0f);
+
+    typeAll(20, 10f, -6f);
+    provider.getOffset(500f, 200f, mOut);
+    assertTrue(mOut[0] < -4f);
+    assertTrue(mOut[1] > 2f);
+
+    mUnderTest.setEnabled(false);
+    provider.getOffset(500f, 200f, mOut);
+    assertArrayEquals(new float[2], mOut, 0f);
+    mUnderTest.setEnabled(true);
+
+    final Runnable lookups =
+        () -> {
+          for (int i = 0; i < 100_000; i++) {
+            provider.getOffset(i % 1000, i % 400, mOut);
+          }
+        };
+    lookups.run(); // warm-up
+    assertTrue(AllocationMeter.allocatedBytes(lookups) < 50_000);
+  }
 }
