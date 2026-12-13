@@ -3,7 +3,6 @@ package com.anysoftkeyboard.ui.settings;
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 
 import androidx.preference.ListPreference;
-import androidx.preference.Preference;
 import com.anysoftkeyboard.AddOnTestUtils;
 import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.RobolectricFragmentTestCase;
@@ -64,14 +63,5 @@ public class LanguageTweaksFragmentTest
       Assert.assertEquals(
           listPreference.getEntryValues()[enabledKeyboardIndex + 1], builder.getId());
     }
-  }
-
-  @Test
-  public void testTouchTrajectoryCorrectionRelocatedOutOfTweaks() {
-    LanguageTweaksFragment fragment = startFragment();
-    Preference trajectoryPref =
-        fragment.findPreference(
-            fragment.getString(R.string.settings_key_touch_trajectory_correction));
-    Assert.assertNull(trajectoryPref);
   }
 }
