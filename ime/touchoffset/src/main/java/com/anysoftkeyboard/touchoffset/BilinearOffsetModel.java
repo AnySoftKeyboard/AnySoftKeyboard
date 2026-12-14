@@ -75,6 +75,12 @@ public final class BilinearOffsetModel implements TouchOffsetModel {
   @Override
   public void learn(
       float u, float v, float targetOffsetX, float targetOffsetY, boolean learnHorizontal) {
+    if (!Float.isFinite(u)
+        || !Float.isFinite(v)
+        || !Float.isFinite(targetOffsetY)
+        || (learnHorizontal && !Float.isFinite(targetOffsetX))) {
+      return;
+    }
     final float gridX = toGrid(u, mColumns);
     final float gridY = toGrid(v, mRows);
     final int column = Math.min((int) gridX, mColumns - 2);
@@ -108,8 +114,8 @@ public final class BilinearOffsetModel implements TouchOffsetModel {
 
   @Override
   public void setMaxOffset(float maxOffsetPx) {
-    if (!(maxOffsetPx >= 0f)) {
-      throw new IllegalArgumentException("maxOffsetPx must not be negative.");
+    if (!Float.isFinite(maxOffsetPx) || maxOffsetPx < 0f) {
+      throw new IllegalArgumentException("maxOffsetPx must be finite and not negative.");
     }
     mMaxOffset = maxOffsetPx;
     for (int index = 0; index < mOffsetsX.length; index++) {

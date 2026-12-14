@@ -309,6 +309,94 @@ public class AnyKeyboardViewTouchOffsetTest {
     Assert.assertTrue(landscapeOffset[0] < 0f);
   }
 
+  @Test
+  public void testOnConfigurationChangedUsesNewConfigOrientationAndInvalidatesWord() {
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_touch_offset_calibration, true);
+    final TouchOffsetCalibrator calibrator = mViewUnderTest.getTouchOffsetCalibrator();
+    final AnyKeyboard.AnyKey aKey = findKey('a');
+
+    // Train the portrait profile.
+    for (int i = 0; i < 15; i++) {
+      tapKey('a', 5, 0, 100L + i * 200L, 40L);
+      mViewUnderTest.commitTouchOffsetWord("a", "a");
+    }
+    final float[] portraitOffset = new float[2];
+    calibrator.getOffset(
+        Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), portraitOffset);
+    Assert.assertTrue(portraitOffset[0] < -0.5f);
+
+    // Buffer an uncommitted tap, then dispatch onConfigurationChanged with landscape orientation
+    // without modifying getResources().getConfiguration() first.
+    tapKey('a', 5, 0, 5000L, 40L);
+    final Configuration landscapeConfig =
+        new Configuration(mViewUnderTest.getResources().getConfiguration());
+    landscapeConfig.orientation = Configuration.ORIENTATION_LANDSCAPE;
+    mViewUnderTest.onConfigurationChanged(landscapeConfig);
+
+    // Active profile switched to landscape (untrained -> zero offset).
+    final float[] landscapeOffset = new float[2];
+    calibrator.getOffset(
+        Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), landscapeOffset);
+    Assert.assertEquals(0f, landscapeOffset[0], 0f);
+    Assert.assertEquals(0f, landscapeOffset[1], 0f);
+
+    // Pre-rotation buffered tap was invalidated so committing in landscape learns nothing.
+    mViewUnderTest.commitTouchOffsetWord("a", "a");
+    calibrator.getOffset(
+        Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), landscapeOffset);
+    Assert.assertEquals(0f, landscapeOffset[0], 0f);
+
+    // Switching back to portrait via newConfig restores the portrait profile.
+    final Configuration portraitConfig = new Configuration(landscapeConfig);
+    portraitConfig.orientation = Configuration.ORIENTATION_PORTRAIT;
+    mViewUnderTest.onConfigurationChanged(portraitConfig);
+    calibrator.getOffset(
+        Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), portraitOffset);
+    Assert.assertTrue(portraitOffset[0] < -0.5f);
+  }
+
+  @Test
+  public void testCommitAndInvalidateTouchOffsetWordAndCaseInsensitiveKeyCenterLookup() {
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_touch_offset_calibration, true);
+    final TouchOffsetCalibrator calibrator = mViewUnderTest.getTouchOffsetCalibrator();
+    final AnyKeyboard.AnyKey aKey = findKey('a');
+    final AnyKeyboard.AnyKey sKey = findKey('s');
+    final int aCenterX = Keyboard.Key.getCenterX(aKey);
+    final int aCenterY = Keyboard.Key.getCenterY(aKey);
+    final int sCenterX = Keyboard.Key.getCenterX(sKey);
+    final int sCenterY = Keyboard.Key.getCenterY(sKey);
+
+    // Invalidate discards buffered taps before commit.
+    tapKey('a', 5, 0, 100L, 40L);
+    mViewUnderTest.invalidateTouchOffsetWord();
+    mViewUnderTest.commitTouchOffsetWord("a", "a");
+    final float[] offset = new float[2];
+    calibrator.getOffset(aCenterX, aCenterY, offset);
+    Assert.assertEquals(0f, offset[0], 0f);
+    Assert.assertEquals(0f, offset[1], 0f);
+
+    // Configure outlier limit wide enough to accept a border tap from 'a' corrected to 's'/'S'.
+    calibrator.configureProfile(
+        AnyKeyboardView.buildTouchOffsetProfileKey(mViewUnderTest.getResources(), mEnglishKeyboard),
+        mEnglishKeyboard.getMinWidth(),
+        mEnglishKeyboard.getHeight(),
+        25f,
+        Math.abs(sCenterX - aCenterX) + 25f);
+
+    // Tap 'a' right edge, commit with uppercase 'S' -> KeyCenterLookup matches 's'
+    // case-insensitively and learns toward 's' center (positive X offset).
+    tapKey('a', 8, 0, 500L, 40L);
+    mViewUnderTest.commitTouchOffsetWord("a", "S");
+    calibrator.getOffset(aCenterX + 8, aCenterY, offset);
+    Assert.assertTrue("Expected positive X offset toward 's'", offset[0] > 0f);
+
+    // When calibration is disabled, commitTouchOffsetWord is a safe no-op and discards taps.
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_touch_offset_calibration, false);
+    mViewUnderTest.commitTouchOffsetWord("a", "a");
+    calibrator.getOffset(aCenterX, aCenterY, offset);
+    Assert.assertEquals(0f, offset[0], 0f);
+  }
+
   private void tapKey(int codePoint, int offsetX, int offsetY, long downTime, long duration) {
     final AnyKeyboard.AnyKey key = findKey(codePoint);
     final int x = Keyboard.Key.getCenterX(key) + offsetX + mViewUnderTest.getPaddingLeft();

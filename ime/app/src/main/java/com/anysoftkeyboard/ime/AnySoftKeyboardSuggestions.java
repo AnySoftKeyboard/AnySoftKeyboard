@@ -144,6 +144,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
   private boolean mAllowSuggestionsRestart = true;
 
   private boolean mJustAutoAddedWord = false;
+  @Nullable private CharSequence mCalibrationTypedWordOverride;
 
   @VisibleForTesting
   final CancelSuggestionsAction mCancelSuggestionsAction =
@@ -483,6 +484,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
     getInputViewContainer()
         .setActionsStripVisibility(isPredictionOn() || isCurrentKeyboardRadical());
     clearSuggestions();
+    invalidateTouchOffsetWord();
     Logger.d(
         TAG,
         "onStartInputView: restarting=%s, inputType=0x%x, mPredictionOn=%s, mShowSuggestions=%s,"
@@ -506,6 +508,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
     mKeyboardHandler.sendEmptyMessageDelayed(
         KeyboardUIStateHandler.MSG_CLOSE_DICTIONARIES, CLOSE_DICTIONARIES_DELAY);
     mExpectingSelectionUpdateBy = NEVER_TIME_STAMP;
+    invalidateTouchOffsetWord();
   }
 
   @Override
@@ -559,6 +562,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
 
     final boolean cursorMovedUnexpectedly = (oldSelStart != newSelStart || oldSelEnd != newSelEnd);
     if (cursorMovedUnexpectedly) {
+      invalidateTouchOffsetWord();
       mLastSpaceTimeStamp = NEVER_TIME_STAMP;
       if (shouldRevertOnDelete()) {
         Logger.d(
@@ -867,6 +871,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
         mCandidateView.replaceTypedWord(mWord.getTypedWord());
       }
     } else {
+      invalidateTouchOffsetWord();
       if (mWord.charCount() == 0) {
         Logger.d(
             TAG,
@@ -995,6 +1000,8 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
         // when putting a separator in the middle of a word, there is no
         // need to do correction, or keep knowledge
         abortCorrectionAndResetPredictionState(false);
+      } else {
+        invalidateTouchOffsetWord();
       }
     }
 
@@ -1208,6 +1215,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
     if (ic == null) {
       return;
     }
+    invalidateTouchOffsetWord();
     ic.beginBatchEdit();
 
     // simulating multiple keys
@@ -1294,6 +1302,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
     mLastSpaceTimeStamp = NEVER_TIME_STAMP;
     mJustAutoAddedWord = false;
     mKeyboardHandler.removeAllSuggestionMessages();
+    invalidateTouchOffsetWord();
 
     final InputConnection ic = getCurrentInputConnection();
     markExpectingSelectionUpdate();
@@ -1700,6 +1709,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
 
     try {
       if (mCompletionOn && index >= 0 && index < mCompletions.length) {
+        invalidateTouchOffsetWord();
         CompletionInfo ci = mCompletions[index];
         if (ic != null) {
           ic.commitCompletion(ci);
@@ -1740,6 +1750,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
       }
 
       if (isHomophonePick) {
+        invalidateTouchOffsetWord();
         // Replace the previously-committed character with the picked homophone
         // ONLY IF the cursor is still where homophones were originally surfaced.
         // If the user moved the cursor in between, fall back to a normal commit
@@ -1775,9 +1786,15 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
         mJustAutoAddedWord = false;
         return; // skip auto-correct/dictionary logic which would overwrite suggestions
       } else {
-        commitWordToInput(
-            suggestion,
-            suggestion /*user physically picked a word from the suggestions strip. this is not a fix*/);
+        mCalibrationTypedWordOverride =
+            typedWord.isAtTagsSearchState() ? "" : typedWord.getTypedWord();
+        try {
+          commitWordToInput(
+              suggestion,
+              suggestion /*user physically picked a word from the suggestions strip. this is not a fix*/);
+        } finally {
+          mCalibrationTypedWordOverride = null;
+        }
       }
 
       // Follow it with a space (not in radical mode, space is the commit key)
@@ -1851,7 +1868,36 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
       }
     }
 
+    final CharSequence calibrationTypedWord =
+        mCalibrationTypedWordOverride != null ? mCalibrationTypedWordOverride : typedWord;
+    notifyTouchOffsetWordCommitted(calibrationTypedWord, wordToCommit);
     clearSuggestions();
+  }
+
+  protected boolean isGestureWordCommit() {
+    return false;
+  }
+
+  protected final void invalidateTouchOffsetWord() {
+    final InputViewBinder inputView = getInputView();
+    if (inputView != null) {
+      inputView.invalidateTouchOffsetWord();
+    }
+  }
+
+  private void notifyTouchOffsetWordCommitted(
+      @NonNull CharSequence typedWord, @NonNull CharSequence committedWord) {
+    final InputViewBinder inputView = getInputView();
+    if (inputView == null) return;
+    if (isPredictionOn()
+        && !isGestureWordCommit()
+        && !isRadicalInputMode()
+        && !TextUtils.isEmpty(typedWord)
+        && !TextUtils.isEmpty(committedWord)) {
+      inputView.commitTouchOffsetWord(typedWord, committedWord);
+    } else {
+      inputView.invalidateTouchOffsetWord();
+    }
   }
 
   private boolean isCursorTouchingWord() {
@@ -1944,6 +1990,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
   }
 
   public void revertLastWord() {
+    invalidateTouchOffsetWord();
     if (mWordRevertLength == 0) {
       sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
     } else {

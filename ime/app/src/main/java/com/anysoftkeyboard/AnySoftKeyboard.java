@@ -636,6 +636,7 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
         if (ic != null && IMEUtil.IME_ACTION_CUSTOM_LABEL == imeOptionsActionId) {
           // Either we have an actionLabel and we should performEditorAction with
           // actionId regardless of its value.
+          invalidateTouchOffsetWord();
           ic.performEditorAction(editorInfo.actionId);
         } else if (ic != null && EditorInfo.IME_ACTION_NONE != imeOptionsActionId) {
           // We didn't have an actionLabel, but we had another action to execute.
@@ -645,20 +646,24 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
           // code for it - presumably it only handles one. It does not have to be treated
           // in any specific way: anything that is not IME_ACTION_NONE should be sent to
           // performEditorAction.
+          invalidateTouchOffsetWord();
           ic.performEditorAction(imeOptionsActionId);
         } else {
           handleSeparator(primaryCode);
         }
         break;
       case KeyCodes.TAB:
+        invalidateTouchOffsetWord();
         sendTab();
         break;
       case KeyCodes.ESCAPE:
+        invalidateTouchOffsetWord();
         sendEscape();
         break;
       default:
         if (mGlobalSelectionStartPositionDangerous != mGlobalCursorPositionDangerous
             && mSpecialWrapCharacters.get(primaryCode) != null) {
+          invalidateTouchOffsetWord();
           int[] wrapCharacters = mSpecialWrapCharacters.get(primaryCode);
           wrapSelectionWithCharacters(wrapCharacters[0], wrapCharacters[1]);
         } else if (isRadicalInputMode() && isCurrentRadicalKeyCode(primaryCode)) {
@@ -674,10 +679,12 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
             // https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-10.0.0_r1/core/java/android/widget/TextView.java#11136
             // simulate physical keyboard behavior i.e. press and release a key while
             // keeping Ctrl pressed
+            invalidateTouchOffsetWord();
             sendKeyEvent(ic, KeyEvent.ACTION_DOWN, keyCode, KeyEvent.META_CTRL_MASK);
             sendKeyEvent(ic, KeyEvent.ACTION_UP, keyCode, KeyEvent.META_CTRL_MASK);
           } else if (primaryCode >= 32 && primaryCode < 127) {
             // http://en.wikipedia.org/wiki/Control_character#How_control_characters_map_to_keyboards
+            invalidateTouchOffsetWord();
             int controlCode = primaryCode & 31;
             Logger.d(TAG, "CONTROL state: Char was %d and now it is %d", primaryCode, controlCode);
             if (controlCode == 9) {
@@ -848,6 +855,7 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
 
   @Override
   protected void handleBackWord(InputConnection ic) {
+    invalidateTouchOffsetWord();
     if (ic == null) {
       return;
     }
@@ -938,6 +946,7 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
   }
 
   private void handleDeleteLastCharacter(boolean forMultiTap) {
+    invalidateTouchOffsetWord();
     InputConnection ic = getCurrentInputConnection();
     final WordComposer currentComposedWord = getCurrentComposedWord();
     final boolean wordManipulation =
@@ -1006,6 +1015,7 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
   }
 
   private void handleForwardDelete(InputConnection ic) {
+    invalidateTouchOffsetWord();
     final WordComposer currentComposedWord = getCurrentComposedWord();
     final boolean wordManipulation =
         (isPredictionOn() || isRadicalInputMode() || isTagsSearchActive())

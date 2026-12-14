@@ -72,6 +72,7 @@ public abstract class AnySoftKeyboardWithGestureTyping extends AnySoftKeyboardWi
   }
 
   private boolean mJustPerformedGesture = false;
+  private boolean mCommittingGestureWord = false;
   private boolean mGestureShifted = false;
 
   @NonNull private Disposable mDetectorStateSubscription = Disposables.disposed();
@@ -424,6 +425,7 @@ public abstract class AnySoftKeyboardWithGestureTyping extends AnySoftKeyboardWi
       mGestureShifted = mShiftKeyState.isActive();
       // we can call this as many times as we want, it has a short-circuit check.
       confirmLastGesture(mPrefsAutoSpace);
+      invalidateTouchOffsetWord();
       mGestureStartTime = eventTime;
       mGesturePathLength = 0;
       currentGestureDetector.clearGesture();
@@ -593,10 +595,21 @@ public abstract class AnySoftKeyboardWithGestureTyping extends AnySoftKeyboardWi
   }
 
   @Override
+  protected boolean isGestureWordCommit() {
+    return mCommittingGestureWord || mJustPerformedGesture;
+  }
+
+  @Override
   public void pickSuggestionManually(
       int index, CharSequence suggestion, boolean withAutoSpaceEnabled) {
+    final boolean wasGesture = mJustPerformedGesture;
     mJustPerformedGesture = false;
-    super.pickSuggestionManually(index, suggestion, withAutoSpaceEnabled);
+    mCommittingGestureWord = wasGesture;
+    try {
+      super.pickSuggestionManually(index, suggestion, withAutoSpaceEnabled);
+    } finally {
+      mCommittingGestureWord = false;
+    }
   }
 
   protected static class ClearGestureStripActionProvider

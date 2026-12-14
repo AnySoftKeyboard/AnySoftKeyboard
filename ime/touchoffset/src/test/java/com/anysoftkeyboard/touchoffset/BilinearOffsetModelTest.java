@@ -141,6 +141,28 @@ public class BilinearOffsetModelTest {
     assertThrows(IllegalArgumentException.class, () -> new BilinearOffsetModel(2, 2, 0.1f, 1f));
     final var model = new BilinearOffsetModel();
     assertThrows(IllegalArgumentException.class, () -> model.setMaxOffset(-1));
+    assertThrows(IllegalArgumentException.class, () -> model.setMaxOffset(Float.NaN));
+    assertThrows(IllegalArgumentException.class, () -> model.setMaxOffset(Float.POSITIVE_INFINITY));
+    assertThrows(IllegalArgumentException.class, () -> model.setMaxOffset(Float.NEGATIVE_INFINITY));
+  }
+
+  @Test
+  public void testLearnIgnoresNonFiniteInputsWithoutMutatingState() {
+    final var model = modelWithState();
+    final float[] expected = model.exportState();
+
+    model.learn(Float.NaN, 0.5f, 1f, 1f, true);
+    model.learn(0.5f, Float.POSITIVE_INFINITY, 1f, 1f, true);
+    model.learn(0.5f, 0.5f, 1f, Float.NEGATIVE_INFINITY, true);
+    model.learn(0.5f, 0.5f, Float.NaN, 1f, true);
+    model.learn(0.5f, 0.5f, Float.POSITIVE_INFINITY, 1f, true);
+    model.learn(0.5f, 0.5f, 1f, Float.NaN, false);
+    assertArrayEquals(expected, model.exportState(), 0f);
+
+    // When horizontal learning is disabled, non-finite targetOffsetX is ignored and Y learns.
+    final var verticalOnly = new BilinearOffsetModel(3, 2, 0.5f, 0f);
+    verticalOnly.learn(0.5f, 0.5f, Float.NaN, 8f, false);
+    assertOffset(verticalOnly, 0.5f, 0.5f, 0f, 4f);
   }
 
   @Test
