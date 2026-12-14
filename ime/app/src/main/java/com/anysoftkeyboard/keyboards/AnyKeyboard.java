@@ -32,7 +32,6 @@ import androidx.annotation.VisibleForTesting;
 import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.api.KeyCodes;
 import com.anysoftkeyboard.base.utils.Logger;
-import com.anysoftkeyboard.dictionaries.BTreeDictionary;
 import com.anysoftkeyboard.ime.AnySoftKeyboardBase;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
 import com.anysoftkeyboard.keyboards.views.KeyDrawableStateProvider;
@@ -55,6 +54,8 @@ public abstract class AnyKeyboard extends Keyboard {
   private static final int STICKY_KEY_OFF = 0;
   private static final int STICKY_KEY_ON = 1;
   private static final int STICKY_KEY_LOCKED = 2;
+  public static final char QUOTE = '\'';
+  public static final char CURLY_QUOTE = 0x2019;
   static final int[] EMPTY_INT_ARRAY = new int[0];
   private int mShiftState = STICKY_KEY_OFF;
   private int mControlState = STICKY_KEY_OFF;
@@ -597,8 +598,8 @@ public abstract class AnyKeyboard extends Keyboard {
 
   public boolean isInnerWordLetter(int keyValue) {
     return isStartOfWordLetter(keyValue)
-        || keyValue == BTreeDictionary.QUOTE
-        || keyValue == BTreeDictionary.CURLY_QUOTE
+        || keyValue == QUOTE
+        || keyValue == CURLY_QUOTE
         || Character.getType(keyValue) == Character.NON_SPACING_MARK
         || Character.getType(keyValue) == Character.COMBINING_SPACING_MARK;
   }

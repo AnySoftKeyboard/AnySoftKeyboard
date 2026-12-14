@@ -8,7 +8,6 @@ import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.addons.DefaultAddOn;
 import com.anysoftkeyboard.api.KeyCodes;
-import com.anysoftkeyboard.dictionaries.Dictionary;
 import com.anysoftkeyboard.keyboards.views.KeyDrawableStateProvider;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
@@ -260,7 +259,7 @@ public class ExternalAnyKeyboardTest {
     Assert.assertTrue(keyboard.isInnerWordLetter('b'));
     // known, generic, inner letters
     Assert.assertTrue(keyboard.isInnerWordLetter('\''));
-    Assert.assertTrue(keyboard.isInnerWordLetter(Dictionary.CURLY_QUOTE));
+    Assert.assertTrue(keyboard.isInnerWordLetter(AnyKeyboard.CURLY_QUOTE));
     // additional
     Assert.assertTrue(keyboard.isInnerWordLetter('*'));
     Assert.assertTrue(keyboard.isInnerWordLetter('&'));
