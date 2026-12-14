@@ -102,8 +102,10 @@ public abstract class KeyDetector {
       mOffsetScratch[0] = 0f;
       mOffsetScratch[1] = 0f;
       provider.getOffset(contentX, contentY, mOffsetScratch);
-      outCoordinates[0] = contentX + Math.round(mOffsetScratch[0]);
-      outCoordinates[1] = contentY + Math.round(mOffsetScratch[1]);
+      final float offsetX = Float.isFinite(mOffsetScratch[0]) ? mOffsetScratch[0] : 0f;
+      final float offsetY = Float.isFinite(mOffsetScratch[1]) ? mOffsetScratch[1] : 0f;
+      outCoordinates[0] = contentX + Math.round(offsetX);
+      outCoordinates[1] = contentY + Math.round(offsetY);
     } else {
       outCoordinates[0] = contentX;
       outCoordinates[1] = contentY;

@@ -317,6 +317,39 @@ public class KeyDetectorTest {
     Mockito.verify(listener).onKey(eq((int) 's'), same(sKey), anyInt(), any(), eq(true));
   }
 
+  @Test
+  public void testNonFiniteProviderOffsetsFallBackToZero() {
+    mDetector.setCorrection(-10f, -20f);
+    final int[] outCoords = new int[2];
+
+    mDetector.setTouchOffsetProvider(
+        (rawX, rawY, outOffset) -> {
+          outOffset[0] = Float.POSITIVE_INFINITY;
+          outOffset[1] = Float.NEGATIVE_INFINITY;
+        });
+    mDetector.getCorrectedTouchCoordinates(210, 170, outCoords);
+    Assert.assertEquals(200, outCoords[0]);
+    Assert.assertEquals(150, outCoords[1]);
+
+    mDetector.setTouchOffsetProvider(
+        (rawX, rawY, outOffset) -> {
+          outOffset[0] = Float.NaN;
+          outOffset[1] = 4.6f;
+        });
+    mDetector.getCorrectedTouchCoordinates(210, 170, outCoords);
+    Assert.assertEquals(200, outCoords[0]);
+    Assert.assertEquals(155, outCoords[1]);
+
+    mDetector.setTouchOffsetProvider(
+        (rawX, rawY, outOffset) -> {
+          outOffset[0] = -3.6f;
+          outOffset[1] = Float.NaN;
+        });
+    mDetector.getCorrectedTouchCoordinates(210, 170, outCoords);
+    Assert.assertEquals(196, outCoords[0]);
+    Assert.assertEquals(150, outCoords[1]);
+  }
+
   @NonNull
   private AnyKeyboard.AnyKey findKey(int code) {
     for (Keyboard.Key key : mKeyboard.getKeys()) {

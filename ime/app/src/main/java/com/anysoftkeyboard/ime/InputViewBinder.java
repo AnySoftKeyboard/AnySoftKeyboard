@@ -81,4 +81,17 @@ public interface InputViewBinder extends InputViewActionsProvider, ThemeableChil
   boolean isShown();
 
   void setWatermark(@NonNull List<Drawable> watermarks);
+
+  /**
+   * Notifies the view that the current composed word was committed, allowing touch-offset
+   * calibration to learn from buffered taps.
+   */
+  default void commitTouchOffsetWord(
+      @NonNull CharSequence typedWord, @NonNull CharSequence committedWord) {}
+
+  /**
+   * Notifies the view that the active composed word no longer matches buffered taps and must be
+   * discarded without learning.
+   */
+  default void invalidateTouchOffsetWord() {}
 }

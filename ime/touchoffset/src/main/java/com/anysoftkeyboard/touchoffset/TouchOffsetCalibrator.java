@@ -68,6 +68,9 @@ public final class TouchOffsetCalibrator implements TouchOffsetProvider {
     if (wordCapacity < 1) {
       throw new IllegalArgumentException("wordCapacity must be positive.");
     }
+    if (!Float.isFinite(wideKeyWidthRatio) || wideKeyWidthRatio < 0f) {
+      throw new IllegalArgumentException("wideKeyWidthRatio must be finite and not negative.");
+    }
     mModelFactory = modelFactory;
     mWideKeyWidthRatio = wideKeyWidthRatio;
     mTapX = new float[wordCapacity];
@@ -102,10 +105,14 @@ public final class TouchOffsetCalibrator implements TouchOffsetProvider {
       float maxOffsetPx,
       float maxOutlierPx) {
     invalidateWord();
-    if (!(keyboardWidthPx > 0f
-        && keyboardHeightPx > 0f
-        && maxOffsetPx >= 0f
-        && maxOutlierPx >= 0f)) {
+    if (!Float.isFinite(keyboardWidthPx)
+        || !Float.isFinite(keyboardHeightPx)
+        || !Float.isFinite(maxOffsetPx)
+        || !Float.isFinite(maxOutlierPx)
+        || !(keyboardWidthPx > 0f
+            && keyboardHeightPx > 0f
+            && maxOffsetPx >= 0f
+            && maxOutlierPx >= 0f)) {
       mActiveProfileKey = null;
       mActiveModel = null;
       return;
@@ -223,6 +230,9 @@ public final class TouchOffsetCalibrator implements TouchOffsetProvider {
     final TouchOffsetModel model = existing != null ? existing : mModelFactory.get();
     if (!model.restoreState(state)) return false;
     mProfiles.put(profileKey, model);
+    if (profileKey.equals(mActiveProfileKey)) {
+      invalidateWord();
+    }
     return true;
   }
 

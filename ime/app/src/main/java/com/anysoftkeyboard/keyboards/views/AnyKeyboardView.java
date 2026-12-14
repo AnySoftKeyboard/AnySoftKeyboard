@@ -45,6 +45,7 @@ import com.anysoftkeyboard.keyboards.Keyboard.Row;
 import com.anysoftkeyboard.prefs.AnimationsLevel;
 import com.anysoftkeyboard.rx.GenericOnError;
 import com.anysoftkeyboard.theme.KeyboardTheme;
+import com.anysoftkeyboard.touchoffset.KeyCenterLookup;
 import com.anysoftkeyboard.touchoffset.KeyInfo;
 import com.anysoftkeyboard.touchoffset.TouchOffsetCalibrator;
 import com.anysoftkeyboard.touchoffset.TouchOffsetProvider;
@@ -64,7 +65,9 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
   private final int mExtensionKeyboardPopupOffset;
   private final TouchOffsetCalibrator mTouchOffsetCalibrator = new TouchOffsetCalibrator();
   private final MutableKeyInfo mReusableTapKeyInfo = new MutableKeyInfo();
-  private final PointerTracker.TapListener mTapListener = this::onRawTap;
+  private final MutableKeyInfo mReusableLookupKeyInfo = new MutableKeyInfo();
+  private KeyCenterLookup mKeyCenterLookup = this::findKeyInfo;
+  private PointerTracker.TapListener mTapListener = this::onRawTap;
   private boolean mTouchOffsetCalibrationEnabled;
   private final Point mFirstTouchPoint = new Point(0, 0);
   private final GestureDetector mGestureDetector;
@@ -236,7 +239,49 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
     mTouchOffsetCalibrator.recordTap(rawContentX, rawContentY, mReusableTapKeyInfo);
   }
 
+  @Override
+  public void commitTouchOffsetWord(
+      @NonNull CharSequence typedWord, @NonNull CharSequence committedWord) {
+    if (!mTouchOffsetCalibrationEnabled || getKeyboard() == null) {
+      mTouchOffsetCalibrator.invalidateWord();
+      return;
+    }
+    mTouchOffsetCalibrator.commitWord(typedWord, committedWord, mKeyCenterLookup);
+  }
+
+  @Override
+  public void invalidateTouchOffsetWord() {
+    mTouchOffsetCalibrator.invalidateWord();
+  }
+
+  @Nullable
+  private KeyInfo findKeyInfo(int codePoint) {
+    final AnyKeyboard keyboard = getKeyboard();
+    if (keyboard == null) return null;
+    final int normalizedTarget = normalizeLetterCodePoint(codePoint);
+    final List<Keyboard.Key> keys = keyboard.getKeys();
+    for (int i = 0, count = keys.size(); i < count; i++) {
+      final Keyboard.Key key = keys.get(i);
+      final int primaryCode = key.getPrimaryCode();
+      if (primaryCode <= 0) continue;
+      if (primaryCode == codePoint || normalizeLetterCodePoint(primaryCode) == normalizedTarget) {
+        mReusableLookupKeyInfo.set(
+            key.x + (key.width / 2f), key.y + (key.height / 2f), key.width, primaryCode);
+        return mReusableLookupKeyInfo;
+      }
+    }
+    return null;
+  }
+
+  private static int normalizeLetterCodePoint(int codePoint) {
+    return Character.toLowerCase(Character.toUpperCase(codePoint));
+  }
+
   private void configureTouchOffsetProfile(@Nullable AnyKeyboard keyboard) {
+    configureTouchOffsetProfile(keyboard, getResources().getConfiguration().orientation);
+  }
+
+  private void configureTouchOffsetProfile(@Nullable AnyKeyboard keyboard, int orientation) {
     if (keyboard == null) {
       mTouchOffsetCalibrator.invalidateWord();
       return;
@@ -250,7 +295,7 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
     final float density = Math.max(0f, getResources().getDisplayMetrics().density);
     final float maxOffsetPx = TOUCH_OFFSET_MAX_OFFSET_DP * density;
     final float maxOutlierPx = TOUCH_OFFSET_MAX_OUTLIER_DP * density;
-    final String profileKey = buildTouchOffsetProfileKey(getResources(), keyboard);
+    final String profileKey = buildTouchOffsetProfileKey(orientation, keyboard);
     mTouchOffsetCalibrator.configureProfile(
         profileKey, keyboardWidthPx, keyboardHeightPx, maxOffsetPx, maxOutlierPx);
   }
@@ -258,12 +303,15 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
   @NonNull
   static String buildTouchOffsetProfileKey(
       @NonNull Resources resources, @NonNull AnyKeyboard keyboard) {
-    final String orientation =
-        resources.getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE
-            ? "landscape"
-            : "portrait";
+    return buildTouchOffsetProfileKey(resources.getConfiguration().orientation, keyboard);
+  }
+
+  @NonNull
+  static String buildTouchOffsetProfileKey(int orientation, @NonNull AnyKeyboard keyboard) {
+    final String orientationName =
+        orientation == Configuration.ORIENTATION_LANDSCAPE ? "landscape" : "portrait";
     final String layoutType = keyboard.isAlphabetKeyboard() ? "alphabet" : "non_alphabet";
-    return orientation + ":" + layoutType + ":mode_" + keyboard.getKeyboardMode();
+    return orientationName + ":" + layoutType + ":mode_" + keyboard.getKeyboardMode();
   }
 
   @Override
@@ -303,6 +351,11 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
     final Keyboard.Key lastKey = newKeyboard.getKeys().get(newKeyboard.getKeys().size() - 1);
     mWatermarkEdgeX = Keyboard.Key.getEndX(lastKey);
     updateDismissYValue(newKeyboard);
+    // Rebind to `this` on keyboard attach so spied views in tests do not dispatch to an unattached
+    // pre-spy instance.
+    mKeyCenterLookup = this::findKeyInfo;
+    mTapListener = this::onRawTap;
+    mSharedPointerTrackersData.tapListener = mTouchOffsetCalibrationEnabled ? mTapListener : null;
     configureTouchOffsetProfile(newKeyboard);
   }
 
@@ -336,7 +389,7 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
   protected void onConfigurationChanged(Configuration newConfig) {
     super.onConfigurationChanged(newConfig);
     if (getKeyboard() != null) {
-      configureTouchOffsetProfile(getKeyboard());
+      configureTouchOffsetProfile(getKeyboard(), newConfig.orientation);
     }
   }
 

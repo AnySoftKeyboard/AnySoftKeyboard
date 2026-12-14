@@ -96,6 +96,15 @@ public class TouchOffsetCalibratorTest {
     typeAll(10, 10f, 0f);
     mUnderTest.configureProfile("portrait", 0f, HEIGHT, MAX_OFFSET, MAX_OUTLIER);
     assertArrayEquals(new float[2], offsetAt(500f, 200f), 0f);
+    mUnderTest.configureProfile("portrait", Float.NaN, HEIGHT, MAX_OFFSET, MAX_OUTLIER);
+    assertArrayEquals(new float[2], offsetAt(500f, 200f), 0f);
+    mUnderTest.configureProfile(
+        "portrait", WIDTH, Float.POSITIVE_INFINITY, MAX_OFFSET, MAX_OUTLIER);
+    assertArrayEquals(new float[2], offsetAt(500f, 200f), 0f);
+    mUnderTest.configureProfile("portrait", WIDTH, HEIGHT, Float.POSITIVE_INFINITY, MAX_OUTLIER);
+    assertArrayEquals(new float[2], offsetAt(500f, 200f), 0f);
+    mUnderTest.configureProfile("portrait", WIDTH, HEIGHT, MAX_OFFSET, Float.NaN);
+    assertArrayEquals(new float[2], offsetAt(500f, 200f), 0f);
     configure("portrait");
     assertTrue(offsetAt(500f, 200f)[0] < 0f);
   }
@@ -362,6 +371,26 @@ public class TouchOffsetCalibratorTest {
   }
 
   @Test
+  public void testRestoreActiveProfileInvalidatesInProgressWord() {
+    final float[] restoredState = new float[12];
+    restoredState[0] = 3f;
+
+    // Buffer an uncommitted tap on the active profile, then restore it.
+    tap("a", 12f, 0f);
+    assertTrue(mUnderTest.restoreProfile("portrait", restoredState));
+    // Committing after restore must not mix the pre-restore tap into the restored state.
+    mUnderTest.commitWord("a", "a", mLookup);
+    assertArrayEquals(restoredState, mUnderTest.exportProfile("portrait"), DELTA);
+
+    // Restoring an inactive profile must not discard the active profile's buffered word.
+    mUnderTest.resetProfile("portrait");
+    tap("a", 12f, 0f);
+    assertTrue(mUnderTest.restoreProfile("landscape", restoredState));
+    mUnderTest.commitWord("a", "a", mLookup);
+    assertTrue(offsetAt(50f, 150f)[0] < 0f);
+  }
+
+  @Test
   public void testRestoredStateIsClampedOnConfigure() {
     final float[] state = new float[12];
     state[0] = 500f;
@@ -371,10 +400,22 @@ public class TouchOffsetCalibratorTest {
   }
 
   @Test
-  public void testRejectsBadCapacity() {
+  public void testRejectsBadConstructorArguments() {
     assertThrows(
         IllegalArgumentException.class,
         () -> new TouchOffsetCalibrator(BilinearOffsetModel::new, 0, 0.2f));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new TouchOffsetCalibrator(BilinearOffsetModel::new, 4, -0.1f));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new TouchOffsetCalibrator(BilinearOffsetModel::new, 4, Float.NaN));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new TouchOffsetCalibrator(BilinearOffsetModel::new, 4, Float.POSITIVE_INFINITY));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new TouchOffsetCalibrator(BilinearOffsetModel::new, 4, Float.NEGATIVE_INFINITY));
   }
 
   @Test
