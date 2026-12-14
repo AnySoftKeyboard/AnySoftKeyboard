@@ -25,7 +25,6 @@ import com.anysoftkeyboard.keyboards.ExternalAnyKeyboard;
 import com.anysoftkeyboard.keyboards.Keyboard;
 import com.anysoftkeyboard.rx.TestRxSchedulers;
 import com.menny.android.anysoftkeyboard.AnyApplication;
-import com.menny.android.anysoftkeyboard.R;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -188,7 +187,7 @@ public class AnyKeyboardViewWithMiniKeyboardTest extends AnyKeyboardViewBaseTest
 
     Assert.assertEquals(0, key.getPrimaryCode());
     Assert.assertEquals(0, key.getCodesCount());
-    Assert.assertEquals(R.xml.popup_one_row, key.popupResId);
+    Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.popup_one_row, key.popupResId);
     Assert.assertEquals("b", key.label);
     Assert.assertEquals("abc", key.popupCharacters);
 
@@ -230,7 +229,7 @@ public class AnyKeyboardViewWithMiniKeyboardTest extends AnyKeyboardViewBaseTest
 
     Assert.assertEquals('b', key.getPrimaryCode());
     Assert.assertEquals(1, key.getCodesCount());
-    Assert.assertEquals(R.xml.popup_one_row, key.popupResId);
+    Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.popup_one_row, key.popupResId);
     Assert.assertEquals("b", key.label);
     Assert.assertEquals("abc", key.popupCharacters);
 

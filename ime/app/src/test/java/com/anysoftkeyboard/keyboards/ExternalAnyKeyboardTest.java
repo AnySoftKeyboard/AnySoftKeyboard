@@ -175,7 +175,7 @@ public class ExternalAnyKeyboardTest {
     Assert.assertEquals((int) 'z', keyZ.getCodeAtIndex(0, false));
     Assert.assertEquals((int) 'Z', keyZ.getCodeAtIndex(0, true));
     Assert.assertEquals("1żžź", keyZ.popupCharacters.toString());
-    Assert.assertEquals(R.xml.popup_one_row, keyZ.popupResId);
+    Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.popup_one_row, keyZ.popupResId);
 
     final Keyboard.Key keyX = keyboard.getKeys().get(1);
     Assert.assertNotNull(keyX);
@@ -193,7 +193,7 @@ public class ExternalAnyKeyboardTest {
             Assert.assertEquals((int) '\'', key3.getCodeAtIndex(0, false));
             Assert.assertEquals((int) '\"', key3.getCodeAtIndex(0, true));
             Assert.assertEquals("„\"”", key3.popupCharacters.toString());
-            Assert.assertEquals(R.xml.popup_one_row, key3.popupResId);
+            Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.popup_one_row, key3.popupResId);
             Assert.assertTrue(key3.isFunctional());
     */
     final AnyKeyboard.AnyKey keyMinus4 = (AnyKeyboard.AnyKey) keyboard.getKeys().get(3);
@@ -202,7 +202,7 @@ public class ExternalAnyKeyboardTest {
     Assert.assertEquals(-4, keyMinus4.getCodeAtIndex(0, false));
     Assert.assertEquals(-4, keyMinus4.getCodeAtIndex(0, true));
     Assert.assertEquals("f", keyMinus4.popupCharacters.toString());
-    Assert.assertEquals(R.xml.popup_one_row, keyMinus4.popupResId);
+    Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.popup_one_row, keyMinus4.popupResId);
     Assert.assertTrue(keyMinus4.isFunctional());
 
     final AnyKeyboard.AnyKey keyMinus5 = (AnyKeyboard.AnyKey) keyboard.getKeys().get(4);
@@ -237,7 +237,7 @@ public class ExternalAnyKeyboardTest {
     Assert.assertEquals('e', key99.getCodeAtIndex(2, false));
     Assert.assertEquals('E', key99.getCodeAtIndex(2, true));
     Assert.assertEquals("ĥ", key99.popupCharacters.toString());
-    Assert.assertEquals(R.xml.popup_one_row, key99.popupResId);
+    Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.popup_one_row, key99.popupResId);
     Assert.assertFalse(key99.isFunctional());
   }
 
