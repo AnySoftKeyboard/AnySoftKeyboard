@@ -31,6 +31,26 @@ public class GenericKeyboard extends ExternalAnyKeyboard {
       String name,
       String prefKeyId,
       @KeyboardRowModeId int mode) {
+    this(
+        keyboardAddOn,
+        askContext,
+        xmlLayoutResId,
+        xmlLandscapeLayoutResId,
+        name,
+        prefKeyId,
+        mode,
+        KeyboardAddOnProvider.NO_OP);
+  }
+
+  public GenericKeyboard(
+      @NonNull AddOn keyboardAddOn,
+      Context askContext,
+      int xmlLayoutResId,
+      int xmlLandscapeLayoutResId,
+      String name,
+      String prefKeyId,
+      @KeyboardRowModeId int mode,
+      @NonNull KeyboardAddOnProvider keyboardAddOnProvider) {
     super(
         keyboardAddOn,
         askContext,
@@ -43,7 +63,8 @@ public class GenericKeyboard extends ExternalAnyKeyboard {
         null,
         "",
         filterPasswordMode(mode),
-        null);
+        null,
+        keyboardAddOnProvider);
     mKeyboardId = prefKeyId;
   }
 

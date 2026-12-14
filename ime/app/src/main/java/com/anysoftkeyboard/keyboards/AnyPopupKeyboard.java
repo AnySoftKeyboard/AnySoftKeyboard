@@ -51,7 +51,7 @@ public class AnyPopupKeyboard extends AnyKeyboard {
     mDefaultSkinTone = defaultSkinTone;
     mDefaultGender = defaultGender;
     mKeyboardName = keyboardName;
-    loadKeyboard(keyboardDimens);
+    loadKeyboard(keyboardDimens, null, null);
   }
 
   public AnyPopupKeyboard(
@@ -64,7 +64,7 @@ public class AnyPopupKeyboard extends AnyKeyboard {
     mDefaultSkinTone = null;
     mDefaultGender = null;
     mKeyboardName = keyboardName;
-    loadKeyboard(keyboardDimens);
+    loadKeyboard(keyboardDimens, null, null);
 
     final int rowsCount = getPopupRowsCount(popupCharacters);
     final int popupCharactersLength =
@@ -236,7 +236,7 @@ public class AnyPopupKeyboard extends AnyKeyboard {
   protected void addGenericRows(
       @NonNull KeyboardDimens keyboardDimens,
       @Nullable KeyboardExtension topRowPlugin,
-      @NonNull KeyboardExtension bottomRowPlugin) {
+      @Nullable KeyboardExtension bottomRowPlugin) {
     // no generic rows in popups, only in main keyboard
   }
 

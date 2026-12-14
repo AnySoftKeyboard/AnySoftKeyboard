@@ -412,7 +412,14 @@ public class KeyboardSwitcher {
       String keyboardId,
       int mode) {
     return new GenericKeyboard(
-        addOn, context, layoutResId, landscapeLayoutResId, name, keyboardId, mode);
+        addOn,
+        context,
+        layoutResId,
+        landscapeLayoutResId,
+        name,
+        keyboardId,
+        mode,
+        KeyboardAddOnAndBuilder.createKeyboardAddOnProvider(context));
   }
 
   private AnyKeyboard[] getAlphabetKeyboards() {

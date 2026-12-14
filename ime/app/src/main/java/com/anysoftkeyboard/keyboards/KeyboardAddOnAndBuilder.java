@@ -17,9 +17,12 @@
 package com.anysoftkeyboard.keyboards;
 
 import android.content.Context;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.addons.AddOnImpl;
+import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
+import com.menny.android.anysoftkeyboard.AnyApplication;
 
 public class KeyboardAddOnAndBuilder extends AddOnImpl {
 
@@ -200,6 +203,28 @@ public class KeyboardAddOnAndBuilder extends AddOnImpl {
     return mRadicalKeyCharacters != null && mRadicalKeyCharacters.indexOf((char) keyCode) >= 0;
   }
 
+  static AnyKeyboard.KeyboardAddOnProvider createKeyboardAddOnProvider(
+      @NonNull Context askContext) {
+    return new AnyKeyboard.KeyboardAddOnProvider() {
+      @Override
+      @Nullable
+      public KeyboardExtension getTopRowPlugin() {
+        return AnyApplication.getTopRowFactory(askContext).getEnabledAddOn();
+      }
+
+      @Override
+      @Nullable
+      public KeyboardExtension getBottomRowPlugin() {
+        return AnyApplication.getBottomRowFactory(askContext).getEnabledAddOn();
+      }
+
+      @Override
+      public boolean hasMultipleAlphabets() {
+        return AnyApplication.getKeyboardFactory(askContext).hasMultipleAlphabets();
+      }
+    };
+  }
+
   @Nullable
   public AnyKeyboard createKeyboard(@Keyboard.KeyboardRowModeId int mode) {
     if (getPackageContext() == null) return null;
@@ -214,6 +239,8 @@ public class KeyboardAddOnAndBuilder extends AddOnImpl {
         mDefaultDictionary,
         mAdditionalIsLetterExceptions,
         mSentenceSeparators,
-        mode);
+        mode,
+        AnyApplication.getKeyboardExtensionFactory(mAskContext).getEnabledAddOn(),
+        createKeyboardAddOnProvider(mAskContext));
   }
 }

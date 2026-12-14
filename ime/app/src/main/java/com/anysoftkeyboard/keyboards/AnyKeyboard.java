@@ -32,12 +32,10 @@ import androidx.annotation.VisibleForTesting;
 import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.api.KeyCodes;
 import com.anysoftkeyboard.base.utils.Logger;
-import com.anysoftkeyboard.ime.AnySoftKeyboardBase;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
 import com.anysoftkeyboard.keyboards.views.KeyDrawableStateProvider;
 import com.anysoftkeyboard.utils.EmojiUtils;
 import com.anysoftkeyboard.utils.Workarounds;
-import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.BuildConfig;
 import com.menny.android.anysoftkeyboard.R;
 import java.lang.annotation.Retention;
@@ -72,6 +70,7 @@ public abstract class AnyKeyboard extends Keyboard {
 
   private KeyboardCondenser mKeyboardCondenser;
   private final boolean mSupportsGestureTyping;
+  @NonNull private final KeyboardAddOnProvider mKeyboardAddOnProvider;
 
   // for popup keyboard
   // note: the context can be from a different package!
@@ -80,8 +79,20 @@ public abstract class AnyKeyboard extends Keyboard {
       @NonNull Context askContext,
       @NonNull Context context,
       int xmlLayoutResId) {
+    this(keyboardAddOn, askContext, context, xmlLayoutResId, KeyboardAddOnProvider.NO_OP);
+  }
+
+  // for popup keyboard
+  // note: the context can be from a different package!
+  protected AnyKeyboard(
+      @NonNull AddOn keyboardAddOn,
+      @NonNull Context askContext,
+      @NonNull Context context,
+      int xmlLayoutResId,
+      @NonNull KeyboardAddOnProvider keyboardAddOnProvider) {
     // should use the package context for creating the layout
     super(keyboardAddOn, askContext, xmlLayoutResId, KEYBOARD_ROW_MODE_NORMAL);
+    mKeyboardAddOnProvider = keyboardAddOnProvider;
     final KeyboardAddOnAndBuilder addOn =
         (keyboardAddOn instanceof KeyboardAddOnAndBuilder)
             ? (KeyboardAddOnAndBuilder) keyboardAddOn
@@ -97,8 +108,20 @@ public abstract class AnyKeyboard extends Keyboard {
       @NonNull Context askContext,
       int xmlLayoutResId,
       @KeyboardRowModeId int mode) {
+    this(keyboardAddOn, askContext, xmlLayoutResId, mode, KeyboardAddOnProvider.NO_OP);
+  }
+
+  // for the External
+  // note: the context can be from a different package!
+  protected AnyKeyboard(
+      @NonNull AddOn keyboardAddOn,
+      @NonNull Context askContext,
+      int xmlLayoutResId,
+      @KeyboardRowModeId int mode,
+      @NonNull KeyboardAddOnProvider keyboardAddOnProvider) {
     // should use the package context for creating the layout
     super(keyboardAddOn, askContext, xmlLayoutResId, mode);
+    mKeyboardAddOnProvider = keyboardAddOnProvider;
     final KeyboardAddOnAndBuilder addOn =
         (keyboardAddOn instanceof KeyboardAddOnAndBuilder)
             ? (KeyboardAddOnAndBuilder) keyboardAddOn
@@ -108,18 +131,16 @@ public abstract class AnyKeyboard extends Keyboard {
 
   @Override
   public void loadKeyboard(final KeyboardDimens keyboardDimens) {
-    final KeyboardExtension topRowPlugin =
-        AnyApplication.getTopRowFactory(mLocalContext).getEnabledAddOn();
-    final KeyboardExtension bottomRowPlugin =
-        AnyApplication.getBottomRowFactory(mLocalContext).getEnabledAddOn();
+    final KeyboardExtension topRowPlugin = mKeyboardAddOnProvider.getTopRowPlugin();
+    final KeyboardExtension bottomRowPlugin = mKeyboardAddOnProvider.getBottomRowPlugin();
 
     loadKeyboard(keyboardDimens, topRowPlugin, bottomRowPlugin);
   }
 
   public void loadKeyboard(
       final KeyboardDimens keyboardDimens,
-      @NonNull KeyboardExtension topRowPlugin,
-      @NonNull KeyboardExtension bottomRowPlugin) {
+      @Nullable KeyboardExtension topRowPlugin,
+      @Nullable KeyboardExtension bottomRowPlugin) {
     super.loadKeyboard(keyboardDimens);
 
     addGenericRows(keyboardDimens, topRowPlugin, bottomRowPlugin);
@@ -222,7 +243,7 @@ public abstract class AnyKeyboard extends Keyboard {
             break;
           case KeyCodes.MODE_ALPHABET:
             if (KeyboardPrefs.alwaysHideLanguageKey(askContext)
-                || !AnyApplication.getKeyboardFactory(mLocalContext).hasMultipleAlphabets()) {
+                || !mKeyboardAddOnProvider.hasMultipleAlphabets()) {
               // need to hide this key
               foundLanguageKeyIndices.add(keyIndex);
               Logger.d(TAG, "Found a redundant language key at index %d", keyIndex);
@@ -291,12 +312,13 @@ public abstract class AnyKeyboard extends Keyboard {
 
   protected void addGenericRows(
       @NonNull final KeyboardDimens keyboardDimens,
-      @NonNull KeyboardExtension topRowPlugin,
-      @NonNull KeyboardExtension bottomRowPlugin) {
+      @Nullable KeyboardExtension topRowPlugin,
+      @Nullable KeyboardExtension bottomRowPlugin) {
     final boolean disallowGenericRowsOverride =
         KeyboardPrefs.disallowGenericRowOverride(mLocalContext);
     mGenericRowsHeight = 0;
-    if ((!mTopRowWasCreated || disallowGenericRowsOverride)
+    if (topRowPlugin != null
+        && (!mTopRowWasCreated || disallowGenericRowsOverride)
         && topRowPlugin.isCompatible(getKeyboardScope())) {
       Logger.d(TAG, "Top row layout id %s", topRowPlugin.getId());
       GenericRowKeyboard rowKeyboard =
@@ -305,10 +327,12 @@ public abstract class AnyKeyboard extends Keyboard {
               mLocalContext,
               getKeyboardDimens(),
               isAlphabetKeyboard(),
-              mKeyboardMode);
+              mKeyboardMode,
+              mKeyboardAddOnProvider);
       fixKeyboardDueToGenericRow(rowKeyboard, true);
     }
-    if ((!mBottomRowWasCreated || disallowGenericRowsOverride)
+    if (bottomRowPlugin != null
+        && (!mBottomRowWasCreated || disallowGenericRowsOverride)
         && bottomRowPlugin.isCompatible(getKeyboardScope())) {
       Logger.d(TAG, "Bottom row layout id %s", bottomRowPlugin.getId());
       GenericRowKeyboard rowKeyboard =
@@ -317,7 +341,8 @@ public abstract class AnyKeyboard extends Keyboard {
               mLocalContext,
               getKeyboardDimens(),
               isAlphabetKeyboard(),
-              mKeyboardMode);
+              mKeyboardMode,
+              mKeyboardAddOnProvider);
       if (rowKeyboard.hasNoKeys()) {
         Logger.i(
             TAG,
@@ -329,7 +354,8 @@ public abstract class AnyKeyboard extends Keyboard {
                 mLocalContext,
                 getKeyboardDimens(),
                 isAlphabetKeyboard(),
-                KEYBOARD_ROW_MODE_NORMAL);
+                KEYBOARD_ROW_MODE_NORMAL,
+                mKeyboardAddOnProvider);
       }
       fixKeyboardDueToGenericRow(rowKeyboard, false);
     }
@@ -440,16 +466,37 @@ public abstract class AnyKeyboard extends Keyboard {
         @NonNull KeyboardDimens keyboardDimens,
         boolean inAlphabetMode,
         @KeyboardRowModeId int mode) {
-      super(keyboardExtension, askContext, keyboardExtension.getKeyboardResId(), mode);
+      this(
+          keyboardExtension,
+          askContext,
+          keyboardDimens,
+          inAlphabetMode,
+          mode,
+          KeyboardAddOnProvider.NO_OP);
+    }
+
+    GenericRowKeyboard(
+        @NonNull KeyboardExtension keyboardExtension,
+        @NonNull Context askContext,
+        @NonNull KeyboardDimens keyboardDimens,
+        boolean inAlphabetMode,
+        @KeyboardRowModeId int mode,
+        @NonNull KeyboardAddOnProvider keyboardAddOnProvider) {
+      super(
+          keyboardExtension,
+          askContext,
+          keyboardExtension.getKeyboardResId(),
+          mode,
+          keyboardAddOnProvider);
       mInAlphabetMode = inAlphabetMode;
-      loadKeyboard(keyboardDimens);
+      loadKeyboard(keyboardDimens, null, null);
     }
 
     @Override
     protected void addGenericRows(
         @NonNull KeyboardDimens keyboardDimens,
-        @NonNull KeyboardExtension topRowPlugin,
-        @NonNull KeyboardExtension bottomRowPlugin) {
+        @Nullable KeyboardExtension topRowPlugin,
+        @Nullable KeyboardExtension bottomRowPlugin) {
       /*no-op*/
     }
 
@@ -740,6 +787,40 @@ public abstract class AnyKeyboard extends Keyboard {
     }
   }
 
+  public interface KeyboardAddOnProvider {
+    KeyboardAddOnProvider NO_OP =
+        new KeyboardAddOnProvider() {
+          @Override
+          @Nullable
+          public KeyboardExtension getTopRowPlugin() {
+            return null;
+          }
+
+          @Override
+          @Nullable
+          public KeyboardExtension getBottomRowPlugin() {
+            return null;
+          }
+
+          @Override
+          public boolean hasMultipleAlphabets() {
+            return false;
+          }
+        };
+
+    @Nullable
+    KeyboardExtension getTopRowPlugin();
+
+    @Nullable
+    KeyboardExtension getBottomRowPlugin();
+
+    boolean hasMultipleAlphabets();
+  }
+
+  public interface HardKeyboardInputHandler {
+    void deleteLastCharactersFromInput(int countToDelete);
+  }
+
   public interface HardKeyboardAction {
     int getKeyCode();
 
@@ -756,7 +837,7 @@ public abstract class AnyKeyboard extends Keyboard {
      * output key-code.
      */
     void translatePhysicalCharacter(
-        HardKeyboardAction action, AnySoftKeyboardBase ime, int multiTapTimeout);
+        HardKeyboardAction action, HardKeyboardInputHandler ime, int multiTapTimeout);
   }
 
   public static class AnyKey extends Keyboard.Key {

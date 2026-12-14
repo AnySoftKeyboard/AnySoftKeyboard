@@ -8,9 +8,13 @@ import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.addons.DefaultAddOn;
 import com.anysoftkeyboard.api.KeyCodes;
+import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
+import com.anysoftkeyboard.keyboards.physical.HardKeyboardActionImpl;
 import com.anysoftkeyboard.keyboards.views.KeyDrawableStateProvider;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -338,5 +342,123 @@ public class ExternalAnyKeyboardTest {
     Assert.assertFalse(keyboardFalseAutocap.autoCap);
     // Make sure default to on
     Assert.assertTrue(keyboardDefault.autoCap);
+  }
+
+  @Test
+  public void testInjectedKeyboardAddOnProviderControlsRowsAndLanguageKey() {
+    final KeyboardExtension topRow =
+        AnyApplication.getTopRowFactory(mContext).getAllAddOns().get(0);
+    final KeyboardExtension bottomRow =
+        AnyApplication.getBottomRowFactory(mContext).getAllAddOns().get(3);
+    final KeyboardExtension extKbd =
+        AnyApplication.getKeyboardExtensionFactory(mContext).getEnabledAddOn();
+
+    final ExternalAnyKeyboard singleAlphabetKeyboard =
+        new ExternalAnyKeyboard(
+            mDefaultAddOn,
+            mContext,
+            R.xml.keyboard_without_top_bottom_rows,
+            R.xml.keyboard_without_top_bottom_rows,
+            "test",
+            R.drawable.sym_keyboard_notification_icon,
+            0,
+            "en",
+            "",
+            "",
+            Keyboard.KEYBOARD_ROW_MODE_NORMAL,
+            extKbd,
+            new AnyKeyboard.KeyboardAddOnProvider() {
+              @Override
+              public KeyboardExtension getTopRowPlugin() {
+                return topRow;
+              }
+
+              @Override
+              public KeyboardExtension getBottomRowPlugin() {
+                return bottomRow;
+              }
+
+              @Override
+              public boolean hasMultipleAlphabets() {
+                return false;
+              }
+            });
+    singleAlphabetKeyboard.loadKeyboard(SIMPLE_KeyboardDimens);
+
+    Assert.assertSame(extKbd, singleAlphabetKeyboard.getExtensionLayout());
+    Assert.assertFalse(
+        singleAlphabetKeyboard.getKeys().stream()
+            .anyMatch(k -> k.getPrimaryCode() == KeyCodes.MODE_ALPHABET));
+
+    final ExternalAnyKeyboard multiAlphabetKeyboard =
+        new ExternalAnyKeyboard(
+            mDefaultAddOn,
+            mContext,
+            R.xml.keyboard_without_top_bottom_rows,
+            R.xml.keyboard_without_top_bottom_rows,
+            "test",
+            R.drawable.sym_keyboard_notification_icon,
+            0,
+            "en",
+            "",
+            "",
+            Keyboard.KEYBOARD_ROW_MODE_NORMAL,
+            null,
+            new AnyKeyboard.KeyboardAddOnProvider() {
+              @Override
+              public KeyboardExtension getTopRowPlugin() {
+                return topRow;
+              }
+
+              @Override
+              public KeyboardExtension getBottomRowPlugin() {
+                return bottomRow;
+              }
+
+              @Override
+              public boolean hasMultipleAlphabets() {
+                return true;
+              }
+            });
+    multiAlphabetKeyboard.loadKeyboard(SIMPLE_KeyboardDimens);
+
+    Assert.assertNull(multiAlphabetKeyboard.getExtensionLayout());
+    Assert.assertTrue(
+        multiAlphabetKeyboard.getKeys().stream()
+            .anyMatch(k -> k.getPrimaryCode() == KeyCodes.MODE_ALPHABET));
+  }
+
+  @Test
+  public void testHardKeyboardSequenceHandlerUsesHardKeyboardInputHandler() {
+    HardKeyboardSequenceHandler handler = new HardKeyboardSequenceHandler();
+    handler.addSequence(new int[] {'a', 'b'}, 'X');
+
+    List<Integer> deletedCounts = new ArrayList<>();
+    AnyKeyboard.HardKeyboardInputHandler fakeInputHandler = deletedCounts::add;
+
+    Assert.assertEquals(0, handler.getCurrentCharacter('a', fakeInputHandler, 5000));
+    Assert.assertTrue(deletedCounts.isEmpty());
+
+    Assert.assertEquals('X', handler.getCurrentCharacter('b', fakeInputHandler, 5000));
+    Assert.assertEquals(List.of(1), deletedCounts);
+
+    // Also verify HardKeyboardActionImpl + HardKeyboardTranslator signature without
+    // AnySoftKeyboardBase
+    ExternalAnyKeyboard keyboard =
+        new ExternalAnyKeyboard(
+            mDefaultAddOn,
+            mContext,
+            R.xml.keyboard_with_codes_as_letters,
+            R.xml.keyboard_with_codes_as_letters,
+            "test",
+            0,
+            0,
+            "en",
+            "",
+            "",
+            Keyboard.KEYBOARD_ROW_MODE_NORMAL);
+    HardKeyboardActionImpl action = new HardKeyboardActionImpl();
+    keyboard.translatePhysicalCharacter(action, fakeInputHandler, 5000);
+    Assert.assertFalse(action.getKeyCodeWasChanged());
   }
 }

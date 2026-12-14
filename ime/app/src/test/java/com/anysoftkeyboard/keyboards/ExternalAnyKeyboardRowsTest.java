@@ -570,7 +570,9 @@ public class ExternalAnyKeyboardRowsTest {
           "en",
           "",
           "",
-          KEYBOARD_ROW_MODE_NORMAL);
+          KEYBOARD_ROW_MODE_NORMAL,
+          null,
+          KeyboardAddOnAndBuilder.createKeyboardAddOnProvider(context));
       loadKeyboard(SIMPLE_KeyboardDimens);
     }
   }
