@@ -26,7 +26,6 @@ import androidx.core.util.Predicate;
 import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
 import com.anysoftkeyboard.utils.EmojiUtils;
-import com.menny.android.anysoftkeyboard.R;
 import java.util.List;
 
 public class AnyPopupKeyboard extends AnyKeyboard {
@@ -90,9 +89,9 @@ public class AnyPopupKeyboard extends AnyKeyboard {
 
   private static int getPopupLayout(CharSequence popupCharacters) {
     return switch (getPopupRowsCount(popupCharacters)) {
-      case 1 -> R.xml.popup_one_row;
-      case 2 -> R.xml.popup_two_rows;
-      case 3 -> R.xml.popup_three_rows;
+      case 1 -> com.anysoftkeyboard.keyboards.R.xml.popup_one_row;
+      case 2 -> com.anysoftkeyboard.keyboards.R.xml.popup_two_rows;
+      case 3 -> com.anysoftkeyboard.keyboards.R.xml.popup_three_rows;
       default -> throw new RuntimeException("AnyPopupKeyboard supports 1, 2, and 3 rows only!");
     };
   }

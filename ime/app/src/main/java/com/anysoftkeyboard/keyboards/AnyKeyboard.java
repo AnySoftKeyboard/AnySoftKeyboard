@@ -37,7 +37,6 @@ import com.anysoftkeyboard.keyboards.views.KeyDrawableStateProvider;
 import com.anysoftkeyboard.utils.EmojiUtils;
 import com.anysoftkeyboard.utils.Workarounds;
 import com.menny.android.anysoftkeyboard.BuildConfig;
-import com.menny.android.anysoftkeyboard.R;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.reflect.Array;
@@ -249,7 +248,7 @@ public abstract class AnyKeyboard extends Keyboard {
             break;
           case KeyCodes.DOMAIN:
             key.text = key.label = KeyboardPrefs.getDefaultDomain(askContext);
-            key.popupResId = R.xml.popup_domains;
+            key.popupResId = com.anysoftkeyboard.keyboards.R.xml.popup_domains;
             break;
           case KeyCodes.MODE_ALPHABET:
             if (KeyboardPrefs.alwaysHideLanguageKey(askContext)
@@ -553,7 +552,7 @@ public abstract class AnyKeyboard extends Keyboard {
           switch (key.getPrimaryCode()) {
             case KeyCodes.MODE_SYMBOLS:
             case KeyCodes.KEYBOARD_MODE_CHANGE:
-              key.popupResId = R.xml.ext_symbols;
+              key.popupResId = com.anysoftkeyboard.keyboards.R.xml.ext_symbols;
               key.externalResourcePopupLayout = false;
               return true;
           }
@@ -774,7 +773,7 @@ public abstract class AnyKeyboard extends Keyboard {
     // filling popup res for external keyboards
     if (key.popupCharacters != null) {
       if (key.popupCharacters.length() > 0) {
-        key.popupResId = com.menny.android.anysoftkeyboard.R.xml.popup_one_row;
+        key.popupResId = com.anysoftkeyboard.keyboards.R.xml.popup_one_row;
       }
       return true;
     }

@@ -45,7 +45,7 @@ public class GenericRowKeyboardTest {
             .findFirst()
             .orElse(null);
     Assert.assertNotNull(key);
-    Assert.assertEquals(R.xml.ext_symbols, key.popupResId);
+    Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.ext_symbols, key.popupResId);
     Assert.assertFalse(key.externalResourcePopupLayout);
   }
 
@@ -64,7 +64,7 @@ public class GenericRowKeyboardTest {
             .findFirst()
             .orElse(null);
     Assert.assertNotNull(key);
-    Assert.assertEquals(R.xml.ext_symbols, key.popupResId);
+    Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.ext_symbols, key.popupResId);
     Assert.assertFalse(key.externalResourcePopupLayout);
   }
 
@@ -92,7 +92,12 @@ public class GenericRowKeyboardTest {
         new AnyKeyboard.GenericRowKeyboard(
             mRowExtension, mContext, SIMPLE_KeyboardDimens, true, KEYBOARD_ROW_MODE_NORMAL);
 
-    keyboard.getKeys().forEach(k -> Assert.assertNotEquals(R.xml.ext_symbols, k.popupResId));
+    keyboard
+        .getKeys()
+        .forEach(
+            k ->
+                Assert.assertNotEquals(
+                    com.anysoftkeyboard.keyboards.R.xml.ext_symbols, k.popupResId));
   }
 
   public void testDoesNotHavePopupSymbolsWhenNoSymbolsKeyboardInNonAlphabet() {
@@ -103,6 +108,11 @@ public class GenericRowKeyboardTest {
         new AnyKeyboard.GenericRowKeyboard(
             mRowExtension, mContext, SIMPLE_KeyboardDimens, false, KEYBOARD_ROW_MODE_NORMAL);
 
-    keyboard.getKeys().forEach(k -> Assert.assertNotEquals(R.xml.ext_symbols, k.popupResId));
+    keyboard
+        .getKeys()
+        .forEach(
+            k ->
+                Assert.assertNotEquals(
+                    com.anysoftkeyboard.keyboards.R.xml.ext_symbols, k.popupResId));
   }
 }
