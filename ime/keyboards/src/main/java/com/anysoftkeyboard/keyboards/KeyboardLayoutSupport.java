@@ -7,41 +7,30 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import com.anysoftkeyboard.base.utils.Logger;
-import java.util.StringTokenizer;
+import java.util.Arrays;
 
 public class KeyboardLayoutSupport {
   private static final String TAG = "ASKKbdSupport";
-  private static final TypedValue codesValue = new TypedValue();
 
   @VisibleForTesting
   static int[] parseCSV(String value) {
-    int count = 0;
-    int lastIndex = 0;
-    if (value.length() > 0) {
-      count++;
-      while ((lastIndex = value.indexOf(",", lastIndex + 1)) > 0) {
-        count++;
-      }
+    if (value.isEmpty()) {
+      return new int[0];
     }
-    int[] values = new int[count];
-    count = 0;
-    StringTokenizer st = new StringTokenizer(value, ",");
-    while (st.hasMoreTokens()) {
-      String nextToken = st.nextToken();
+    final String[] tokens = value.split(",", -1);
+    final int[] values = new int[tokens.length];
+    int count = 0;
+    for (String token : tokens) {
+      if (token.isEmpty()) continue;
       try {
-        // Issue 395
-        // default behavior
-        if (nextToken.length() != 1) {
-          values[count++] = Integer.parseInt(nextToken);
-        } else {
-          // length == 1, assume a char!
-          values[count++] = (int) nextToken.charAt(0);
-        }
+        // Issue 395: length == 1 assumes a single character literal.
+        final int parsed = token.length() == 1 ? token.charAt(0) : Integer.parseInt(token);
+        values[count++] = parsed;
       } catch (NumberFormatException nfe) {
         Logger.e(TAG, "Error parsing keycodes " + value);
       }
     }
-    return values;
+    return count == values.length ? values : Arrays.copyOf(values, count);
   }
 
   public static void updateDrawableBounds(@Nullable Drawable icon) {
@@ -51,35 +40,33 @@ public class KeyboardLayoutSupport {
 
   @NonNull
   public static int[] getKeyCodesFromTypedArray(TypedArray typedArray, int index) {
-    typedArray.getValue(index, codesValue);
-
-    if (codesValue.type == TypedValue.TYPE_INT_DEC || codesValue.type == TypedValue.TYPE_INT_HEX) {
-      return new int[] {codesValue.data};
-    } else if (codesValue.type == TypedValue.TYPE_STRING) {
-      return parseCSV(codesValue.coerceToString().toString());
-    } else {
+    final TypedValue codesValue = typedArray.peekValue(index);
+    if (codesValue == null) {
       Logger.w(TAG, "Unknown mCodes values!");
       return new int[0];
     }
+    return switch (codesValue.type) {
+      case TypedValue.TYPE_INT_DEC, TypedValue.TYPE_INT_HEX -> new int[] {codesValue.data};
+      case TypedValue.TYPE_STRING -> {
+        final CharSequence value = codesValue.coerceToString();
+        yield value == null ? new int[0] : parseCSV(value.toString());
+      }
+      default -> {
+        Logger.w(TAG, "Unknown mCodes values!");
+        yield new int[0];
+      }
+    };
   }
 
   public static int getKeyHeightFromHeightCode(
       KeyboardDimens keyboardDimens, int heightCode, float heightFactor) {
-    int height;
-    switch (heightCode) {
-      case -1:
-        height = keyboardDimens.getNormalKeyHeight();
-        break;
-      case -2:
-        height = keyboardDimens.getSmallKeyHeight();
-        break;
-      case -3:
-        height = keyboardDimens.getLargeKeyHeight();
-        break;
-      default:
-        height = heightCode >= 0 ? heightCode : keyboardDimens.getNormalKeyHeight();
-        break;
-    }
+    final int height =
+        switch (heightCode) {
+          case -1 -> keyboardDimens.getNormalKeyHeight();
+          case -2 -> keyboardDimens.getSmallKeyHeight();
+          case -3 -> keyboardDimens.getLargeKeyHeight();
+          default -> heightCode >= 0 ? heightCode : keyboardDimens.getNormalKeyHeight();
+        };
 
     return (int) (height * heightFactor);
   }
