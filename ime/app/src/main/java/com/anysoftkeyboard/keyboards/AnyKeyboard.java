@@ -91,7 +91,12 @@ public abstract class AnyKeyboard extends Keyboard {
       int xmlLayoutResId,
       @NonNull KeyboardAddOnProvider keyboardAddOnProvider) {
     // should use the package context for creating the layout
-    super(keyboardAddOn, askContext, xmlLayoutResId, KEYBOARD_ROW_MODE_NORMAL);
+    super(
+        keyboardAddOn,
+        askContext,
+        xmlLayoutResId,
+        KEYBOARD_ROW_MODE_NORMAL,
+        KeyboardSupport.getKeyboardHeightFactor(askContext).blockingFirst());
     mKeyboardAddOnProvider = keyboardAddOnProvider;
     final KeyboardAddOnAndBuilder addOn =
         (keyboardAddOn instanceof KeyboardAddOnAndBuilder)
@@ -120,7 +125,12 @@ public abstract class AnyKeyboard extends Keyboard {
       @KeyboardRowModeId int mode,
       @NonNull KeyboardAddOnProvider keyboardAddOnProvider) {
     // should use the package context for creating the layout
-    super(keyboardAddOn, askContext, xmlLayoutResId, mode);
+    super(
+        keyboardAddOn,
+        askContext,
+        xmlLayoutResId,
+        mode,
+        KeyboardSupport.getKeyboardHeightFactor(askContext).blockingFirst());
     mKeyboardAddOnProvider = keyboardAddOnProvider;
     final KeyboardAddOnAndBuilder addOn =
         (keyboardAddOn instanceof KeyboardAddOnAndBuilder)

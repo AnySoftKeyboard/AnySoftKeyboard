@@ -32,7 +32,6 @@ import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.api.KeyCodes;
 import com.anysoftkeyboard.base.utils.Logger;
 import com.anysoftkeyboard.keyboards.views.KeyDrawableStateProvider;
-import com.menny.android.anysoftkeyboard.R;
 import java.io.IOException;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -109,7 +108,7 @@ public abstract class Keyboard {
   protected final float mKeysHeightFactor;
 
   @NonNull private final AddOn mAddOn;
-  @NonNull final Context mLocalContext;
+  @NonNull protected final Context mLocalContext;
   @NonNull private final AddOn.AddOnResourceMapping mKeyboardResourceMap;
 
   /** Horizontal gap default for all rows */
@@ -404,7 +403,7 @@ public abstract class Keyboard {
       row = parent;
       mKeyboard = parent.mParent;
       height =
-          KeyboardSupport.getKeyHeightFromHeightCode(
+          KeyboardLayoutSupport.getKeyHeightFromHeightCode(
               keyboardDimens, parent.defaultHeightCode, parent.mParent.mKeysHeightFactor);
       width = parent.defaultWidth;
       gap = parent.defaultHorizontalGap;
@@ -437,7 +436,7 @@ public abstract class Keyboard {
       // setting up some defaults
       width = parent.defaultWidth;
       height =
-          KeyboardSupport.getKeyHeightFromHeightCode(
+          KeyboardLayoutSupport.getKeyHeightFromHeightCode(
               keyboardDimens, parent.defaultHeightCode, parent.mParent.mKeysHeightFactor);
       gap = parent.defaultHorizontalGap;
       mCodes = new int[0];
@@ -508,17 +507,17 @@ public abstract class Keyboard {
       } else if (localAttrId == android.R.attr.keyHeight) {
         int heightCode = getKeyHeightCode(a, remoteIndex, parent.defaultHeightCode);
         height =
-            KeyboardSupport.getKeyHeightFromHeightCode(
+            KeyboardLayoutSupport.getKeyHeightFromHeightCode(
                 keyboardDimens, heightCode, row.mParent.mKeysHeightFactor);
       } else if (localAttrId == android.R.attr.horizontalGap) {
         gap =
             getDimensionOrFraction(
                 a, remoteIndex, mKeyboard.mDisplayWidth, parent.defaultHorizontalGap);
       } else if (localAttrId == android.R.attr.codes) {
-        mCodes = KeyboardSupport.getKeyCodesFromTypedArray(a, remoteIndex);
+        mCodes = KeyboardLayoutSupport.getKeyCodesFromTypedArray(a, remoteIndex);
       } else if (localAttrId == android.R.attr.iconPreview) {
         iconPreview = a.getDrawable(remoteIndex);
-        KeyboardSupport.updateDrawableBounds(iconPreview);
+        KeyboardLayoutSupport.updateDrawableBounds(iconPreview);
       } else if (localAttrId == android.R.attr.popupCharacters) {
         popupCharacters = a.getText(remoteIndex);
       } else if (localAttrId == android.R.attr.popupKeyboard) {
@@ -537,7 +536,7 @@ public abstract class Keyboard {
         edgeFlags |= parent.rowEdgeFlags;
       } else if (localAttrId == android.R.attr.keyIcon) {
         icon = a.getDrawable(remoteIndex);
-        KeyboardSupport.updateDrawableBounds(icon);
+        KeyboardLayoutSupport.updateDrawableBounds(icon);
       } else if (localAttrId == android.R.attr.keyLabel) {
         label = a.getText(remoteIndex);
       } else if (localAttrId == android.R.attr.keyOutputText) {
@@ -683,7 +682,16 @@ public abstract class Keyboard {
       @NonNull Context askContext,
       int xmlLayoutResId,
       @KeyboardRowModeId int modeId) {
-    mKeysHeightFactor = KeyboardSupport.getKeyboardHeightFactor(askContext).blockingFirst();
+    this(keyboardAddOn, askContext, xmlLayoutResId, modeId, 1.0f);
+  }
+
+  protected Keyboard(
+      @NonNull AddOn keyboardAddOn,
+      @NonNull Context askContext,
+      int xmlLayoutResId,
+      @KeyboardRowModeId int modeId,
+      float keysHeightFactor) {
+    mKeysHeightFactor = keysHeightFactor;
     mAddOn = keyboardAddOn;
     mKeyboardResourceMap = keyboardAddOn.getResourceMapping();
 

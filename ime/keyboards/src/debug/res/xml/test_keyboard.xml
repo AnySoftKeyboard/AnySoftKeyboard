@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Keyboard xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:ask="http://schemas.android.com/apk/res-auto"
+    android:keyHeight="@integer/key_normal_height"
+    android:keyWidth="50%p"
+    ask:autoCap="false"
+    ask:showPreview="true">
+
+    <Row android:keyboardMode="@integer/keyboard_mode_normal">
+        <Key
+            android:codes="97,98"
+            android:keyEdgeFlags="left"
+            android:keyLabel="a" />
+        <Key
+            android:codes="@integer/key_code_shift"
+            android:isModifier="true"
+            android:keyEdgeFlags="right"
+            ask:showPreview="false" />
+    </Row>
+
+    <Row android:keyboardMode="@integer/keyboard_mode_url">
+        <Key
+            android:codes="47"
+            android:keyOutputText=".com" />
+    </Row>
+</Keyboard>
