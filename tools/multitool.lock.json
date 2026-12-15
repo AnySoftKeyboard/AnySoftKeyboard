@@ -143,5 +143,41 @@
         "cpu": "x86_64"
       }
     ]
+  },
+  "oxlint": {
+    "binaries": [
+      {
+        "kind": "archive",
+        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.98.0/oxlint-aarch64-unknown-linux-musl.tar.gz",
+        "file": "oxlint-aarch64-unknown-linux-musl",
+        "sha256": "a7244cd7780cf00454a1c5e6760f3b11cf9f0b007e06398ff24402f1ba456dba",
+        "os": "linux",
+        "cpu": "arm64"
+      },
+      {
+        "kind": "archive",
+        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.98.0/oxlint-x86_64-unknown-linux-musl.tar.gz",
+        "file": "oxlint-x86_64-unknown-linux-musl",
+        "sha256": "72eb71df0560331f1277b1158beabe2dc3b807001acd4d33d7f4c1c5bdea4c05",
+        "os": "linux",
+        "cpu": "x86_64"
+      },
+      {
+        "kind": "archive",
+        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.98.0/oxlint-aarch64-apple-darwin.tar.gz",
+        "file": "oxlint-aarch64-apple-darwin",
+        "sha256": "4502b0981bdcb2baf3742da4a360dd27698e203b71efc40356967bbb5e9297e4",
+        "os": "macos",
+        "cpu": "arm64"
+      },
+      {
+        "kind": "archive",
+        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.98.0/oxlint-x86_64-apple-darwin.tar.gz",
+        "file": "oxlint-x86_64-apple-darwin",
+        "sha256": "43033b146465082790cefc6cd865242f4409e1b3bcd73fb72223fea3e91a7d4e",
+        "os": "macos",
+        "cpu": "x86_64"
+      }
+    ]
   }
 }

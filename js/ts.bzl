@@ -1,7 +1,7 @@
 """Helpers for testing"""
 
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
-load("//tools:linters.bzl", "eslint_test")
+load("//tools:linters.bzl", "oxlint_test")
 
 def ts_library(name, srcs, deps, **kwargs):
     """
@@ -25,8 +25,8 @@ def ts_library(name, srcs, deps, **kwargs):
         **kwargs
     )
 
-    eslint_test(
-        name = "{}_eslint_test".format(name),
+    oxlint_test(
+        name = "{}_oxlint_test".format(name),
         srcs = [name],
         testonly = True,
         size = "small",

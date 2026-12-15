@@ -1,18 +1,16 @@
 "Define linter aspects"
 
 load("@aspect_rules_lint//lint:checkstyle.bzl", "lint_checkstyle_aspect")
-load("@aspect_rules_lint//lint:eslint.bzl", "lint_eslint_aspect")
 load("@aspect_rules_lint//lint:lint_test.bzl", "lint_test")
+load("//tools:oxlint.bzl", "lint_oxlint_aspect")
 
-eslint = lint_eslint_aspect(
-    binary = "@@//tools:eslint",
-    configs = [
-        "@@//:eslintrc",
-        "@@//:tsconfig",
-    ],
+oxlint = lint_oxlint_aspect(
+    args = ["--deny-warnings"],
+    binary = "@multitool//tools/oxlint",
+    config = "@@//:.oxlintrc.json",
 )
 
-eslint_test = lint_test(aspect = eslint)
+oxlint_test = lint_test(aspect = oxlint)
 
 checkstyle = lint_checkstyle_aspect(
     binary = "@@//tools:checkstyle",

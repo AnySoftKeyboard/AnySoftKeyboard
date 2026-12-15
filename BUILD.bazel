@@ -26,22 +26,14 @@ copy_to_bin(
 )
 
 exports_files(
-    [".clang-tidy"],
+    [
+        ".clang-tidy",
+        ".oxlintrc.json",
+    ],
     visibility = ["//visibility:public"],
 )
 
 npm_link_all_packages(name = "node_modules")
-
-js_library(
-    name = "eslintrc",
-    srcs = ["eslint.config.mjs"],
-    deps = [
-        "//:node_modules/@eslint/eslintrc",
-        "//:node_modules/@eslint/js",
-        "//:node_modules/@typescript-eslint",
-        "//:node_modules/globals",
-    ],
-)
 
 js_library(
     name = "prettierrc",
