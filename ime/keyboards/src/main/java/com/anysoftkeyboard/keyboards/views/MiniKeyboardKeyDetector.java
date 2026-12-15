@@ -20,7 +20,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.anysoftkeyboard.keyboards.Keyboard;
 
-class MiniKeyboardKeyDetector extends KeyDetector {
+public class MiniKeyboardKeyDetector extends KeyDetector {
   private static final int MAX_NEARBY_KEYS = 1;
 
   private final int mSlideAllowanceSquare;
@@ -44,7 +44,7 @@ class MiniKeyboardKeyDetector extends KeyDetector {
     final int[] touchCoordinates = getCorrectedTouchCoordinates(x, y);
     final int touchX = touchCoordinates[0];
     final int touchY = touchCoordinates[1];
-    int closestKeyIndex = AnyKeyboardViewBase.NOT_A_KEY;
+    int closestKeyIndex = NOT_A_KEY;
     int closestKeyDist = (y < 0) ? mSlideAllowanceSquareTop : mSlideAllowanceSquare;
     final int keyCount = keys.length;
     for (int i = 0; i < keyCount; i++) {
@@ -55,7 +55,7 @@ class MiniKeyboardKeyDetector extends KeyDetector {
         closestKeyDist = dist;
       }
     }
-    if (allKeys != null && closestKeyIndex != AnyKeyboardViewBase.NOT_A_KEY) {
+    if (allKeys != null && closestKeyIndex != NOT_A_KEY) {
       final Keyboard.Key key = keys[closestKeyIndex];
       allKeys[0] = key.getCodeAtIndex(0, isKeyShifted(key));
     }

@@ -21,13 +21,13 @@ import com.anysoftkeyboard.keyboards.AnyKeyboard;
 import com.anysoftkeyboard.keyboards.Keyboard;
 import java.util.Arrays;
 
-class ProximityKeyDetector extends KeyDetector {
+public class ProximityKeyDetector extends KeyDetector {
   private static final int MAX_NEARBY_KEYS = 36;
 
   // working area
-  private int[] mDistances = new int[MAX_NEARBY_KEYS];
+  private final int[] mDistances = new int[MAX_NEARBY_KEYS];
 
-  ProximityKeyDetector() {
+  public ProximityKeyDetector() {
     super();
   }
 
@@ -45,8 +45,8 @@ class ProximityKeyDetector extends KeyDetector {
     final int[] touchCoordinates = getCorrectedTouchCoordinates(x, y);
     final int touchX = touchCoordinates[0];
     final int touchY = touchCoordinates[1];
-    int primaryIndex = AnyKeyboardViewBase.NOT_A_KEY;
-    int closestKey = AnyKeyboardViewBase.NOT_A_KEY;
+    int primaryIndex = NOT_A_KEY;
+    int closestKey = NOT_A_KEY;
     int closestKeyDist = mProximityThresholdSquare + 1;
     boolean hasSpace = false;
     int[] distances = mDistances;
@@ -90,7 +90,7 @@ class ProximityKeyDetector extends KeyDetector {
         }
       }
     }
-    if (primaryIndex == AnyKeyboardViewBase.NOT_A_KEY) {
+    if (primaryIndex == NOT_A_KEY) {
       primaryIndex = closestKey;
     }
 
