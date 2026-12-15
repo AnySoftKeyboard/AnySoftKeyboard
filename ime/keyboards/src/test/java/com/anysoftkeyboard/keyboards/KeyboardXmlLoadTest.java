@@ -98,6 +98,28 @@ public class KeyboardXmlLoadTest {
     Assert.assertEquals(".com", urlKeyboard.getKeys().get(0).text.toString());
   }
 
+  @Test
+  public void testLoadSharedPopupXmlResources() {
+    final Context context = getApplicationContext();
+    final DefaultAddOn addOn = new DefaultAddOn(context, context);
+    final int[] popupXmls = {
+      R.xml.popup_domains,
+      R.xml.ext_symbols,
+      R.xml.popup_one_row,
+      R.xml.popup_two_rows,
+      R.xml.popup_three_rows
+    };
+    final int[] expectedCounts = {4, 40, 1, 2, 3};
+
+    for (int i = 0; i < popupXmls.length; i++) {
+      TestXmlKeyboard keyboard =
+          new TestXmlKeyboard(
+              addOn, context, popupXmls[i], Keyboard.KEYBOARD_ROW_MODE_NORMAL, 1.0f);
+      keyboard.loadKeyboard(TEST_DIMENS);
+      Assert.assertEquals(expectedCounts[i], keyboard.getKeys().size());
+    }
+  }
+
   private static class TestXmlKeyboard extends Keyboard {
     TestXmlKeyboard(
         AddOn keyboardAddOn,

@@ -178,7 +178,7 @@ public class ExternalAnyKeyboardRowsTest {
     Keyboard.Key key = TestableAnySoftKeyboard.findKeyWithPrimaryKeyCode(KeyCodes.DOMAIN, keyboard);
     Assert.assertNotNull(key);
 
-    Assert.assertEquals(R.xml.popup_domains, key.popupResId);
+    Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.popup_domains, key.popupResId);
 
     Assert.assertEquals(".com", key.text);
     Assert.assertEquals(".com", key.label);
