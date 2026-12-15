@@ -2,7 +2,6 @@ apply plugin: 'java'
 
 apply from: "${rootDir}/gradle/jacoco.gradle"
 apply from: "${rootDir}/gradle/errorprone.gradle"
-apply from: "${rootDir}/gradle/java_ci_test_tasks.gradle"
 
 dependencies {
     implementation libs.junit

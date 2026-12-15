@@ -12,6 +12,12 @@ import tempfile
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent.parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import modules_sharder  # noqa: E402
+
 MAINTAINER_USER = "menny"
 MAINTAINER_TEAM = "AnySoftKeyboard/maintainers"
 ANDROID_CHANGED_RE = re.compile(
@@ -601,23 +607,7 @@ def _stage_fix_forward_changes(*, runner: Runner = _default_run) -> bool:
 
 def _android_unit_test_compile_tasks(root: Optional[Path] = None) -> List[str]:
     repo_root = root or Path(os.getcwd())
-    tasks: List[str] = []
-    for top_dir in ("ime", "api", "addons"):
-        base = repo_root / top_dir
-        if not base.is_dir():
-            continue
-        for test_dir in sorted(base.rglob("src/test")):
-            if not test_dir.is_dir() or "build" in test_dir.parts:
-                continue
-            mod_dir = test_dir.parent.parent
-            if not (
-                (mod_dir / "build.gradle").is_file()
-                or (mod_dir / "build.gradle.kts").is_file()
-            ):
-                continue
-            rel = mod_dir.relative_to(repo_root).as_posix()
-            tasks.append(f":{rel.replace('/', ':')}:compileDebugUnitTestJavaWithJavac")
-    return tasks
+    return modules_sharder.collect_unit_test_compile_tasks(str(repo_root))
 
 
 def _run_deterministic_verification(*, runner: Runner = _default_run) -> Optional[str]:

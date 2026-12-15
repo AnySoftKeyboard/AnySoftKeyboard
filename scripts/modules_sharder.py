@@ -3,7 +3,69 @@
 import os
 import re
 import sys
-from typing import List
+from typing import Dict, List
+
+_JAVA_PLUGIN_RE = re.compile(
+    r"""(?:apply\s*\(\s*plugin\s*=|apply\s+plugin\s*:|\bid\s*\(?)\s*['"](?:java-library|java)['"]"""
+)
+
+_JAVA_TASK_ALIASES: Dict[str, str] = {
+    "testDebugUnitTest": "test",
+    "testDebugUnitTestCoverage": "jacocoTestReport",
+    "compileDebugUnitTestJavaWithJavac": "compileTestJava",
+}
+
+
+def _module_dir(root_folder: str, module: str) -> str:
+    rel_path = module[1:].replace(":", "/")
+    return os.path.join(root_folder, rel_path) if rel_path else root_folder
+
+
+def is_java_only_module(root_folder: str, module: str) -> bool:
+    """Return True if the module's Gradle build script applies the plain java or java-library plugin."""
+    mod_dir = _module_dir(root_folder, module)
+    for build_name in ("build.gradle", "build.gradle.kts"):
+        build_file = os.path.join(mod_dir, build_name)
+        if os.path.isfile(build_file):
+            with open(build_file, "r", encoding="utf-8") as f:
+                lines = [re.sub(r"//.*", "", line) for line in f]
+            return bool(_JAVA_PLUGIN_RE.search("\n".join(lines)))
+    return False
+
+
+def resolve_module_tasks(root_folder: str, module: str, requested_tasks: List[str]) -> List[str]:
+    """Translate requested Android-style CI task names for plain Java modules."""
+    if not is_java_only_module(root_folder, module):
+        return list(requested_tasks)
+    return [_JAVA_TASK_ALIASES.get(task, task) for task in requested_tasks]
+
+
+def collect_unit_test_compile_tasks(root_folder: str) -> List[str]:
+    """Collect module-qualified unit-test compile tasks for modules under ime, api, and addons."""
+    tasks: List[str] = []
+    for top_dir in ("ime", "api", "addons"):
+        base = os.path.join(root_folder, top_dir)
+        if not os.path.isdir(base):
+            continue
+        test_dirs: List[str] = []
+        for dirpath, dirnames, _ in os.walk(base):
+            dirnames[:] = sorted(d for d in dirnames if d != "build")
+            if os.path.basename(dirpath) == "test" and os.path.basename(os.path.dirname(dirpath)) == "src":
+                test_dirs.append(dirpath)
+        for test_dir in sorted(test_dirs):
+            mod_dir = os.path.dirname(os.path.dirname(test_dir))
+            if not (
+                os.path.isfile(os.path.join(mod_dir, "build.gradle"))
+                or os.path.isfile(os.path.join(mod_dir, "build.gradle.kts"))
+            ):
+                continue
+            rel = os.path.relpath(mod_dir, root_folder).replace(os.sep, "/")
+            module = f":{rel.replace('/', ':')}"
+            for resolved_task in resolve_module_tasks(
+                root_folder, module, ["compileDebugUnitTestJavaWithJavac"]
+            ):
+                tasks.append(f"{module}:{resolved_task}")
+    return tasks
 
 
 def _collect_gradle_modules(root_folder: str, projects_lst: str) -> List[str]:
@@ -22,13 +84,15 @@ def _collect_gradle_modules(root_folder: str, projects_lst: str) -> List[str]:
     return list(modules_with_src)
 
 
-if __name__ == "__main__":
-    projects_lst = sys.argv[1]
-    root_dir = sys.argv[2]
-    sharding_type = sys.argv[3]
-    tasks = sys.argv[4].split(",")
-    output_file = sys.argv[5]
-    modules_to_skip = list() if len(sys.argv) < 7 else sys.argv[6].split(",")
+def build_gradle_args(
+    projects_lst: str,
+    root_dir: str,
+    sharding_type: str,
+    tasks: List[str],
+    modules_to_skip: List[str] = None,
+) -> str:
+    if modules_to_skip is None:
+        modules_to_skip = list()
 
     print(f"modules from {root_dir} for sharding {sharding_type}:")
     all_modules = _collect_gradle_modules(root_dir, projects_lst)
@@ -38,7 +102,7 @@ if __name__ == "__main__":
         if skip in all_modules:
             print(f" - remove {skip}")
             all_modules.remove(skip)
-    
+
     extra_args = ""
     if sharding_type in ['addons_0', 'addons_1', 'addons_2']:
         packs = map(lambda apk: apk[:-4],
@@ -86,13 +150,31 @@ if __name__ == "__main__":
                 shard_index += 1
     else:
         raise Exception(f"Unkown sharding_type '{sharding_type}'")
-    
+
     tasks_to_run = list()
     for module in modules_to_shard:
-        tasks_to_run.extend([f"{module}:{task}" for task in tasks])
+        resolved_tasks = resolve_module_tasks(root_dir, module, tasks)
+        tasks_to_run.extend([f"{module}:{task}" for task in resolved_tasks])
 
     gradle_cmd = ' '.join(tasks_to_run)
-    print(f"gradle args: {gradle_cmd} {extra_args}")
+    return f"{gradle_cmd} {extra_args}"
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--unit-test-compile-tasks":
+        for task in collect_unit_test_compile_tasks(sys.argv[2]):
+            print(task)
+        sys.exit(0)
+
+    projects_lst = sys.argv[1]
+    root_dir = sys.argv[2]
+    sharding_type = sys.argv[3]
+    tasks = sys.argv[4].split(",")
+    output_file = sys.argv[5]
+    modules_to_skip = list() if len(sys.argv) < 7 else sys.argv[6].split(",")
+
+    gradle_args = build_gradle_args(projects_lst, root_dir, sharding_type, tasks, modules_to_skip)
+    print(f"gradle args: {gradle_args}")
 
     with open(output_file, "w+") as output_f:
-        output_f.write(f"{gradle_cmd} {extra_args}")
+        output_f.write(gradle_args)

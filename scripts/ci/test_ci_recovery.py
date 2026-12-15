@@ -634,6 +634,10 @@ class CiRecoveryTest(unittest.TestCase):
             root = Path(tmp)
             (root / "ime" / "app" / "src" / "test").mkdir(parents=True)
             (root / "ime" / "app" / "build.gradle").write_text("", encoding="utf-8")
+            (root / "ime" / "touchoffset" / "src" / "test").mkdir(parents=True)
+            (root / "ime" / "touchoffset" / "build.gradle").write_text(
+                "apply plugin: 'java-library'\n", encoding="utf-8"
+            )
             (root / "ime" / "addons" / "keyboard_themes" / "src" / "main").mkdir(parents=True)
             (root / "ime" / "addons" / "keyboard_themes" / "build.gradle").write_text(
                 "", encoding="utf-8"
@@ -645,6 +649,7 @@ class CiRecoveryTest(unittest.TestCase):
                 tasks,
                 [
                     ":ime:app:compileDebugUnitTestJavaWithJavac",
+                    ":ime:touchoffset:compileTestJava",
                     ":addons:base:apk:compileDebugUnitTestJavaWithJavac",
                 ],
             )
