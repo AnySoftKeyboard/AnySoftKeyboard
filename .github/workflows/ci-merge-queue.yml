@@ -41,12 +41,10 @@ jobs:
       - name: Compile and assemble debug targets
         run: |
           UNIT_TEST_COMPILE_TASKS=()
-          while IFS= read -r dir; do
-            mod="${dir%/src/test}"
-            if [[ -f "${mod}/build.gradle" || -f "${mod}/build.gradle.kts" ]]; then
-              UNIT_TEST_COMPILE_TASKS+=(":${mod//\//:}:compileDebugUnitTestJavaWithJavac")
-            fi
-          done < <(find ime api addons -type d -path '*/src/test' ! -path '*/build/*' | sort)
+          UNIT_TEST_COMPILE_TASKS_OUTPUT=$(python3 scripts/modules_sharder.py --unit-test-compile-tasks "${PWD}")
+          if [[ -n "${UNIT_TEST_COMPILE_TASKS_OUTPUT}" ]]; then
+            mapfile -t UNIT_TEST_COMPILE_TASKS <<< "${UNIT_TEST_COMPILE_TASKS_OUTPUT}"
+          fi
           ./gradlew --stacktrace \
             compileJava \
             compileTestJava \

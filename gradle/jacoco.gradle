@@ -48,6 +48,20 @@ plugins.withId('com.android.library') {
     }
 }
 
+plugins.withId('java') {
+    if (!project.plugins.hasPlugin('com.android.application') && !project.plugins.hasPlugin('com.android.library')) {
+        tasks.named('jacocoTestReport', JacocoReport).configure { JacocoReport task ->
+            task.dependsOn tasks.named('test')
+            task.reports {
+                xml.required = true
+                xml.outputLocation = file("${rootProject.buildDir}/jacoco/jacoco${project.path.replace(':', '-')}-jacocoTestReport.xml")
+                html.required = true
+                html.outputLocation = file("${project.buildDir}/jacoco/report/html/test")
+            }
+        }
+    }
+}
+
 private void createJacocoReportTask(testTaskName, name) {
     tasks.register("${testTaskName}Coverage", JacocoReport) { JacocoReport task ->
         task.dependsOn tasks.named("$testTaskName")
