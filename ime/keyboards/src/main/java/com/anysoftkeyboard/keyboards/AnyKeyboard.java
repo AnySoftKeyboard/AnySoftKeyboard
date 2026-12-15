@@ -36,7 +36,6 @@ import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
 import com.anysoftkeyboard.keyboards.views.KeyDrawableStateProvider;
 import com.anysoftkeyboard.utils.EmojiUtils;
 import com.anysoftkeyboard.utils.Workarounds;
-import com.menny.android.anysoftkeyboard.BuildConfig;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.reflect.Array;
@@ -95,13 +94,9 @@ public abstract class AnyKeyboard extends Keyboard {
         askContext,
         xmlLayoutResId,
         KEYBOARD_ROW_MODE_NORMAL,
-        KeyboardSupport.getKeyboardHeightFactor(askContext).blockingFirst());
+        keyboardAddOnProvider.getKeyboardHeightFactor());
     mKeyboardAddOnProvider = keyboardAddOnProvider;
-    final KeyboardAddOnAndBuilder addOn =
-        (keyboardAddOn instanceof KeyboardAddOnAndBuilder)
-            ? (KeyboardAddOnAndBuilder) keyboardAddOn
-            : null;
-    mSupportsGestureTyping = addOn == null || addOn.supportsGestureTyping();
+    mSupportsGestureTyping = resolveSupportsGestureTyping(keyboardAddOn);
     // no generic rows in popup
   }
 
@@ -129,13 +124,14 @@ public abstract class AnyKeyboard extends Keyboard {
         askContext,
         xmlLayoutResId,
         mode,
-        KeyboardSupport.getKeyboardHeightFactor(askContext).blockingFirst());
+        keyboardAddOnProvider.getKeyboardHeightFactor());
     mKeyboardAddOnProvider = keyboardAddOnProvider;
-    final KeyboardAddOnAndBuilder addOn =
-        (keyboardAddOn instanceof KeyboardAddOnAndBuilder)
-            ? (KeyboardAddOnAndBuilder) keyboardAddOn
-            : null;
-    mSupportsGestureTyping = addOn == null || addOn.supportsGestureTyping();
+    mSupportsGestureTyping = resolveSupportsGestureTyping(keyboardAddOn);
+  }
+
+  private static boolean resolveSupportsGestureTyping(@NonNull AddOn keyboardAddOn) {
+    return !(keyboardAddOn instanceof KeyboardAddOnProperties)
+        || ((KeyboardAddOnProperties) keyboardAddOn).supportsGestureTyping();
   }
 
   @Override
@@ -247,11 +243,11 @@ public abstract class AnyKeyboard extends Keyboard {
             }
             break;
           case KeyCodes.DOMAIN:
-            key.text = key.label = KeyboardPrefs.getDefaultDomain(askContext);
+            key.text = key.label = mKeyboardAddOnProvider.getDefaultDomain();
             key.popupResId = com.anysoftkeyboard.keyboards.R.xml.popup_domains;
             break;
           case KeyCodes.MODE_ALPHABET:
-            if (KeyboardPrefs.alwaysHideLanguageKey(askContext)
+            if (mKeyboardAddOnProvider.alwaysHideLanguageKey()
                 || !mKeyboardAddOnProvider.hasMultipleAlphabets()) {
               // need to hide this key
               foundLanguageKeyIndices.add(keyIndex);
@@ -323,8 +319,7 @@ public abstract class AnyKeyboard extends Keyboard {
       @NonNull final KeyboardDimens keyboardDimens,
       @Nullable KeyboardExtension topRowPlugin,
       @Nullable KeyboardExtension bottomRowPlugin) {
-    final boolean disallowGenericRowsOverride =
-        KeyboardPrefs.disallowGenericRowOverride(mLocalContext);
+    final boolean disallowGenericRowsOverride = mKeyboardAddOnProvider.disallowGenericRowOverride();
     mGenericRowsHeight = 0;
     if (topRowPlugin != null
         && (!mTopRowWasCreated || disallowGenericRowsOverride)
@@ -380,14 +375,14 @@ public abstract class AnyKeyboard extends Keyboard {
   }
 
   /**
-   * Returns this keyboard's add-on as a {@link KeyboardAddOnAndBuilder}, or {@code null} if the
-   * add-on is not of that type (e.g. {@link GenericKeyboard}). Centralizes the cast that the
+   * Returns this keyboard's add-on as {@link KeyboardAddOnProperties}, or {@code null} if the
+   * add-on does not implement it (e.g. {@link GenericKeyboard}). Centralizes the cast that the
    * radical-IME helpers below all need.
    */
   @Nullable
-  private KeyboardAddOnAndBuilder asExternalAddOn() {
+  private KeyboardAddOnProperties asExternalAddOn() {
     final AddOn addOn = getKeyboardAddOn();
-    return (addOn instanceof KeyboardAddOnAndBuilder) ? (KeyboardAddOnAndBuilder) addOn : null;
+    return (addOn instanceof KeyboardAddOnProperties) ? (KeyboardAddOnProperties) addOn : null;
   }
 
   /**
@@ -396,7 +391,7 @@ public abstract class AnyKeyboard extends Keyboard {
    * (e.g. {@link GenericKeyboard}).
    */
   public boolean isRadicalKeyboard() {
-    final KeyboardAddOnAndBuilder addOn = asExternalAddOn();
+    final KeyboardAddOnProperties addOn = asExternalAddOn();
     return addOn != null && addOn.getHasRadicalInput();
   }
 
@@ -406,7 +401,7 @@ public abstract class AnyKeyboard extends Keyboard {
    * configuration). Returns false for non-radical keyboards.
    */
   public boolean isRadicalKeyCode(int primaryCode) {
-    final KeyboardAddOnAndBuilder addOn = asExternalAddOn();
+    final KeyboardAddOnProperties addOn = asExternalAddOn();
     return addOn != null && addOn.isRadicalKeyCode(primaryCode);
   }
 
@@ -415,7 +410,7 @@ public abstract class AnyKeyboard extends Keyboard {
    * non-ASCII codepoints in long-press popup strings should be stripped (CJK / radical IMEs).
    */
   public boolean isAsciiOnlyPopups() {
-    final KeyboardAddOnAndBuilder addOn = asExternalAddOn();
+    final KeyboardAddOnProperties addOn = asExternalAddOn();
     return addOn != null && addOn.getAsciiOnlyPopups();
   }
 
@@ -426,7 +421,7 @@ public abstract class AnyKeyboard extends Keyboard {
    */
   @Nullable
   public String getRadicalCandidateSelectorKeys() {
-    final KeyboardAddOnAndBuilder addOn = asExternalAddOn();
+    final KeyboardAddOnProperties addOn = asExternalAddOn();
     return addOn != null ? addOn.getRadicalCandidateSelectorKeys() : null;
   }
 
@@ -824,6 +819,37 @@ public abstract class AnyKeyboard extends Keyboard {
     KeyboardExtension getBottomRowPlugin();
 
     boolean hasMultipleAlphabets();
+
+    default float getKeyboardHeightFactor() {
+      return 1.0f;
+    }
+
+    @NonNull
+    default String getDefaultDomain() {
+      return ".com";
+    }
+
+    default boolean alwaysHideLanguageKey() {
+      return false;
+    }
+
+    default boolean disallowGenericRowOverride() {
+      return false;
+    }
+  }
+
+  /** Optional capability metadata exposed by external keyboard add-ons. */
+  interface KeyboardAddOnProperties {
+    boolean supportsGestureTyping();
+
+    boolean getHasRadicalInput();
+
+    boolean isRadicalKeyCode(int keyCode);
+
+    boolean getAsciiOnlyPopups();
+
+    @Nullable
+    String getRadicalCandidateSelectorKeys();
   }
 
   public interface HardKeyboardInputHandler {
@@ -900,7 +926,7 @@ public abstract class AnyKeyboard extends Keyboard {
 
         try {
           if (localAttrId == com.anysoftkeyboard.api.R.attr.shiftedCodes) {
-            mShiftedCodes = KeyboardSupport.getKeyCodesFromTypedArray(a, remoteIndex);
+            mShiftedCodes = KeyboardLayoutSupport.getKeyCodesFromTypedArray(a, remoteIndex);
           } else if (localAttrId == com.anysoftkeyboard.api.R.attr.longPressCode) {
             longPressCode = a.getInt(remoteIndex, 0);
           } else if (localAttrId == com.anysoftkeyboard.api.R.attr.isFunctional) {

@@ -32,7 +32,6 @@ import com.anysoftkeyboard.base.utils.Logger;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
 import com.anysoftkeyboard.keyboards.AnyKeyboard.HardKeyboardTranslator;
 import com.anysoftkeyboard.utils.LocaleTools;
-import com.menny.android.anysoftkeyboard.BuildConfig;
 import java.io.IOException;
 import java.text.ParseException;
 import java.util.Arrays;

@@ -18,7 +18,6 @@ package com.anysoftkeyboard.keyboards;
 
 import android.content.Context;
 import com.anysoftkeyboard.api.KeyCodes;
-import com.menny.android.anysoftkeyboard.R;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -48,11 +47,18 @@ public class KeyboardCondenser {
   private final float mCondensingEdgeFactor;
 
   public KeyboardCondenser(Context askContext, AnyKeyboard keyboard) {
+    this(
+        keyboard,
+        ((float) askContext.getResources().getInteger(R.integer.condensing_precentage)) / 100f,
+        ((float) askContext.getResources().getInteger(R.integer.condensing_precentage_edge))
+            / 100f);
+  }
+
+  public KeyboardCondenser(
+      AnyKeyboard keyboard, float condensingFullFactor, float condensingEdgeFactor) {
     mKeyboard = keyboard;
-    mCondensingFullFactor =
-        ((float) askContext.getResources().getInteger(R.integer.condensing_precentage)) / 100f;
-    mCondensingEdgeFactor =
-        ((float) askContext.getResources().getInteger(R.integer.condensing_precentage_edge)) / 100f;
+    mCondensingFullFactor = condensingFullFactor;
+    mCondensingEdgeFactor = condensingEdgeFactor;
   }
 
   public boolean setCondensedKeys(CondenseType condenseType, KeyboardDimens keyboardDimens) {

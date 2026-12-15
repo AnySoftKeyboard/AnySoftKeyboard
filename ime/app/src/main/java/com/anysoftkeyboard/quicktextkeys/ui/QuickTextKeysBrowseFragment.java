@@ -9,6 +9,7 @@ import com.anysoftkeyboard.addons.AddOnsFactory;
 import com.anysoftkeyboard.keyboards.AnyKeyboard;
 import com.anysoftkeyboard.keyboards.AnyPopupKeyboard;
 import com.anysoftkeyboard.keyboards.Keyboard;
+import com.anysoftkeyboard.keyboards.KeyboardAddOnAndBuilder;
 import com.anysoftkeyboard.keyboards.PopupListKeyboard;
 import com.anysoftkeyboard.keyboards.views.DemoAnyKeyboardView;
 import com.anysoftkeyboard.quicktextkeys.QuickTextKey;
@@ -64,25 +65,29 @@ public class QuickTextKeysBrowseFragment extends AbstractAddOnsBrowserFragment<Q
   protected void applyAddOnToDemoKeyboardView(
       @NonNull QuickTextKey addOn, @NonNull DemoAnyKeyboardView demoKeyboardView) {
     AnyKeyboard keyboard;
+    final AnyKeyboard.KeyboardAddOnProvider addOnProvider =
+        KeyboardAddOnAndBuilder.createKeyboardAddOnProvider(requireContext());
     if (addOn.isPopupKeyboardUsed()) {
       keyboard =
           new AnyPopupKeyboard(
               addOn,
-              getContext(),
+              requireContext(),
               addOn.getPopupKeyboardResId(),
               demoKeyboardView.getThemedKeyboardDimens(),
               addOn.getName(),
               mSkinToneTracker.getDefaultSkinTone(),
-              mGenderTracker.getDefaultGender());
+              mGenderTracker.getDefaultGender(),
+              addOnProvider);
     } else {
       keyboard =
           new PopupListKeyboard(
               addOn,
-              getContext(),
+              requireContext(),
               demoKeyboardView.getThemedKeyboardDimens(),
               addOn.getPopupListNames(),
               addOn.getPopupListValues(),
-              addOn.getName());
+              addOn.getName(),
+              addOnProvider);
     }
     keyboard.loadKeyboard(demoKeyboardView.getThemedKeyboardDimens());
     demoKeyboardView.setKeyboard(keyboard, null, null);

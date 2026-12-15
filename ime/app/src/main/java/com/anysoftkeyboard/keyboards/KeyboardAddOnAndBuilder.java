@@ -24,7 +24,8 @@ import com.anysoftkeyboard.addons.AddOnImpl;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 
-public class KeyboardAddOnAndBuilder extends AddOnImpl {
+public class KeyboardAddOnAndBuilder extends AddOnImpl
+    implements AnyKeyboard.KeyboardAddOnProperties {
 
   private final int mResId;
   private final int mLandscapeResId;
@@ -203,7 +204,7 @@ public class KeyboardAddOnAndBuilder extends AddOnImpl {
     return mRadicalKeyCharacters != null && mRadicalKeyCharacters.indexOf((char) keyCode) >= 0;
   }
 
-  static AnyKeyboard.KeyboardAddOnProvider createKeyboardAddOnProvider(
+  public static AnyKeyboard.KeyboardAddOnProvider createKeyboardAddOnProvider(
       @NonNull Context askContext) {
     return new AnyKeyboard.KeyboardAddOnProvider() {
       @Override
@@ -221,6 +222,27 @@ public class KeyboardAddOnAndBuilder extends AddOnImpl {
       @Override
       public boolean hasMultipleAlphabets() {
         return AnyApplication.getKeyboardFactory(askContext).hasMultipleAlphabets();
+      }
+
+      @Override
+      public float getKeyboardHeightFactor() {
+        return KeyboardSupport.getKeyboardHeightFactor(askContext).blockingFirst();
+      }
+
+      @NonNull
+      @Override
+      public String getDefaultDomain() {
+        return KeyboardPrefs.getDefaultDomain(askContext);
+      }
+
+      @Override
+      public boolean alwaysHideLanguageKey() {
+        return KeyboardPrefs.alwaysHideLanguageKey(askContext);
+      }
+
+      @Override
+      public boolean disallowGenericRowOverride() {
+        return KeyboardPrefs.disallowGenericRowOverride(askContext);
       }
     };
   }
