@@ -68,7 +68,7 @@ rules_ts_ext.deps(
 )
 use_repo(rules_ts_ext, "npm_typescript")
 
-bazel_dep(name = "aspect_rules_lint", version = "1.13.0")
+bazel_dep(name = "aspect_rules_lint", version = "2.9.1")
 bazel_dep(name = "buildifier_prebuilt", version = "8.2.1.2")
 bazel_dep(name = "ape", version = "1.1.0")
 # This is for formatting and linting
@@ -108,6 +108,12 @@ use_repo(
 http_jar = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_jar")
 
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_jar(
+    name = "checkstyle",
+    sha256 = "e41c24433723ba310a30e41da4f449c105ad47cab2ae9e6be5e06606a647dbca",
+    url = "https://github.com/checkstyle/checkstyle/releases/download/checkstyle-10.26.1/checkstyle-10.26.1-all.jar",
+)
 
 http_jar(
     name = "google-java-format",

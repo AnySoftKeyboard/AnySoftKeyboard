@@ -1,6 +1,7 @@
 load("@aspect_rules_js//js:defs.bzl", "js_binary")
 load("//js:ts.bzl", "ts_library")
 load("//js:ts_test.bzl", "ts_test")
+load("//tools:linters.bzl", "buildifier_package_test")
 
 ts_library(
     name = "checkers_lib",
@@ -29,3 +30,5 @@ ts_test(
     tags = ["ci:merge_queue"],
     deps = [":checkers_lib"],
 )
+
+buildifier_package_test()

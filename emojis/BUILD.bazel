@@ -1,6 +1,7 @@
 load("@contrib_rules_jvm//java:defs.bzl", "JUNIT5_DEPS")
 load("@rules_java//java:defs.bzl", "java_binary", "java_library")
 load("//tools:java.bzl", "java_junit5_test")
+load("//tools:linters.bzl", "buildifier_package_test")
 
 java_library(
     name = "emoji_utils",
@@ -73,3 +74,5 @@ java_junit5_test(
         "@maven//:org_junit_jupiter_junit_jupiter_api",
     ] + JUNIT5_DEPS,
 )
+
+buildifier_package_test()

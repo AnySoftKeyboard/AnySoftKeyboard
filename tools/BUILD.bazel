@@ -1,12 +1,10 @@
 load("@aspect_rules_lint//format:defs.bzl", "format_multirun")
 load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
-load("@npm//:eslint/package_json.bzl", eslint_bin = "bin")
 load("@npm//:prettier/package_json.bzl", prettier = "bin")
 load("@rules_java//java:defs.bzl", "java_binary")
+load("//tools:linters.bzl", "buildifier_package_test")
 
 package(default_visibility = ["//visibility:public"])
-
-eslint_bin.eslint_binary(name = "eslint")
 
 prettier.prettier_binary(
     name = "prettier",
@@ -40,6 +38,15 @@ native_binary(
         "//:gitignore",
         "//:yamlfmt.yml",
     ],
+)
+
+java_binary(
+    name = "checkstyle",
+    jvm_flags = [
+        "-Dconfig_loc=config/checkstyle",
+    ],
+    main_class = "com.puppycrawl.tools.checkstyle.Main",
+    runtime_deps = ["@checkstyle//jar"],
 )
 
 java_binary(
@@ -94,3 +101,5 @@ config_setting(
     name = "collect_code_coverage",
     values = {"collect_code_coverage": "true"},
 )
+
+buildifier_package_test()

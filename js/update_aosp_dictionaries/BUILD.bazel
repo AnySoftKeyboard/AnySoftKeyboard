@@ -1,5 +1,6 @@
 load("@aspect_rules_js//js:defs.bzl", "js_binary")
 load("//js:ts.bzl", "ts_library")
+load("//tools:linters.bzl", "buildifier_package_test")
 
 ts_library(
     name = "update_aosp_dictionaries_lib",
@@ -25,3 +26,5 @@ js_binary(
     data = [":update_aosp_dictionaries_lib"],
     entry_point = "index.js",
 )
+
+buildifier_package_test()

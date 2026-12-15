@@ -54,17 +54,6 @@ jobs:
       - uses: ./.github/actions/setup-android-gradle
       - name: check
         run: ./scripts/ci/ci_check.sh
-      - uses: ./.github/actions/collect-reports
-        if: always()
-        with:
-          file_pattern: checkstyle*.html
-          output_folder: collected_reports/checkstyle
-      - uses: actions/upload-artifact@v6.0.0
-        if: always()
-        continue-on-error: true
-        with:
-          name: checks-reports
-          path: collected_reports
   linters:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

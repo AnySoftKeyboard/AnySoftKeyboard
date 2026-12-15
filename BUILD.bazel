@@ -2,6 +2,7 @@ load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@aspect_rules_ts//ts:defs.bzl", "ts_config")
 load("@bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")
 load("@npm//:defs.bzl", "npm_link_all_packages")
+load("//tools:linters.bzl", "buildifier_package_test")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -26,22 +27,14 @@ copy_to_bin(
 )
 
 exports_files(
-    [".clang-tidy"],
+    [
+        ".clang-tidy",
+        ".oxlintrc.json",
+    ],
     visibility = ["//visibility:public"],
 )
 
 npm_link_all_packages(name = "node_modules")
-
-js_library(
-    name = "eslintrc",
-    srcs = ["eslint.config.mjs"],
-    deps = [
-        "//:node_modules/@eslint/eslintrc",
-        "//:node_modules/@eslint/js",
-        "//:node_modules/@typescript-eslint",
-        "//:node_modules/globals",
-    ],
-)
 
 js_library(
     name = "prettierrc",
@@ -52,3 +45,5 @@ alias(
     name = "format",
     actual = "//tools:format",
 )
+
+buildifier_package_test()

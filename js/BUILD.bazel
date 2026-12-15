@@ -1,1 +1,5 @@
+load("//tools:linters.bzl", "buildifier_package_test")
+
 package(default_visibility = ["//:__subpackages__"])
+
+buildifier_package_test()

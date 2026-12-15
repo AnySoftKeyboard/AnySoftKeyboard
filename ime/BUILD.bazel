@@ -1,0 +1,34 @@
+load("//tools:linters.bzl", "CHECKSTYLE_SRC_PATTERNS", "buildifier_package_test", "checkstyle_srcs_test")
+
+checkstyle_srcs_test(
+    name = "app_checkstyle",
+    srcs = glob(
+        ["app/src/" + p for p in CHECKSTYLE_SRC_PATTERNS],
+        allow_empty = True,
+        exclude = ["**/build/**"],
+    ),
+)
+
+checkstyle_srcs_test(
+    name = "addons_checkstyle",
+    srcs = glob(
+        ["addons/**/src/" + p for p in CHECKSTYLE_SRC_PATTERNS],
+        allow_empty = True,
+        exclude = ["**/build/**"],
+    ),
+)
+
+checkstyle_srcs_test(
+    name = "libs_checkstyle",
+    srcs = glob(
+        ["**/src/" + p for p in CHECKSTYLE_SRC_PATTERNS],
+        allow_empty = True,
+        exclude = [
+            "app/**",
+            "addons/**",
+            "**/build/**",
+        ],
+    ),
+)
+
+buildifier_package_test()

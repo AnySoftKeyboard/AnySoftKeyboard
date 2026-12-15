@@ -1,0 +1,11 @@
+load("//tools:linters.bzl", "buildifier_package_test")
+
+exports_files(
+    [
+        "checkstyle.xml",
+        "suppressions.xml",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+buildifier_package_test()
