@@ -184,7 +184,8 @@ public class KeyboardSwitcher {
     mDisposable.add(
         prefs
             .getBoolean(
-                R.string.settings_key_support_keyboard_type_state_row_type_2,
+                com.anysoftkeyboard.keyboards.R.string
+                    .settings_key_support_keyboard_type_state_row_type_2,
                 R.bool.settings_default_true)
             .asObservable()
             .subscribe(
@@ -196,7 +197,8 @@ public class KeyboardSwitcher {
     mDisposable.add(
         prefs
             .getBoolean(
-                R.string.settings_key_support_keyboard_type_state_row_type_3,
+                com.anysoftkeyboard.keyboards.R.string
+                    .settings_key_support_keyboard_type_state_row_type_3,
                 R.bool.settings_default_true)
             .asObservable()
             .subscribe(
@@ -208,7 +210,8 @@ public class KeyboardSwitcher {
     mDisposable.add(
         prefs
             .getBoolean(
-                R.string.settings_key_support_keyboard_type_state_row_type_4,
+                com.anysoftkeyboard.keyboards.R.string
+                    .settings_key_support_keyboard_type_state_row_type_4,
                 R.bool.settings_default_true)
             .asObservable()
             .subscribe(
@@ -220,7 +223,8 @@ public class KeyboardSwitcher {
     mDisposable.add(
         prefs
             .getBoolean(
-                R.string.settings_key_support_keyboard_type_state_row_type_5,
+                com.anysoftkeyboard.keyboards.R.string
+                    .settings_key_support_keyboard_type_state_row_type_5,
                 R.bool.settings_default_true)
             .asObservable()
             .subscribe(
@@ -412,7 +416,14 @@ public class KeyboardSwitcher {
       String keyboardId,
       int mode) {
     return new GenericKeyboard(
-        addOn, context, layoutResId, landscapeLayoutResId, name, keyboardId, mode);
+        addOn,
+        context,
+        layoutResId,
+        landscapeLayoutResId,
+        name,
+        keyboardId,
+        mode,
+        KeyboardAddOnAndBuilder.createKeyboardAddOnProvider(context));
   }
 
   private AnyKeyboard[] getAlphabetKeyboards() {

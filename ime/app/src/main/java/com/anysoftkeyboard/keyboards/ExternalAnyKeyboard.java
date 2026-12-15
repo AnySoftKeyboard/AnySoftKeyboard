@@ -29,11 +29,9 @@ import androidx.annotation.XmlRes;
 import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.api.KeyCodes;
 import com.anysoftkeyboard.base.utils.Logger;
-import com.anysoftkeyboard.ime.AnySoftKeyboardBase;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
 import com.anysoftkeyboard.keyboards.AnyKeyboard.HardKeyboardTranslator;
 import com.anysoftkeyboard.utils.LocaleTools;
-import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.BuildConfig;
 import java.io.IOException;
 import java.text.ParseException;
@@ -94,7 +92,7 @@ public class ExternalAnyKeyboard extends AnyKeyboard implements HardKeyboardTran
         additionalIsLetterExceptions,
         sentenceSeparators,
         mode,
-        AnyApplication.getKeyboardExtensionFactory(askContext).getEnabledAddOn());
+        null);
   }
 
   public ExternalAnyKeyboard(
@@ -110,11 +108,42 @@ public class ExternalAnyKeyboard extends AnyKeyboard implements HardKeyboardTran
       String sentenceSeparators,
       @KeyboardRowModeId int mode,
       @Nullable KeyboardExtension extKbd) {
+    this(
+        keyboardAddOn,
+        askContext,
+        xmlLayoutResId,
+        xmlLandscapeResId,
+        name,
+        iconResId,
+        qwertyTranslationId,
+        defaultDictionary,
+        additionalIsLetterExceptions,
+        sentenceSeparators,
+        mode,
+        extKbd,
+        KeyboardAddOnProvider.NO_OP);
+  }
+
+  public ExternalAnyKeyboard(
+      @NonNull AddOn keyboardAddOn,
+      @NonNull Context askContext,
+      @XmlRes int xmlLayoutResId,
+      @XmlRes int xmlLandscapeResId,
+      @NonNull CharSequence name,
+      int iconResId,
+      int qwertyTranslationId,
+      String defaultDictionary,
+      String additionalIsLetterExceptions,
+      String sentenceSeparators,
+      @KeyboardRowModeId int mode,
+      @Nullable KeyboardExtension extKbd,
+      @NonNull KeyboardAddOnProvider keyboardAddOnProvider) {
     super(
         keyboardAddOn,
         askContext,
         getKeyboardId(askContext, xmlLayoutResId, xmlLandscapeResId),
-        mode);
+        mode,
+        keyboardAddOnProvider);
     mName = name;
     mIconId = iconResId;
     mDefaultDictionary = defaultDictionary;
@@ -159,8 +188,8 @@ public class ExternalAnyKeyboard extends AnyKeyboard implements HardKeyboardTran
   @Override
   public void loadKeyboard(
       final KeyboardDimens keyboardDimens,
-      @NonNull KeyboardExtension topRowPlugin,
-      @NonNull KeyboardExtension bottomRowPlugin) {
+      @Nullable KeyboardExtension topRowPlugin,
+      @Nullable KeyboardExtension bottomRowPlugin) {
     super.loadKeyboard(keyboardDimens, topRowPlugin, bottomRowPlugin);
     // After generic top/bottom rows are merged in, optionally strip non-ASCII
     // popup characters. Bottom-row keys are created by GenericRowKeyboard so
@@ -398,7 +427,7 @@ public class ExternalAnyKeyboard extends AnyKeyboard implements HardKeyboardTran
 
   @Override
   public void translatePhysicalCharacter(
-      HardKeyboardAction action, AnySoftKeyboardBase ime, int multiTapTimeout) {
+      HardKeyboardAction action, HardKeyboardInputHandler ime, int multiTapTimeout) {
     if (mHardKeyboardTranslator != null) {
       final int translated;
       if (action.isAltActive()

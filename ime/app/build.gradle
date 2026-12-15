@@ -124,6 +124,7 @@ dependencies {
     implementation project(':ime:permissions')
     implementation project(':ime:fileprovider')
     implementation project(':ime:touchoffset')
+    implementation project(':ime:keyboards')
 
     implementation libs.androidx.fragment
     implementation libs.androidx.appcompat

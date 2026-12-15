@@ -107,5 +107,6 @@ include ':ime:releaseinfo'
 include ':ime:chewbacca'
 include ':ime:permissions'
 include ':ime:touchoffset'
+include ':ime:keyboards'
 
 include ':ime:app'
