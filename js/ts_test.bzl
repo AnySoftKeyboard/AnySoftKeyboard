@@ -55,8 +55,8 @@ def ts_test(name, entry_point, deps, data = [], size = "small", tags = None):
             "//conditions:default": node_options,
         }),
         env = {
-            "NODE_PATH": "$(BINDIR):.",
             "FORCE_COLOR": "1",
+            "NODE_PATH": "$(BINDIR):.",
         },
         size = size,
         tags = tags,

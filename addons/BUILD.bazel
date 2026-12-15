@@ -1,4 +1,4 @@
-load("//tools:linters.bzl", "CHECKSTYLE_SRC_PATTERNS", "checkstyle_srcs_test")
+load("//tools:linters.bzl", "CHECKSTYLE_SRC_PATTERNS", "buildifier_package_test", "checkstyle_srcs_test")
 
 checkstyle_srcs_test(
     name = "base_checkstyle",
@@ -35,3 +35,5 @@ checkstyle_srcs_test(
         exclude = ["**/build/**"],
     ),
 )
+
+buildifier_package_test()

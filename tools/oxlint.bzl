@@ -59,21 +59,21 @@ def lint_oxlint_aspect(
     return aspect(
         implementation = _oxlint_aspect_impl,
         attrs = {
-            "_oxlint": attr.label(
-                default = binary,
-                executable = True,
-                cfg = "exec",
+            "_args": attr.string_list(
+                default = args,
             ),
             "_config": attr.label(
                 default = config,
                 allow_single_file = True,
                 mandatory = True,
             ),
+            "_oxlint": attr.label(
+                default = binary,
+                executable = True,
+                cfg = "exec",
+            ),
             "_rule_kinds": attr.string_list(
                 default = rule_kinds,
-            ),
-            "_args": attr.string_list(
-                default = args,
             ),
         },
     )

@@ -1,3 +1,5 @@
+load("//tools:linters.bzl", "buildifier_package_test")
+
 exports_files(
     [
         "checkstyle.xml",
@@ -5,3 +7,5 @@ exports_files(
     ],
     visibility = ["//visibility:public"],
 )
+
+buildifier_package_test()
