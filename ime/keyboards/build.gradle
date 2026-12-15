@@ -12,6 +12,7 @@ android {
 dependencies {
     api project(':api')
     api project(':ime:addons')
+    api project(':ime:touchoffset')
     implementation project(':ime:base')
     implementation libs.androidx.annotation
 

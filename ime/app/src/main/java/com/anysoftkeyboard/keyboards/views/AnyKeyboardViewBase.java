@@ -90,7 +90,7 @@ import java.util.Map;
 
 public class AnyKeyboardViewBase extends View implements InputViewBinder, PointerTracker.UIProxy {
   // Miscellaneous constants
-  public static final int NOT_A_KEY = -1;
+  public static final int NOT_A_KEY = KeyDetector.NOT_A_KEY;
   static final String TAG = "ASKKbdViewBase";
   private static final int[] ACTION_KEY_TYPES =
       new int[] {

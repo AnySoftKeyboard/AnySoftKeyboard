@@ -6,6 +6,7 @@ import static com.anysoftkeyboard.keyboards.ExternalAnyKeyboardTest.SIMPLE_Keybo
 import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.MyShadowPaint;
 import com.anysoftkeyboard.addons.DefaultAddOn;
+import com.anysoftkeyboard.keyboards.views.MiniKeyboardKeyDetector;
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -327,5 +328,28 @@ public class AnyPopupKeyboardTest {
     assertKeyValues(keyboard, 't', vGap + keyHeight + vGap, hGap / 2);
     assertKeyValues(keyboard, 'a', vGap, 4 * hGap + 4 * keyWidth);
     assertKeyValues(keyboard, 's', vGap, 3 * hGap + hGap / 2 + 3 * keyWidth);
+  }
+
+  @Test
+  public void testMiniKeyboardKeyDetectorUnaffectedWhenNoProviderAttached() {
+    final AnyPopupKeyboard popupKeyboard =
+        new AnyPopupKeyboard(
+            new DefaultAddOn(getApplicationContext(), getApplicationContext()),
+            getApplicationContext(),
+            "abc",
+            SIMPLE_KeyboardDimens,
+            "");
+    final MiniKeyboardKeyDetector miniDetector = new MiniKeyboardKeyDetector(40f);
+    final Keyboard.Key[] miniKeys = miniDetector.setKeyboard(popupKeyboard, null);
+    miniDetector.setCorrection(-10f, -10f);
+
+    Assert.assertNull(miniDetector.getTouchOffsetProvider());
+    final Keyboard.Key target = miniKeys[1];
+    final int rawX = Keyboard.Key.getCenterX(target) + 10;
+    final int rawY = Keyboard.Key.getCenterY(target) + 10;
+    final int[] codes = miniDetector.newCodeArray();
+    final int index = miniDetector.getKeyIndexAndNearbyCodes(rawX, rawY, codes);
+    Assert.assertEquals(1, index);
+    Assert.assertEquals(target.getPrimaryCode(), codes[0]);
   }
 }

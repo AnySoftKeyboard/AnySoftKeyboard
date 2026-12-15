@@ -24,6 +24,8 @@ import com.anysoftkeyboard.touchoffset.TouchOffsetProvider;
 import java.util.Arrays;
 
 public abstract class KeyDetector {
+  public static final int NOT_A_KEY = -1;
+
   @Nullable protected AnyKeyboard mKeyboard;
 
   private final int[] mNearByCodes;
@@ -141,10 +143,10 @@ public abstract class KeyDetector {
    *
    * @return Allocates and returns an array that can hold all key indices returned by {@link
    *     #getKeyIndexAndNearbyCodes} method. All elements in the returned array are initialized by
-   *     {@link AnyKeyboardViewBase#NOT_A_KEY} value.
+   *     {@link KeyDetector#NOT_A_KEY} value.
    */
-  int[] newCodeArray() {
-    Arrays.fill(mNearByCodes, AnyKeyboardViewBase.NOT_A_KEY);
+  public int[] newCodeArray() {
+    Arrays.fill(mNearByCodes, NOT_A_KEY);
     return mNearByCodes;
   }
 
