@@ -22,7 +22,6 @@ import android.graphics.Paint;
 import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.util.Predicate;
 import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
 import com.anysoftkeyboard.utils.EmojiUtils;
@@ -46,7 +45,28 @@ public class AnyPopupKeyboard extends AnyKeyboard {
       @NonNull CharSequence keyboardName,
       @Nullable EmojiUtils.SkinTone defaultSkinTone,
       @Nullable EmojiUtils.Gender defaultGender) {
-    super(keyboardAddOn, askContext, xmlLayoutResId, KEYBOARD_ROW_MODE_NORMAL);
+    this(
+        keyboardAddOn,
+        askContext,
+        xmlLayoutResId,
+        keyboardDimens,
+        keyboardName,
+        defaultSkinTone,
+        defaultGender,
+        KeyboardAddOnProvider.NO_OP);
+  }
+
+  public AnyPopupKeyboard(
+      @NonNull AddOn keyboardAddOn,
+      Context askContext,
+      int xmlLayoutResId,
+      @NonNull final KeyboardDimens keyboardDimens,
+      @NonNull CharSequence keyboardName,
+      @Nullable EmojiUtils.SkinTone defaultSkinTone,
+      @Nullable EmojiUtils.Gender defaultGender,
+      @NonNull KeyboardAddOnProvider keyboardAddOnProvider) {
+    super(
+        keyboardAddOn, askContext, xmlLayoutResId, KEYBOARD_ROW_MODE_NORMAL, keyboardAddOnProvider);
     mDefaultSkinTone = defaultSkinTone;
     mDefaultGender = defaultGender;
     mKeyboardName = keyboardName;
@@ -59,7 +79,28 @@ public class AnyPopupKeyboard extends AnyKeyboard {
       CharSequence popupCharacters,
       @NonNull final KeyboardDimens keyboardDimens,
       @NonNull String keyboardName) {
-    super(keyboardAddOn, askContext, askContext, getPopupLayout(popupCharacters));
+    this(
+        keyboardAddOn,
+        askContext,
+        popupCharacters,
+        keyboardDimens,
+        keyboardName,
+        KeyboardAddOnProvider.NO_OP);
+  }
+
+  public AnyPopupKeyboard(
+      @NonNull AddOn keyboardAddOn,
+      @NonNull Context askContext,
+      CharSequence popupCharacters,
+      @NonNull final KeyboardDimens keyboardDimens,
+      @NonNull String keyboardName,
+      @NonNull KeyboardAddOnProvider keyboardAddOnProvider) {
+    super(
+        keyboardAddOn,
+        askContext,
+        askContext,
+        getPopupLayout(popupCharacters),
+        keyboardAddOnProvider);
     mDefaultSkinTone = null;
     mDefaultGender = null;
     mKeyboardName = keyboardName;
@@ -114,19 +155,10 @@ public class AnyPopupKeyboard extends AnyKeyboard {
     // there is nothing to look for, and the caller keeps the original key.
     if (skinTone == null && gender == null) return null;
 
-    final Predicate<AnyKey> checker =
-        aKey ->
-            (skinTone == null || aKey.getSkinTones().contains(skinTone))
-                && (gender == null || aKey.getGenders().contains(gender));
-
-    return findKeyWithPredicate(keys, checker);
-  }
-
-  @Nullable
-  private static AnyKey findKeyWithPredicate(List<Key> keys, Predicate<AnyKey> checker) {
     for (Key key : keys) {
       var aKey = (AnyKey) key;
-      if (checker.test(aKey)) {
+      if ((skinTone == null || aKey.getSkinTones().contains(skinTone))
+          && (gender == null || aKey.getGenders().contains(gender))) {
         return aKey;
       }
     }

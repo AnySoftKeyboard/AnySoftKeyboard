@@ -9,8 +9,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.viewpager.widget.PagerAdapter;
 import com.anysoftkeyboard.addons.DefaultAddOn;
+import com.anysoftkeyboard.keyboards.AnyKeyboard;
 import com.anysoftkeyboard.keyboards.AnyPopupKeyboard;
 import com.anysoftkeyboard.keyboards.Keyboard;
+import com.anysoftkeyboard.keyboards.KeyboardAddOnAndBuilder;
 import com.anysoftkeyboard.keyboards.PopupListKeyboard;
 import com.anysoftkeyboard.keyboards.views.AnyKeyboardViewWithMiniKeyboard;
 import com.anysoftkeyboard.keyboards.views.OnKeyboardActionListener;
@@ -119,6 +121,8 @@ import net.evendanan.pixel.ViewPagerWithDisable;
     QuickTextKey addOn = mAddOns[position];
     AnyPopupKeyboard keyboard = mPopupKeyboards[position];
     if (keyboard == null || position == 0 /*ALWAYS re-create history, in case it has changed*/) {
+      final AnyKeyboard.KeyboardAddOnProvider addOnProvider =
+          KeyboardAddOnAndBuilder.createKeyboardAddOnProvider(mContext);
       if (addOn.isPopupKeyboardUsed()) {
         keyboard =
             new AnyPopupKeyboard(
@@ -128,7 +132,8 @@ import net.evendanan.pixel.ViewPagerWithDisable;
                 keyboardView.getThemedKeyboardDimens(),
                 addOn.getName(),
                 mDefaultSkinTonePrefTracker.getDefaultSkinTone(),
-                mDefaultGenderPrefTracker.getDefaultGender());
+                mDefaultGenderPrefTracker.getDefaultGender(),
+                addOnProvider);
       } else {
         keyboard =
             new PopupListKeyboard(
@@ -137,7 +142,8 @@ import net.evendanan.pixel.ViewPagerWithDisable;
                 keyboardView.getThemedKeyboardDimens(),
                 addOn.getPopupListNames(),
                 addOn.getPopupListValues(),
-                addOn.getName());
+                addOn.getName(),
+                addOnProvider);
       }
       mPopupKeyboards[position] = keyboard;
       final int keyboardViewMaxWidth = keyboardView.getThemedKeyboardDimens().getKeyboardMaxWidth();

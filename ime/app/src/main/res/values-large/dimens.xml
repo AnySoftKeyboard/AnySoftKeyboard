@@ -50,7 +50,4 @@
     <dimen name="key_bottom_inset">4dp</dimen>
     <dimen name="key_right_inset">4dp</dimen>
     <dimen name="key_left_inset">4dp</dimen>
-
-    <integer name="condensing_precentage">80</integer>
-    <integer name="condensing_precentage_edge">65</integer>
 </resources>

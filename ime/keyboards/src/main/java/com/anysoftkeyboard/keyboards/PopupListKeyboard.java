@@ -15,14 +15,33 @@ public class PopupListKeyboard extends AnyPopupKeyboard {
       List<String> keysNames,
       List<String> keyValues,
       CharSequence name) {
+    this(
+        keyboardAddOn,
+        askContext,
+        keyboardDimens,
+        keysNames,
+        keyValues,
+        name,
+        KeyboardAddOnProvider.NO_OP);
+  }
+
+  public PopupListKeyboard(
+      @NonNull AddOn keyboardAddOn,
+      Context askContext,
+      KeyboardDimens keyboardDimens,
+      List<String> keysNames,
+      List<String> keyValues,
+      CharSequence name,
+      @NonNull KeyboardAddOnProvider keyboardAddOnProvider) {
     super(
         keyboardAddOn,
         askContext,
-        com.anysoftkeyboard.addons.quicktext.R.xml.quick_text_list_popup,
+        R.xml.quick_text_list_popup,
         keyboardDimens,
         name,
         null,
-        null);
+        null,
+        keyboardAddOnProvider);
     int rowWidth = 0;
     Key baseKey = getKeys().get(0);
     Row row = baseKey.row;

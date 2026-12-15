@@ -34,8 +34,10 @@ import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.base.utils.CompatUtils;
 import com.anysoftkeyboard.base.utils.Logger;
 import com.anysoftkeyboard.devicespecific.PressVibrator;
+import com.anysoftkeyboard.keyboards.AnyKeyboard;
 import com.anysoftkeyboard.keyboards.AnyPopupKeyboard;
 import com.anysoftkeyboard.keyboards.Keyboard;
+import com.anysoftkeyboard.keyboards.KeyboardAddOnAndBuilder;
 import com.anysoftkeyboard.overlay.OverlayData;
 import com.anysoftkeyboard.prefs.AnimationsLevel;
 import com.anysoftkeyboard.theme.KeyboardTheme;
@@ -133,30 +135,35 @@ public class AnyKeyboardViewWithMiniKeyboard extends SizeSensitiveAnyKeyboardVie
   @NonNull
   protected AnyPopupKeyboard createPopupKeyboardForKey(
       @NonNull AddOn keyboardAddOn, @NonNull Keyboard.Key popupKey) {
+    final Context appContext = getContext().getApplicationContext();
+    final AnyKeyboard.KeyboardAddOnProvider addOnProvider =
+        KeyboardAddOnAndBuilder.createKeyboardAddOnProvider(appContext);
     if (popupKey.popupCharacters != null) {
       // in this case, we must use ASK's context to inflate views and XMLs
       return new AnyPopupKeyboard(
           mDefaultAddOn,
-          getContext().getApplicationContext(),
+          appContext,
           popupKey.popupCharacters,
           mMiniKeyboard.getThemedKeyboardDimens(),
-          "");
+          "",
+          addOnProvider);
     } else {
       Logger.d(
           "CRUSHER",
           "popupKey.externalResourcePopupLayout is %s. keyboard is %s, local is %s",
           popupKey.externalResourcePopupLayout,
           keyboardAddOn.getPackageContext().getPackageName(),
-          getContext().getApplicationContext().getPackageName());
+          appContext.getPackageName());
 
       return new AnyPopupKeyboard(
           popupKey.externalResourcePopupLayout ? keyboardAddOn : mDefaultAddOn,
-          getContext().getApplicationContext(),
+          appContext,
           popupKey.popupResId,
           mMiniKeyboard.getThemedKeyboardDimens(),
           "",
           null,
-          null);
+          null,
+          addOnProvider);
     }
   }
 

@@ -9,10 +9,6 @@ import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.addons.DefaultAddOn;
 import com.anysoftkeyboard.api.KeyCodes;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
-import com.anysoftkeyboard.keyboards.physical.HardKeyboardActionImpl;
-import com.anysoftkeyboard.keyboards.views.KeyDrawableStateProvider;
-import com.menny.android.anysoftkeyboard.AnyApplication;
-import com.menny.android.anysoftkeyboard.R;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.Assert;
@@ -70,89 +66,6 @@ public class ExternalAnyKeyboardTest {
   }
 
   @Test
-  public void testGeneralProperties() throws Exception {
-    AnyKeyboard keyboard =
-        AnyApplication.getKeyboardFactory(getApplicationContext())
-            .getEnabledAddOn()
-            .createKeyboard(Keyboard.KEYBOARD_ROW_MODE_NORMAL);
-    Assert.assertNotNull(keyboard);
-    Assert.assertTrue(keyboard instanceof ExternalAnyKeyboard);
-    Assert.assertEquals("en", keyboard.getDefaultDictionaryLocale());
-    Assert.assertEquals("English", keyboard.getKeyboardName());
-    Assert.assertEquals("c7535083-4fe6-49dc-81aa-c5438a1a343a", keyboard.getKeyboardId());
-    Assert.assertEquals(
-        com.anysoftkeyboard.language.english.pack.R.drawable.ic_status_english,
-        keyboard.getKeyboardIconResId());
-    Assert.assertEquals(1, keyboard.getKeyboardMode());
-  }
-
-  @Test
-  public void testLoadedKeyboard() throws Exception {
-    AnyKeyboard keyboard =
-        AnyApplication.getKeyboardFactory(getApplicationContext())
-            .getEnabledAddOn()
-            .createKeyboard(Keyboard.KEYBOARD_ROW_MODE_NORMAL);
-    Assert.assertNotNull(keyboard);
-    keyboard.loadKeyboard(SIMPLE_KeyboardDimens);
-
-    Assert.assertEquals(SIMPLE_KeyboardDimens.getKeyboardMaxWidth(), keyboard.getMinWidth());
-    Assert.assertEquals(
-        ExternalAnyKeyboardRowsTest.calculateKeyboardHeight(1, 4, 0, SIMPLE_KeyboardDimens),
-        keyboard.getHeight());
-    Assert.assertEquals(40, keyboard.getKeys().size());
-    Assert.assertNotNull(keyboard.getShiftKey());
-    Assert.assertEquals(KeyCodes.SHIFT, keyboard.getShiftKey().mCodes[0]);
-  }
-
-  @Test
-  public void testDrawableState() throws Exception {
-    // NOTE: this is used ONLY for the key's background drawable!
-    AnyKeyboard keyboard =
-        AnyApplication.getKeyboardFactory(getApplicationContext())
-            .getEnabledAddOn()
-            .createKeyboard(Keyboard.KEYBOARD_ROW_MODE_NORMAL);
-    Assert.assertNotNull(keyboard);
-    keyboard.loadKeyboard(SIMPLE_KeyboardDimens);
-
-    KeyDrawableStateProvider provider = new KeyDrawableStateProvider(1, 2, 3, 4, 5);
-    AnyKeyboard.AnyKey key = (AnyKeyboard.AnyKey) keyboard.getKeys().get(4);
-    Assert.assertFalse(key.isFunctional());
-    Assert.assertArrayEquals(provider.KEY_STATE_NORMAL, key.getCurrentDrawableState(provider));
-    key.onPressed();
-    Assert.assertArrayEquals(provider.KEY_STATE_PRESSED, key.getCurrentDrawableState(provider));
-    key.onReleased();
-    Assert.assertArrayEquals(provider.KEY_STATE_NORMAL, key.getCurrentDrawableState(provider));
-
-    AnyKeyboard.AnyKey shiftKey = (AnyKeyboard.AnyKey) keyboard.getShiftKey();
-    Assert.assertNotNull(shiftKey);
-    Assert.assertEquals(KeyCodes.SHIFT, shiftKey.getPrimaryCode());
-    Assert.assertTrue(shiftKey.isFunctional());
-    Assert.assertArrayEquals(
-        provider.KEY_STATE_FUNCTIONAL_NORMAL, shiftKey.getCurrentDrawableState(provider));
-    shiftKey.onPressed();
-    Assert.assertArrayEquals(
-        provider.KEY_STATE_FUNCTIONAL_PRESSED, shiftKey.getCurrentDrawableState(provider));
-    shiftKey.onReleased();
-    Assert.assertArrayEquals(
-        provider.KEY_STATE_FUNCTIONAL_NORMAL, shiftKey.getCurrentDrawableState(provider));
-
-    // enter
-    AnyKeyboard.AnyKey enterKey =
-        (AnyKeyboard.AnyKey) keyboard.getKeys().get(keyboard.getKeys().size() - 1);
-    Assert.assertNotNull(enterKey);
-    Assert.assertEquals(KeyCodes.ENTER, enterKey.getPrimaryCode());
-    Assert.assertTrue(enterKey.isFunctional());
-    Assert.assertArrayEquals(
-        provider.KEY_STATE_ACTION_NORMAL, enterKey.getCurrentDrawableState(provider));
-    enterKey.onPressed();
-    Assert.assertArrayEquals(
-        provider.KEY_STATE_ACTION_PRESSED, enterKey.getCurrentDrawableState(provider));
-    enterKey.onReleased();
-    Assert.assertArrayEquals(
-        provider.KEY_STATE_ACTION_NORMAL, enterKey.getCurrentDrawableState(provider));
-  }
-
-  @Test
   public void testCodesParsing() throws Exception {
     ExternalAnyKeyboard keyboard =
         new ExternalAnyKeyboard(
@@ -161,7 +74,7 @@ public class ExternalAnyKeyboardTest {
             R.xml.keyboard_with_codes_as_letters,
             R.xml.keyboard_with_codes_as_letters,
             "test",
-            R.drawable.sym_keyboard_notification_icon,
+            0,
             0,
             "en",
             "",
@@ -175,7 +88,7 @@ public class ExternalAnyKeyboardTest {
     Assert.assertEquals((int) 'z', keyZ.getCodeAtIndex(0, false));
     Assert.assertEquals((int) 'Z', keyZ.getCodeAtIndex(0, true));
     Assert.assertEquals("1żžź", keyZ.popupCharacters.toString());
-    Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.popup_one_row, keyZ.popupResId);
+    Assert.assertEquals(R.xml.popup_one_row, keyZ.popupResId);
 
     final Keyboard.Key keyX = keyboard.getKeys().get(1);
     Assert.assertNotNull(keyX);
@@ -185,24 +98,13 @@ public class ExternalAnyKeyboardTest {
     Assert.assertTrue(TextUtils.isEmpty(keyX.popupCharacters));
     Assert.assertEquals(0, keyX.popupResId);
 
-    /*disabled due to Robolectric issue: https://github.com/robolectric/robolectric/pull/3671
-            final AnyKeyboard.AnyKey key3 = (AnyKeyboard.AnyKey) keyboard.getKeys().get(2);
-            Assert.assertNotNull(key3);
-            Assert.assertEquals("\'", key3.label.toString());
-            Assert.assertEquals((int) '\'', key3.getPrimaryCode());
-            Assert.assertEquals((int) '\'', key3.getCodeAtIndex(0, false));
-            Assert.assertEquals((int) '\"', key3.getCodeAtIndex(0, true));
-            Assert.assertEquals("„\"”", key3.popupCharacters.toString());
-            Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.popup_one_row, key3.popupResId);
-            Assert.assertTrue(key3.isFunctional());
-    */
     final AnyKeyboard.AnyKey keyMinus4 = (AnyKeyboard.AnyKey) keyboard.getKeys().get(3);
     Assert.assertNotNull(keyMinus4);
     Assert.assertEquals(-4, keyMinus4.getPrimaryCode());
     Assert.assertEquals(-4, keyMinus4.getCodeAtIndex(0, false));
     Assert.assertEquals(-4, keyMinus4.getCodeAtIndex(0, true));
     Assert.assertEquals("f", keyMinus4.popupCharacters.toString());
-    Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.popup_one_row, keyMinus4.popupResId);
+    Assert.assertEquals(R.xml.popup_one_row, keyMinus4.popupResId);
     Assert.assertTrue(keyMinus4.isFunctional());
 
     final AnyKeyboard.AnyKey keyMinus5 = (AnyKeyboard.AnyKey) keyboard.getKeys().get(4);
@@ -228,7 +130,7 @@ public class ExternalAnyKeyboardTest {
     Assert.assertFalse(keyP.isFunctional());
 
     final AnyKeyboard.AnyKey key99 = (AnyKeyboard.AnyKey) keyboard.getKeys().get(6);
-    Assert.assertNotNull(keyP);
+    Assert.assertNotNull(key99);
     Assert.assertEquals(99, key99.getPrimaryCode());
     Assert.assertEquals('c', key99.getCodeAtIndex(0, false));
     Assert.assertEquals('C', key99.getCodeAtIndex(0, true));
@@ -237,7 +139,7 @@ public class ExternalAnyKeyboardTest {
     Assert.assertEquals('e', key99.getCodeAtIndex(2, false));
     Assert.assertEquals('E', key99.getCodeAtIndex(2, true));
     Assert.assertEquals("ĥ", key99.popupCharacters.toString());
-    Assert.assertEquals(com.anysoftkeyboard.keyboards.R.xml.popup_one_row, key99.popupResId);
+    Assert.assertEquals(R.xml.popup_one_row, key99.popupResId);
     Assert.assertFalse(key99.isFunctional());
   }
 
@@ -250,7 +152,7 @@ public class ExternalAnyKeyboardTest {
             R.xml.keyboard_with_codes_as_letters,
             R.xml.keyboard_with_codes_as_letters,
             "test",
-            R.drawable.sym_keyboard_notification_icon,
+            0,
             0,
             "en",
             "*&\uD83D\uDC71\u200D♂!️",
@@ -258,31 +160,22 @@ public class ExternalAnyKeyboardTest {
             Keyboard.KEYBOARD_ROW_MODE_NORMAL);
     keyboard.loadKeyboard(SIMPLE_KeyboardDimens);
 
-    // sanity: known characters
     Assert.assertTrue(keyboard.isInnerWordLetter('a'));
     Assert.assertTrue(keyboard.isInnerWordLetter('b'));
-    // known, generic, inner letters
     Assert.assertTrue(keyboard.isInnerWordLetter('\''));
     Assert.assertTrue(keyboard.isInnerWordLetter(AnyKeyboard.CURLY_QUOTE));
-    // additional
     Assert.assertTrue(keyboard.isInnerWordLetter('*'));
     Assert.assertTrue(keyboard.isInnerWordLetter('&'));
     Assert.assertTrue(keyboard.isInnerWordLetter(Character.codePointAt("\uD83D\uDC71\u200D♂️", 0)));
     Assert.assertTrue(keyboard.isInnerWordLetter('!'));
-
-    // COMBINING_SPACING_MARK
     Assert.assertTrue(keyboard.isInnerWordLetter('ಂ'));
-    // NON_SPACING_MARK
     Assert.assertTrue(keyboard.isInnerWordLetter('\u032A'));
 
-    // whitespaces are not
     Assert.assertFalse(keyboard.isInnerWordLetter(' '));
     Assert.assertFalse(keyboard.isInnerWordLetter('\n'));
     Assert.assertFalse(keyboard.isInnerWordLetter('\t'));
-    // digits are not
     Assert.assertFalse(keyboard.isInnerWordLetter('0'));
     Assert.assertFalse(keyboard.isInnerWordLetter('1'));
-    // punctuation are not
     Assert.assertFalse(keyboard.isInnerWordLetter('?'));
     Assert.assertFalse(keyboard.isInnerWordLetter('('));
     Assert.assertFalse(keyboard.isInnerWordLetter('.'));
@@ -300,7 +193,7 @@ public class ExternalAnyKeyboardTest {
             R.xml.keyboard_with_autocap,
             R.xml.keyboard_with_autocap,
             "test",
-            R.drawable.sym_keyboard_notification_icon,
+            0,
             0,
             "en",
             "",
@@ -315,7 +208,7 @@ public class ExternalAnyKeyboardTest {
             R.xml.keyboard_with_false_autocap,
             R.xml.keyboard_with_false_autocap,
             "test",
-            R.drawable.sym_keyboard_notification_icon,
+            0,
             0,
             "en",
             "",
@@ -330,37 +223,56 @@ public class ExternalAnyKeyboardTest {
             R.xml.keyboard_with_codes_as_letters,
             R.xml.keyboard_with_codes_as_letters,
             "test",
-            R.drawable.sym_keyboard_notification_icon,
+            0,
             0,
             "en",
             "",
             "",
             Keyboard.KEYBOARD_ROW_MODE_NORMAL);
     keyboardDefault.loadKeyboard(SIMPLE_KeyboardDimens);
-    // Check that autocap works
+
     Assert.assertTrue(keyboardAutocap.autoCap);
     Assert.assertFalse(keyboardFalseAutocap.autoCap);
-    // Make sure default to on
     Assert.assertTrue(keyboardDefault.autoCap);
   }
 
   @Test
   public void testInjectedKeyboardAddOnProviderControlsRowsAndLanguageKey() {
-    final KeyboardExtension topRow =
-        AnyApplication.getTopRowFactory(mContext).getAllAddOns().get(0);
     final KeyboardExtension bottomRow =
-        AnyApplication.getBottomRowFactory(mContext).getAllAddOns().get(3);
+        new KeyboardExtension(
+            mContext,
+            mContext,
+            1,
+            "test_bottom_row",
+            "Bottom Row",
+            R.xml.test_ext_kbd_row_with_symbols,
+            KeyboardExtension.TYPE_BOTTOM,
+            KeyboardExtension.SCOPE_ANY,
+            "Bottom row",
+            false,
+            0);
     final KeyboardExtension extKbd =
-        AnyApplication.getKeyboardExtensionFactory(mContext).getEnabledAddOn();
+        new KeyboardExtension(
+            mContext,
+            mContext,
+            1,
+            "test_ext_kbd",
+            "Ext",
+            R.xml.test_keyboard,
+            KeyboardExtension.TYPE_EXTENSION,
+            KeyboardExtension.SCOPE_ANY,
+            "Ext",
+            false,
+            0);
 
     final ExternalAnyKeyboard singleAlphabetKeyboard =
         new ExternalAnyKeyboard(
             mDefaultAddOn,
             mContext,
-            R.xml.keyboard_without_top_bottom_rows,
-            R.xml.keyboard_without_top_bottom_rows,
+            R.xml.test_keyboard,
+            R.xml.test_keyboard,
             "test",
-            R.drawable.sym_keyboard_notification_icon,
+            0,
             0,
             "en",
             "",
@@ -370,7 +282,7 @@ public class ExternalAnyKeyboardTest {
             new AnyKeyboard.KeyboardAddOnProvider() {
               @Override
               public KeyboardExtension getTopRowPlugin() {
-                return topRow;
+                return null;
               }
 
               @Override
@@ -394,10 +306,10 @@ public class ExternalAnyKeyboardTest {
         new ExternalAnyKeyboard(
             mDefaultAddOn,
             mContext,
-            R.xml.keyboard_without_top_bottom_rows,
-            R.xml.keyboard_without_top_bottom_rows,
+            R.xml.test_keyboard,
+            R.xml.test_keyboard,
             "test",
-            R.drawable.sym_keyboard_notification_icon,
+            0,
             0,
             "en",
             "",
@@ -407,7 +319,7 @@ public class ExternalAnyKeyboardTest {
             new AnyKeyboard.KeyboardAddOnProvider() {
               @Override
               public KeyboardExtension getTopRowPlugin() {
-                return topRow;
+                return null;
               }
 
               @Override
@@ -442,8 +354,6 @@ public class ExternalAnyKeyboardTest {
     Assert.assertEquals('X', handler.getCurrentCharacter('b', fakeInputHandler, 5000));
     Assert.assertEquals(List.of(1), deletedCounts);
 
-    // Also verify HardKeyboardActionImpl + HardKeyboardTranslator signature without
-    // AnySoftKeyboardBase
     ExternalAnyKeyboard keyboard =
         new ExternalAnyKeyboard(
             mDefaultAddOn,
@@ -457,8 +367,31 @@ public class ExternalAnyKeyboardTest {
             "",
             "",
             Keyboard.KEYBOARD_ROW_MODE_NORMAL);
-    HardKeyboardActionImpl action = new HardKeyboardActionImpl();
-    keyboard.translatePhysicalCharacter(action, fakeInputHandler, 5000);
-    Assert.assertFalse(action.getKeyCodeWasChanged());
+
+    final boolean[] changed = {false};
+    AnyKeyboard.HardKeyboardAction fakeAction =
+        new AnyKeyboard.HardKeyboardAction() {
+          @Override
+          public int getKeyCode() {
+            return 'a';
+          }
+
+          @Override
+          public boolean isAltActive() {
+            return false;
+          }
+
+          @Override
+          public boolean isShiftActive() {
+            return false;
+          }
+
+          @Override
+          public void setNewKeyCode(int keyCode) {
+            changed[0] = true;
+          }
+        };
+    keyboard.translatePhysicalCharacter(fakeAction, fakeInputHandler, 5000);
+    Assert.assertFalse(changed[0]);
   }
 }

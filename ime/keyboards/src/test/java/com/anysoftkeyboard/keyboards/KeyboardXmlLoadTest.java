@@ -120,6 +120,33 @@ public class KeyboardXmlLoadTest {
     }
   }
 
+  @Test
+  public void testCondenserLoadsResourcePercentages() {
+    final Context context = getApplicationContext();
+    final DefaultAddOn addOn = new DefaultAddOn(context, context);
+    ExternalAnyKeyboard keyboard =
+        new ExternalAnyKeyboard(
+            addOn,
+            context,
+            R.xml.test_keyboard,
+            R.xml.test_keyboard,
+            "test",
+            0,
+            0,
+            "en",
+            "",
+            "",
+            Keyboard.KEYBOARD_ROW_MODE_NORMAL);
+    keyboard.loadKeyboard(TEST_DIMENS);
+    int originalWidth = keyboard.getKeys().get(0).width;
+
+    KeyboardCondenser condenser = new KeyboardCondenser(context, keyboard);
+    Assert.assertTrue(condenser.setCondensedKeys(CondenseType.Split, TEST_DIMENS));
+    Assert.assertTrue(keyboard.getKeys().get(0).width < originalWidth);
+    Assert.assertTrue(condenser.setCondensedKeys(CondenseType.None, TEST_DIMENS));
+    Assert.assertEquals(originalWidth, keyboard.getKeys().get(0).width);
+  }
+
   private static class TestXmlKeyboard extends Keyboard {
     TestXmlKeyboard(
         AddOn keyboardAddOn,
