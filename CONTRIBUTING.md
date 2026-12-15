@@ -14,7 +14,7 @@ To develop this project, you'll need:
 
 Each PR is verified by multiple tasks:
 
-- Static-Analysis is done with checkstyle, lint and Error-Prone. Run `./scripts/ci/ci_check.sh` to execute all checks.
+- Static-Analysis is done with Checkstyle (via Bazel: `bazel test //...`), Android Lint (`./scripts/ci/ci_check_lint.sh`), and Error-Prone (during Gradle compilation). Run `./scripts/ci/ci_check.sh` to verify Gradle task configuration.
 - Unit-Tests are verified using `./gradlew testDebugUnitTest`.
 
 ## Components

@@ -1,0 +1,37 @@
+load("//tools:linters.bzl", "CHECKSTYLE_SRC_PATTERNS", "checkstyle_srcs_test")
+
+checkstyle_srcs_test(
+    name = "base_checkstyle",
+    srcs = glob(
+        ["base/**/src/" + p for p in CHECKSTYLE_SRC_PATTERNS],
+        allow_empty = True,
+        exclude = ["**/build/**"],
+    ),
+)
+
+checkstyle_srcs_test(
+    name = "languages_checkstyle",
+    srcs = glob(
+        ["languages/**/src/" + p for p in CHECKSTYLE_SRC_PATTERNS],
+        allow_empty = True,
+        exclude = ["**/build/**"],
+    ),
+)
+
+checkstyle_srcs_test(
+    name = "themes_checkstyle",
+    srcs = glob(
+        ["themes/**/src/" + p for p in CHECKSTYLE_SRC_PATTERNS],
+        allow_empty = True,
+        exclude = ["**/build/**"],
+    ),
+)
+
+checkstyle_srcs_test(
+    name = "quicktexts_checkstyle",
+    srcs = glob(
+        ["quicktexts/**/src/" + p for p in CHECKSTYLE_SRC_PATTERNS],
+        allow_empty = True,
+        exclude = ["**/build/**"],
+    ),
+)

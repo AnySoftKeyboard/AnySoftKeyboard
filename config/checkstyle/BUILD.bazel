@@ -1,0 +1,7 @@
+exports_files(
+    [
+        "checkstyle.xml",
+        "suppressions.xml",
+    ],
+    visibility = ["//visibility:public"],
+)

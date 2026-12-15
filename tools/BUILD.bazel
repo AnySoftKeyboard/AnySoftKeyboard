@@ -43,6 +43,15 @@ native_binary(
 )
 
 java_binary(
+    name = "checkstyle",
+    jvm_flags = [
+        "-Dconfig_loc=config/checkstyle",
+    ],
+    main_class = "com.puppycrawl.tools.checkstyle.Main",
+    runtime_deps = ["@checkstyle//jar"],
+)
+
+java_binary(
     name = "java-format",
     args = [
         "--set-exit-if-changed",
