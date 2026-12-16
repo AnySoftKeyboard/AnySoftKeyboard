@@ -39,6 +39,7 @@ import com.f2prateek.rx.preferences2.Preference;
 import com.f2prateek.rx.preferences2.RxSharedPreferences;
 import io.reactivex.Observable;
 import io.reactivex.functions.Consumer;
+import io.reactivex.subjects.BehaviorSubject;
 import java.io.File;
 import java.util.Calendar;
 import java.util.Map;
@@ -63,6 +64,9 @@ public class RxSharedPrefs {
   @NonNull private final Resources mResources;
   @NonNull private final RxSharedPreferences mRxSharedPreferences;
 
+  @NonNull
+  private final BehaviorSubject<Boolean> mIsUnlocked = BehaviorSubject.createDefault(false);
+
   public RxSharedPrefs(@NonNull Context context, @NonNull Consumer<File> restorer) {
     mResources = context.getResources();
     final SharedPreferences sp =
@@ -71,8 +75,14 @@ public class RxSharedPrefs {
             workingSharedPrefs -> {
               applyAutoPrefsFile(context, restorer);
               upgradeSettingsValues(workingSharedPrefs);
+              mIsUnlocked.onNext(true);
             });
     mRxSharedPreferences = RxSharedPreferences.create(sp);
+  }
+
+  @NonNull
+  public Observable<Boolean> getIsUnlocked() {
+    return mIsUnlocked.hide().distinctUntilChanged();
   }
 
   private static void upgradeSettingsValues(@NonNull SharedPreferences sp) {
