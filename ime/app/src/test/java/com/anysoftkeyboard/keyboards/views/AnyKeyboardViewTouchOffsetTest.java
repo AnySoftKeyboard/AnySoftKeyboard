@@ -11,6 +11,7 @@ import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.ViewTestUtils;
 import com.anysoftkeyboard.addons.DefaultAddOn;
 import com.anysoftkeyboard.keyboards.AnyKeyboard;
+import com.anysoftkeyboard.keyboards.CondenseType;
 import com.anysoftkeyboard.keyboards.GenericKeyboard;
 import com.anysoftkeyboard.keyboards.Keyboard;
 import com.anysoftkeyboard.rx.TestRxSchedulers;
@@ -20,6 +21,8 @@ import com.anysoftkeyboard.touchoffset.TouchOffsetCalibrator;
 import com.anysoftkeyboard.touchoffset.TouchOffsetProvider;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.Assert;
 import org.junit.Before;
@@ -395,6 +398,60 @@ public class AnyKeyboardViewTouchOffsetTest {
     mViewUnderTest.commitTouchOffsetWord("a", "a");
     calibrator.getOffset(aCenterX, aCenterY, offset);
     Assert.assertEquals(0f, offset[0], 0f);
+  }
+
+  @Test
+  public void testCondenseTypesYieldDistinctProfileKeysAndIsolateOffsets() {
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_touch_offset_calibration, true);
+    final TouchOffsetCalibrator calibrator = mViewUnderTest.getTouchOffsetCalibrator();
+
+    final Set<String> keys = new HashSet<>();
+    for (CondenseType type : CondenseType.values()) {
+      mEnglishKeyboard.setCondensedKeys(type);
+      final String key =
+          AnyKeyboardView.buildTouchOffsetProfileKey(
+              mViewUnderTest.getResources(), mEnglishKeyboard);
+      Assert.assertTrue("Duplicate profile key for " + type + ": " + key, keys.add(key));
+    }
+
+    // Train full-width (None) profile.
+    mEnglishKeyboard.setCondensedKeys(CondenseType.None);
+    mViewUnderTest.setKeyboard(mEnglishKeyboard, 0);
+    final AnyKeyboard.AnyKey aKeyNone = findKey('a');
+    for (int i = 0; i < 15; i++) {
+      tapKey('a', 5, 0, 100L + i * 200L, 40L);
+      mViewUnderTest.commitTouchOffsetWord("a", "a");
+    }
+    final float[] noneOffset = new float[2];
+    calibrator.getOffset(
+        Keyboard.Key.getCenterX(aKeyNone), Keyboard.Key.getCenterY(aKeyNone), noneOffset);
+    Assert.assertTrue(noneOffset[0] < -0.5f);
+
+    // Switch to Split, CompactToLeft, CompactToRight -> each starts isolated at zero.
+    for (CondenseType condensedType :
+        new CondenseType[] {
+          CondenseType.Split, CondenseType.CompactToLeft, CondenseType.CompactToRight
+        }) {
+      mEnglishKeyboard.setCondensedKeys(condensedType);
+      mViewUnderTest.setKeyboard(mEnglishKeyboard, 0);
+      final AnyKeyboard.AnyKey aKeyCondensed = findKey('a');
+      final float[] condensedOffset = new float[2];
+      calibrator.getOffset(
+          Keyboard.Key.getCenterX(aKeyCondensed),
+          Keyboard.Key.getCenterY(aKeyCondensed),
+          condensedOffset);
+      Assert.assertEquals(
+          "Expected isolated zero X offset for " + condensedType, 0f, condensedOffset[0], 0f);
+      Assert.assertEquals(
+          "Expected isolated zero Y offset for " + condensedType, 0f, condensedOffset[1], 0f);
+    }
+
+    // Switching back to None restores the trained None offset.
+    mEnglishKeyboard.setCondensedKeys(CondenseType.None);
+    mViewUnderTest.setKeyboard(mEnglishKeyboard, 0);
+    calibrator.getOffset(
+        Keyboard.Key.getCenterX(aKeyNone), Keyboard.Key.getCenterY(aKeyNone), noneOffset);
+    Assert.assertTrue(noneOffset[0] < -0.5f);
   }
 
   private void tapKey(int codePoint, int offsetX, int offsetY, long downTime, long duration) {

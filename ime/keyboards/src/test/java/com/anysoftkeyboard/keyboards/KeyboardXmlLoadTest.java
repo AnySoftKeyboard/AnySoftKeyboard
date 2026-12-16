@@ -147,6 +147,38 @@ public class KeyboardXmlLoadTest {
     Assert.assertEquals(originalWidth, keyboard.getKeys().get(0).width);
   }
 
+  @Test
+  public void testAnyKeyboardExposesCondenseType() {
+    final Context context = getApplicationContext();
+    final DefaultAddOn addOn = new DefaultAddOn(context, context);
+    ExternalAnyKeyboard keyboard =
+        new ExternalAnyKeyboard(
+            addOn,
+            context,
+            R.xml.test_keyboard,
+            R.xml.test_keyboard,
+            "test",
+            0,
+            0,
+            "en",
+            "",
+            "",
+            Keyboard.KEYBOARD_ROW_MODE_NORMAL);
+    keyboard.loadKeyboard(TEST_DIMENS);
+
+    Assert.assertEquals(CondenseType.None, keyboard.getCondenseType());
+    for (CondenseType type :
+        new CondenseType[] {
+          CondenseType.Split,
+          CondenseType.CompactToLeft,
+          CondenseType.CompactToRight,
+          CondenseType.None
+        }) {
+      keyboard.setCondensedKeys(type);
+      Assert.assertEquals(type, keyboard.getCondenseType());
+    }
+  }
+
   private static class TestXmlKeyboard extends Keyboard {
     TestXmlKeyboard(
         AddOn keyboardAddOn,

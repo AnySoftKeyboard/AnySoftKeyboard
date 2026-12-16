@@ -311,7 +311,13 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
     final String orientationName =
         orientation == Configuration.ORIENTATION_LANDSCAPE ? "landscape" : "portrait";
     final String layoutType = keyboard.isAlphabetKeyboard() ? "alphabet" : "non_alphabet";
-    return orientationName + ":" + layoutType + ":mode_" + keyboard.getKeyboardMode();
+    return orientationName
+        + ":"
+        + layoutType
+        + ":mode_"
+        + keyboard.getKeyboardMode()
+        + ":condense_"
+        + keyboard.getCondenseType().name();
   }
 
   @Override

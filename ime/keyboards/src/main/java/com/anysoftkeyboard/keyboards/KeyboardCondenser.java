@@ -17,6 +17,7 @@
 package com.anysoftkeyboard.keyboards;
 
 import android.content.Context;
+import androidx.annotation.NonNull;
 import com.anysoftkeyboard.api.KeyCodes;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -59,6 +60,11 @@ public class KeyboardCondenser {
     mKeyboard = keyboard;
     mCondensingFullFactor = condensingFullFactor;
     mCondensingEdgeFactor = condensingEdgeFactor;
+  }
+
+  @NonNull
+  public CondenseType getCondenseType() {
+    return mKeyboardCondenseType;
   }
 
   public boolean setCondensedKeys(CondenseType condenseType, KeyboardDimens keyboardDimens) {

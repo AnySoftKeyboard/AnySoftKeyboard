@@ -135,12 +135,15 @@ public class KeyboardCondenserTest {
     mKeys.add(row2Right);
 
     KeyboardCondenser condenser = new KeyboardCondenser(mKeyboard, 0.8f, 0.6f);
+    Assert.assertEquals(CondenseType.None, condenser.getCondenseType());
 
     // Same type as initial None is a no-op.
     Assert.assertFalse(condenser.setCondensedKeys(CondenseType.None, TEST_DIMENS));
+    Assert.assertEquals(CondenseType.None, condenser.getCondenseType());
 
     // Split condenses keys and keeps them inside keyboard width.
     Assert.assertTrue(condenser.setCondensedKeys(CondenseType.Split, TEST_DIMENS));
+    Assert.assertEquals(CondenseType.Split, condenser.getCondenseType());
     Assert.assertEquals(40, leftKey.width);
     Assert.assertEquals(40, rightKey.width);
     Assert.assertTrue(Keyboard.Key.getEndX(rightKey) <= 200);
@@ -148,19 +151,23 @@ public class KeyboardCondenserTest {
 
     // Re-applying Split is a no-op.
     Assert.assertFalse(condenser.setCondensedKeys(CondenseType.Split, TEST_DIMENS));
+    Assert.assertEquals(CondenseType.Split, condenser.getCondenseType());
 
     // Switching to CompactToLeft uses edge factor.
     Assert.assertTrue(condenser.setCondensedKeys(CondenseType.CompactToLeft, TEST_DIMENS));
+    Assert.assertEquals(CondenseType.CompactToLeft, condenser.getCondenseType());
     Assert.assertEquals(30, leftKey.width);
     Assert.assertEquals(60, row2Left.width);
 
     // Switching to CompactToRight pushes keys toward right edge.
     Assert.assertTrue(condenser.setCondensedKeys(CondenseType.CompactToRight, TEST_DIMENS));
+    Assert.assertEquals(CondenseType.CompactToRight, condenser.getCondenseType());
     Assert.assertEquals(30, rightKey.width);
     Assert.assertTrue(leftKey.x > 0);
 
     // Restoring None puts all keys back to original geometry.
     Assert.assertTrue(condenser.setCondensedKeys(CondenseType.None, TEST_DIMENS));
+    Assert.assertEquals(CondenseType.None, condenser.getCondenseType());
     Assert.assertEquals(0, leftKey.x);
     Assert.assertEquals(50, leftKey.width);
     Assert.assertEquals(50, spaceKey.x);
@@ -180,6 +187,7 @@ public class KeyboardCondenserTest {
 
     Assert.assertFalse(condenser.setCondensedKeys(CondenseType.Split, TEST_DIMENS));
     Assert.assertFalse(condenser.setCondensedKeys(CondenseType.CompactToLeft, TEST_DIMENS));
+    Assert.assertEquals(CondenseType.None, condenser.getCondenseType());
     Assert.assertEquals(100, mKeys.get(0).width);
   }
 

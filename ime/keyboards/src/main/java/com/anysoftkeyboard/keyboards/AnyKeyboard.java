@@ -791,6 +791,11 @@ public abstract class AnyKeyboard extends Keyboard {
     }
   }
 
+  @NonNull
+  public CondenseType getCondenseType() {
+    return mKeyboardCondenser == null ? CondenseType.None : mKeyboardCondenser.getCondenseType();
+  }
+
   public interface KeyboardAddOnProvider {
     KeyboardAddOnProvider NO_OP =
         new KeyboardAddOnProvider() {
