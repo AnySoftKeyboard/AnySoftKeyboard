@@ -30,6 +30,7 @@ import android.os.Looper;
 import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.util.Pair;
 import com.anysoftkeyboard.addons.AddOnsFactory;
@@ -198,7 +199,7 @@ public class AnyApplication extends Application {
             + " concrete class "
             + msDeviceSpecific.getClass().getName());
 
-    mRxSharedPrefs = new RxSharedPrefs(this, this::prefsAutoRestoreFunction);
+    mRxSharedPrefs = createRxSharedPrefs();
 
     mKeyboardFactory = createKeyboardFactory();
     mExternalDictionaryFactory = createExternalDictionaryFactory();
@@ -240,6 +241,16 @@ public class AnyApplication extends Application {
 
     mPublicNotices = new ArrayList<>(EasterEggs.create());
     mPublicNotices.addAll(Notices.create(this));
+  }
+
+  @VisibleForTesting
+  protected RxSharedPrefs createRxSharedPrefs() {
+    return new RxSharedPrefs(this, this::prefsAutoRestoreFunction);
+  }
+
+  @VisibleForTesting
+  protected void resetRxSharedPrefs() {
+    mRxSharedPrefs = createRxSharedPrefs();
   }
 
   private void onSharedPreferencesReady(@NonNull SharedPreferences sp) {

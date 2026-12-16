@@ -130,6 +130,10 @@ public class AnyRoboApplication extends AnyApplication {
     return super.getPublicNotices();
   }
 
+  public void resetRxSharedPrefsForTest() {
+    resetRxSharedPrefs();
+  }
+
   @Override
   public void onTerminate() {
     super.onTerminate();

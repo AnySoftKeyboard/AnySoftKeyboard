@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <integer name="touch_offset_reset_counter_default">0</integer>
+</resources>

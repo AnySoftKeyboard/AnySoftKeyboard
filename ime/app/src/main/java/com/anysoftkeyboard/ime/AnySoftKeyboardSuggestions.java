@@ -520,6 +520,10 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
         finishingInput,
         mPredictionOn);
     abortCorrectionAndResetPredictionState(true);
+    final InputViewBinder inputView = getInputView();
+    if (inputView != null) {
+      inputView.flushTouchOffsetProfiles();
+    }
   }
 
   /*

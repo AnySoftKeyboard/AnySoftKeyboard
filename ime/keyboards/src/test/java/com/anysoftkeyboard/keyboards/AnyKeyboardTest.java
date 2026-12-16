@@ -97,6 +97,7 @@ public class AnyKeyboardTest {
     Assert.assertFalse(keyboard.isShiftLocked());
     Assert.assertFalse(keyboard.setControl(true));
     Assert.assertFalse(keyboard.isControl());
+    Assert.assertEquals(CondenseType.None, keyboard.getCondenseType());
 
     keyboard.setModifierKeys(shiftKey, ctrlKey);
     Assert.assertTrue(keyboard.keyboardSupportShift());

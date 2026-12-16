@@ -1,0 +1,17 @@
+apply plugin: 'com.android.library'
+
+apply from: "${rootDir}/gradle/android_general.gradle"
+
+dependencies {
+    implementation project(':ime:touchoffset')
+    implementation project(':ime:base')
+    implementation project(':ime:base-rx')
+    implementation project(':ime:prefs')
+    implementation libs.androidx.core
+
+    testImplementation project(':ime:base-test')
+}
+
+android {
+    namespace 'com.anysoftkeyboard.touchoffset.android'
+}

@@ -15,7 +15,9 @@ import com.anysoftkeyboard.keyboards.views.AnyKeyboardView;
 import com.anysoftkeyboard.rx.TestRxSchedulers;
 import com.anysoftkeyboard.test.SharedPrefsHelper;
 import com.anysoftkeyboard.touchoffset.TouchOffsetCalibrator;
+import com.anysoftkeyboard.touchoffset.android.TouchOffsetStorage;
 import com.menny.android.anysoftkeyboard.R;
+import java.util.Map;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -214,6 +216,24 @@ public class AnySoftKeyboardTouchOffsetTest extends AnySoftKeyboardBaseTest {
     Assert.assertTrue(simulateGestureWord("welcome"));
     mAnySoftKeyboardUnderTest.pickSuggestionManually(0, "welcome", true);
     assertZeroOffsetAt(calibrator, hKey);
+  }
+
+  @Test
+  public void testFinishInputViewFlushesLearnedProfilesToStorage() {
+    for (int i = 0; i < 10; i++) {
+      tapWord("he", 5, 3);
+      tapKey(KeyCodes.SPACE, 0, 0);
+    }
+
+    final TouchOffsetStorage storage =
+        new TouchOffsetStorage(androidx.test.core.app.ApplicationProvider.getApplicationContext());
+    Assert.assertTrue(storage.load().isEmpty());
+
+    simulateFinishInputFlow();
+    TestRxSchedulers.drainAllTasks();
+
+    final Map<String, float[]> persisted = storage.load();
+    Assert.assertFalse(persisted.isEmpty());
   }
 
   private void assertZeroOffsetAt(TouchOffsetCalibrator calibrator, Keyboard.Key key) {
