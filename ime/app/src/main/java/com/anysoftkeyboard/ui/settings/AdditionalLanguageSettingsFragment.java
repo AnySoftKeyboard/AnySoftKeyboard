@@ -18,16 +18,24 @@ package com.anysoftkeyboard.ui.settings;
 
 import android.os.Bundle;
 import android.view.View;
+import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.navigation.Navigation;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import com.anysoftkeyboard.rx.GenericOnError;
+import com.anysoftkeyboard.rx.RxSchedulers;
+import com.anysoftkeyboard.touchoffset.android.TouchOffsetPersistence;
+import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
+import io.reactivex.disposables.CompositeDisposable;
 import net.evendanan.pixel.UiUtils;
 
 public class AdditionalLanguageSettingsFragment extends PreferenceFragmentCompat
     implements Preference.OnPreferenceClickListener {
+
+  @NonNull private final CompositeDisposable mDisposable = new CompositeDisposable();
 
   @Override
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -38,6 +46,8 @@ public class AdditionalLanguageSettingsFragment extends PreferenceFragmentCompat
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
     findPreference(getString(R.string.tweaks_group_key)).setOnPreferenceClickListener(this);
+    findPreference(getString(R.string.settings_key_reset_touch_offset_calibration))
+        .setOnPreferenceClickListener(this);
   }
 
   @Override
@@ -48,13 +58,37 @@ public class AdditionalLanguageSettingsFragment extends PreferenceFragmentCompat
 
   @Override
   public boolean onPreferenceClick(Preference preference) {
-    if (preference.getKey().equals(getString(R.string.tweaks_group_key))) {
+    final String key = preference.getKey();
+    if (key.equals(getString(R.string.tweaks_group_key))) {
       Navigation.findNavController(requireView())
           .navigate(
               AdditionalLanguageSettingsFragmentDirections
                   .actionAdditionalLanguageSettingsFragmentToLanguageTweaksFragment());
       return true;
+    } else if (key.equals(getString(R.string.settings_key_reset_touch_offset_calibration))) {
+      mDisposable.add(
+          TouchOffsetPersistence.resetPersistedProfiles(
+                  requireContext(), AnyApplication.prefs(requireContext()))
+              .observeOn(RxSchedulers.mainThread())
+              .subscribe(
+                  () -> {
+                    if (isAdded() && getContext() != null) {
+                      Toast.makeText(
+                              requireContext(),
+                              R.string.touch_offset_calibration_reset_toast,
+                              Toast.LENGTH_SHORT)
+                          .show();
+                    }
+                  },
+                  GenericOnError.onError("settings_key_reset_touch_offset_calibration")));
+      return true;
     }
     return false;
+  }
+
+  @Override
+  public void onDestroy() {
+    mDisposable.dispose();
+    super.onDestroy();
   }
 }

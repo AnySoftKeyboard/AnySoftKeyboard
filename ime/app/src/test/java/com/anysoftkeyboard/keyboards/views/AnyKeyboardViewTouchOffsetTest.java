@@ -3,8 +3,11 @@ package com.anysoftkeyboard.keyboards.views;
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Point;
+import android.os.Build;
+import android.os.UserManager;
 import android.view.MotionEvent;
 import androidx.annotation.NonNull;
 import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
@@ -19,7 +22,9 @@ import com.anysoftkeyboard.test.SharedPrefsHelper;
 import com.anysoftkeyboard.touchoffset.KeyInfo;
 import com.anysoftkeyboard.touchoffset.TouchOffsetCalibrator;
 import com.anysoftkeyboard.touchoffset.TouchOffsetProvider;
+import com.anysoftkeyboard.touchoffset.android.TouchOffsetPersistence;
 import com.menny.android.anysoftkeyboard.AnyApplication;
+import com.menny.android.anysoftkeyboard.AnyRoboApplication;
 import com.menny.android.anysoftkeyboard.R;
 import java.util.HashSet;
 import java.util.Set;
@@ -29,7 +34,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mockito;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
+import org.robolectric.shadows.ShadowUserManager;
 
 @RunWith(AnySoftKeyboardRobolectricTestRunner.class)
 @LooperMode(LooperMode.Mode.LEGACY)
@@ -452,6 +460,127 @@ public class AnyKeyboardViewTouchOffsetTest {
     calibrator.getOffset(
         Keyboard.Key.getCenterX(aKeyNone), Keyboard.Key.getCenterY(aKeyNone), noneOffset);
     Assert.assertTrue(noneOffset[0] < -0.5f);
+  }
+
+  @Test
+  public void testPersistsAndRestoresAcrossViewRecreation() {
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_touch_offset_calibration, true);
+    TestRxSchedulers.drainAllTasks();
+
+    final AnyKeyboard.AnyKey aKey = findKey('a');
+    for (int i = 0; i < 15; i++) {
+      tapKey('a', 5, 0, 100L + i * 200L, 40L);
+      mViewUnderTest.commitTouchOffsetWord("a", "a");
+    }
+    final float[] trainedOffset = new float[2];
+    mViewUnderTest
+        .getTouchOffsetCalibrator()
+        .getOffset(Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), trainedOffset);
+    Assert.assertTrue(trainedOffset[0] < -0.5f);
+
+    // Flush and destroy the view.
+    mViewUnderTest.onViewNotRequired();
+    TestRxSchedulers.drainAllTasks();
+
+    // Recreate a new view and verify persisted offsets are restored asynchronously.
+    final AnyKeyboardView recreatedView = new AnyKeyboardView(getApplicationContext(), null);
+    recreatedView.setKeyboardTheme(
+        AnyApplication.getKeyboardThemeFactory(getApplicationContext()).getEnabledAddOn());
+    recreatedView.setKeyboard(mEnglishKeyboard, 0);
+    TestRxSchedulers.drainAllTasks();
+
+    final float[] restoredOffset = new float[2];
+    recreatedView
+        .getTouchOffsetCalibrator()
+        .getOffset(Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), restoredOffset);
+    Assert.assertEquals(trainedOffset[0], restoredOffset[0], 0.001f);
+    Assert.assertEquals(trainedOffset[1], restoredOffset[1], 0.001f);
+    recreatedView.onViewNotRequired();
+  }
+
+  @Test
+  @Config(sdk = Build.VERSION_CODES.N)
+  public void testDirectBootLockedDelaysActivationAndLoadsOnUnlock() {
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_touch_offset_calibration, true);
+    TestRxSchedulers.drainAllTasks();
+
+    final AnyKeyboard.AnyKey aKey = findKey('a');
+    for (int i = 0; i < 15; i++) {
+      tapKey('a', 5, 0, 100L + i * 200L, 40L);
+      mViewUnderTest.commitTouchOffsetWord("a", "a");
+    }
+    mViewUnderTest.flushTouchOffsetProfiles();
+    TestRxSchedulers.drainAllTasks();
+
+    // Simulate booting into Direct Boot locked state.
+    final AnyRoboApplication app = (AnyRoboApplication) getApplicationContext();
+    final ShadowUserManager shadowUserManager =
+        Shadows.shadowOf(app.getSystemService(UserManager.class));
+    shadowUserManager.setUserUnlocked(false);
+    app.resetRxSharedPrefsForTest();
+
+    final AnyKeyboardView lockedView = new AnyKeyboardView(app, null);
+    lockedView.setKeyboardTheme(AnyApplication.getKeyboardThemeFactory(app).getEnabledAddOn());
+    lockedView.setKeyboard(mEnglishKeyboard, 0);
+    TestRxSchedulers.drainAllTasks();
+
+    Assert.assertFalse(lockedView.isTouchOffsetCalibrationEnabled());
+    Assert.assertNull(lockedView.getKeyDetector().getTouchOffsetProvider());
+    final float[] lockedOffset = new float[2];
+    lockedView
+        .getTouchOffsetCalibrator()
+        .getOffset(Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), lockedOffset);
+    Assert.assertEquals(0f, lockedOffset[0], 0f);
+
+    // Unlock user and verify calibration activates and loads persisted offsets.
+    shadowUserManager.setUserUnlocked(true);
+    Shadows.shadowOf(app).getRegisteredReceivers().stream()
+        .filter(w -> w.intentFilter.hasAction(Intent.ACTION_USER_UNLOCKED))
+        .forEach(w -> w.broadcastReceiver.onReceive(app, new Intent(Intent.ACTION_USER_UNLOCKED)));
+    TestRxSchedulers.drainAllTasks();
+
+    Assert.assertTrue(lockedView.isTouchOffsetCalibrationEnabled());
+    Assert.assertSame(
+        lockedView.getTouchOffsetCalibrator(),
+        lockedView.getKeyDetector().getTouchOffsetProvider());
+    final float[] unlockedOffset = new float[2];
+    lockedView
+        .getTouchOffsetCalibrator()
+        .getOffset(Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), unlockedOffset);
+    Assert.assertTrue(unlockedOffset[0] < -0.5f);
+    lockedView.onViewNotRequired();
+  }
+
+  @Test
+  public void testResetSignalClearsActiveCalibrator() {
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_touch_offset_calibration, true);
+    TestRxSchedulers.drainAllTasks();
+
+    final AnyKeyboard.AnyKey aKey = findKey('a');
+    for (int i = 0; i < 15; i++) {
+      tapKey('a', 5, 0, 100L + i * 200L, 40L);
+      mViewUnderTest.commitTouchOffsetWord("a", "a");
+    }
+    mViewUnderTest.flushTouchOffsetProfiles();
+    TestRxSchedulers.drainAllTasks();
+
+    final float[] beforeReset = new float[2];
+    mViewUnderTest
+        .getTouchOffsetCalibrator()
+        .getOffset(Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), beforeReset);
+    Assert.assertTrue(beforeReset[0] < -0.5f);
+
+    TouchOffsetPersistence.resetPersistedProfiles(
+            getApplicationContext(), AnyApplication.prefs(getApplicationContext()))
+        .subscribe();
+    TestRxSchedulers.drainAllTasks();
+
+    final float[] afterReset = new float[2];
+    mViewUnderTest
+        .getTouchOffsetCalibrator()
+        .getOffset(Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), afterReset);
+    Assert.assertEquals(0f, afterReset[0], 0f);
+    Assert.assertEquals(0f, afterReset[1], 0f);
   }
 
   private void tapKey(int codePoint, int offsetX, int offsetY, long downTime, long duration) {

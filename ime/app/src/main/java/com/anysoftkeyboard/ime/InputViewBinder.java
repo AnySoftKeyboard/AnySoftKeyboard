@@ -94,4 +94,7 @@ public interface InputViewBinder extends InputViewActionsProvider, ThemeableChil
    * discarded without learning.
    */
   default void invalidateTouchOffsetWord() {}
+
+  /** Flushes any dirty learned touch-offset profiles to persistent storage. */
+  default void flushTouchOffsetProfiles() {}
 }
