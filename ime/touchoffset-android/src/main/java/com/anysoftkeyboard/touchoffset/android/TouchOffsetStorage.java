@@ -194,6 +194,41 @@ public class TouchOffsetStorage {
   }
 
   /**
+   * Atomically removes {@code profileKey} from persisted profiles and writes the remaining map (or
+   * deletes the file if empty), unless {@code expectedEpoch} has been superseded.
+   */
+  void removeProfile(@NonNull String profileKey, long expectedEpoch) {
+    synchronized (FILE_LOCK) {
+      final FileEpochState state = getFileStateLocked();
+      if (expectedEpoch <= state.mLatestDeleteEpoch || expectedEpoch <= state.mLastAppliedEpoch) {
+        return;
+      }
+      final Map<String, float[]> existing =
+          state.mLastAppliedEpoch < state.mLatestDeleteEpoch
+              ? Collections.emptyMap()
+              : loadLocked();
+      if (!existing.containsKey(profileKey)) {
+        state.mLastAppliedEpoch = expectedEpoch;
+        return;
+      }
+      final Map<String, float[]> remaining = new LinkedHashMap<>(existing);
+      remaining.remove(profileKey);
+      if (remaining.isEmpty()) {
+        final AtomicFile atomicFile = getAtomicFileLocked();
+        if (atomicFile != null) {
+          atomicFile.delete();
+        }
+        state.mLastAppliedEpoch = expectedEpoch;
+      } else {
+        final byte[] encoded = TouchOffsetProfileCodec.encode(remaining);
+        if (writeLocked(encoded)) {
+          state.mLastAppliedEpoch = expectedEpoch;
+        }
+      }
+    }
+  }
+
+  /**
    * Deletes the persisted profiles file from Credential-Encrypted storage. Must be called on a
    * background thread after user unlock.
    */

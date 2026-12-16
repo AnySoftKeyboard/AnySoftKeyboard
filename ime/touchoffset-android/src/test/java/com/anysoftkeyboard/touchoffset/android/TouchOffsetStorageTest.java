@@ -126,4 +126,41 @@ public class TouchOffsetStorageTest {
 
     Assert.assertArrayEquals(new float[] {3f}, storage.load().get("p1"), 0f);
   }
+
+  @Test
+  public void testRemoveProfilePreservesOthersAndDeletesFileWhenEmpty() {
+    final Application context = getApplicationContext();
+    final TouchOffsetStorage storage = new TouchOffsetStorage(context, "remove_profile.bin");
+    final File persistedFile = new File(context.getFilesDir(), "remove_profile.bin");
+
+    final Map<String, float[]> input = new LinkedHashMap<>();
+    input.put("portrait:None", new float[] {1f, 2f});
+    input.put("landscape:Split", new float[] {3f, 4f});
+    storage.save(input);
+
+    storage.removeProfile("portrait:None", storage.nextSaveEpoch());
+    Assert.assertTrue(persistedFile.isFile());
+    final Map<String, float[]> afterFirstRemove = storage.load();
+    Assert.assertEquals(Collections.singleton("landscape:Split"), afterFirstRemove.keySet());
+    Assert.assertArrayEquals(new float[] {3f, 4f}, afterFirstRemove.get("landscape:Split"), 0f);
+
+    storage.removeProfile("landscape:Split", storage.nextSaveEpoch());
+    Assert.assertFalse(persistedFile.exists());
+    Assert.assertTrue(storage.load().isEmpty());
+  }
+
+  @Test
+  public void testStaleSaveCannotResurrectRemovedProfile() {
+    final Application context = getApplicationContext();
+    final TouchOffsetStorage storage = new TouchOffsetStorage(context, "remove_epoch_race.bin");
+    storage.save(Collections.singletonMap("portrait:None", new float[] {1f}));
+
+    final long staleSaveEpoch = storage.nextSaveEpoch();
+    final long removeEpoch = storage.nextSaveEpoch();
+
+    storage.removeProfile("portrait:None", removeEpoch);
+    storage.save(Collections.singletonMap("portrait:None", new float[] {9f}), staleSaveEpoch);
+
+    Assert.assertTrue(storage.load().isEmpty());
+  }
 }

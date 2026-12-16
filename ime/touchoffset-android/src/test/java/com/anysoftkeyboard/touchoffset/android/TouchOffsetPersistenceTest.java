@@ -413,4 +413,120 @@ public class TouchOffsetPersistenceTest {
     Assert.assertFalse(file.exists());
     Assert.assertTrue(resetStorage.load().isEmpty());
   }
+
+  @Test
+  public void testLoadPersistedProfilesRespectsUnlockStateAndLoadsAsync() {
+    final TouchOffsetStorage seedStorage =
+        new TouchOffsetStorage(mApplication, "load_profiles_test.bin");
+    final TouchOffsetCalibrator seedCalibrator = new TouchOffsetCalibrator();
+    trainLetterA(seedCalibrator, "portrait:None");
+    final float[] expectedState = seedCalibrator.exportProfile("portrait:None");
+    seedStorage.save(Collections.singletonMap("portrait:None", expectedState));
+
+    mShadowUserManager.setUserUnlocked(false);
+    final AtomicInteger filesDirCalls = new AtomicInteger(0);
+    final Context trackingContext =
+        new ContextWrapper(mApplication) {
+          @Override
+          public Context getApplicationContext() {
+            return this;
+          }
+
+          @Override
+          public File getFilesDir() {
+            filesDirCalls.incrementAndGet();
+            return super.getFilesDir();
+          }
+        };
+    final RxSharedPrefs lockedPrefs = new RxSharedPrefs(mApplication, file -> {});
+    final TouchOffsetStorage lockedStorage =
+        new TouchOffsetStorage(trackingContext, "load_profiles_test.bin");
+
+    final Map<String, float[]> lockedResult =
+        TouchOffsetPersistence.loadPersistedProfiles(lockedPrefs, lockedStorage).blockingGet();
+    Assert.assertTrue(lockedResult.isEmpty());
+    Assert.assertEquals(0, filesDirCalls.get());
+
+    mShadowUserManager.setUserUnlocked(true);
+    final RxSharedPrefs unlockedPrefs = new RxSharedPrefs(mApplication, file -> {});
+    final AtomicReference<Map<String, float[]>> loadedRef = new AtomicReference<>();
+    TouchOffsetPersistence.loadPersistedProfiles(unlockedPrefs, seedStorage)
+        .subscribe(loadedRef::set, throwable -> Assert.fail(throwable.getMessage()));
+    TestRxSchedulers.drainAllTasks();
+
+    Assert.assertNotNull(loadedRef.get());
+    Assert.assertEquals(Collections.singleton("portrait:None"), loadedRef.get().keySet());
+    Assert.assertArrayEquals(expectedState, loadedRef.get().get("portrait:None"), 0f);
+  }
+
+  @Test
+  public void testResetPersistedProfileWhenLockedIsNoOp() {
+    final TouchOffsetStorage seedStorage =
+        new TouchOffsetStorage(mApplication, "reset_single_locked.bin");
+    final TouchOffsetCalibrator seedCalibrator = new TouchOffsetCalibrator();
+    trainLetterA(seedCalibrator, "portrait:None");
+    final float[] expectedState = seedCalibrator.exportProfile("portrait:None");
+    seedStorage.save(Collections.singletonMap("portrait:None", expectedState));
+
+    mShadowUserManager.setUserUnlocked(false);
+    final RxSharedPrefs prefs = new RxSharedPrefs(mApplication, file -> {});
+    TouchOffsetPersistence.resetPersistedProfile(prefs, seedStorage, "portrait:None")
+        .blockingAwait();
+    Assert.assertFalse(TestRxSchedulers.backgroundHasQueuedJobs());
+
+    mShadowUserManager.setUserUnlocked(true);
+    Assert.assertArrayEquals(expectedState, seedStorage.load().get("portrait:None"), 0f);
+  }
+
+  @Test
+  public void testResetPersistedProfileRemovesOnlyTargetAndActiveImeReloadsRemaining() {
+    final RxSharedPrefs prefs = new RxSharedPrefs(mApplication, file -> {});
+    final BehaviorSubject<Boolean> enabled = BehaviorSubject.createDefault(true);
+    final TouchOffsetStorage storage =
+        new TouchOffsetStorage(mApplication, "reset_single_active_ime.bin");
+    final TouchOffsetCalibrator calibrator = new TouchOffsetCalibrator();
+
+    mUnderTest = new TouchOffsetPersistence(prefs, enabled, calibrator, storage);
+    TestRxSchedulers.drainAllTasks();
+
+    trainLetterA(calibrator, "portrait:None");
+    trainLetterA(calibrator, "landscape:Split");
+    final float[] expectedLandscape = calibrator.exportProfile("landscape:Split");
+    mUnderTest.markDirty();
+    mUnderTest.flush();
+    TestRxSchedulers.drainAllTasks();
+
+    TouchOffsetPersistence.resetPersistedProfile(prefs, storage, "portrait:None")
+        .subscribe(() -> {}, throwable -> Assert.fail(throwable.getMessage()));
+    TestRxSchedulers.drainAllTasks();
+
+    // Disk retains landscape:Split and drops portrait:None.
+    final Map<String, float[]> persisted = storage.load();
+    Assert.assertEquals(Collections.singleton("landscape:Split"), persisted.keySet());
+    Assert.assertArrayEquals(expectedLandscape, persisted.get("landscape:Split"), 0f);
+
+    // Active IME cleared portrait:None and reloaded landscape:Split.
+    calibrator.configureProfile("portrait:None", 1000f, 400f, 18f, 75f);
+    final float[] portraitOffset = new float[2];
+    calibrator.getOffset(100f, 200f, portraitOffset);
+    Assert.assertEquals(0f, portraitOffset[0], 0f);
+    Assert.assertEquals(0f, portraitOffset[1], 0f);
+
+    calibrator.configureProfile("landscape:Split", 1000f, 400f, 18f, 75f);
+    final float[] landscapeOffset = new float[2];
+    calibrator.getOffset(100f, 200f, landscapeOffset);
+    Assert.assertTrue(landscapeOffset[0] < -1f);
+
+    // Removing the last remaining profile deletes the file and clears everything in active IME.
+    TouchOffsetPersistence.resetPersistedProfile(prefs, storage, "landscape:Split")
+        .subscribe(() -> {}, throwable -> Assert.fail(throwable.getMessage()));
+    TestRxSchedulers.drainAllTasks();
+
+    final File file = new File(mApplication.getFilesDir(), "reset_single_active_ime.bin");
+    Assert.assertFalse(file.exists());
+    Assert.assertTrue(storage.load().isEmpty());
+    calibrator.getOffset(100f, 200f, landscapeOffset);
+    Assert.assertEquals(0f, landscapeOffset[0], 0f);
+    Assert.assertEquals(0f, landscapeOffset[1], 0f);
+  }
 }

@@ -15,6 +15,7 @@ import io.reactivex.Single;
 import io.reactivex.disposables.CompositeDisposable;
 import io.reactivex.disposables.Disposable;
 import io.reactivex.subjects.BehaviorSubject;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -175,13 +176,78 @@ public class TouchOffsetPersistence implements Disposable {
     if (!mUnlocked) {
       return;
     }
+    final long deleteEpoch = mStorage.nextDeleteEpoch();
     onResetSignalReceived();
     mResetCounterPref.set(mResetCounterPref.get() + 1);
-    final long deleteEpoch = mStorage.nextDeleteEpoch();
     final Disposable unused =
         Completable.fromAction(() -> mStorage.delete(deleteEpoch))
             .subscribeOn(RxSchedulers.background())
             .subscribe(() -> {}, GenericOnError.onError("TouchOffsetPersistence.delete"));
+  }
+
+  /**
+   * Asynchronously loads all persisted touch-offset profiles when the device is unlocked, or
+   * returns an empty map while locked.
+   */
+  @NonNull
+  public static Single<Map<String, float[]>> loadPersistedProfiles(
+      @NonNull Context context, @NonNull RxSharedPrefs prefs) {
+    return loadPersistedProfiles(prefs, new TouchOffsetStorage(context));
+  }
+
+  @VisibleForTesting
+  @NonNull
+  static Single<Map<String, float[]>> loadPersistedProfiles(
+      @NonNull RxSharedPrefs prefs, @NonNull TouchOffsetStorage storage) {
+    return prefs
+        .getIsUnlocked()
+        .first(false)
+        .flatMap(
+            unlocked -> {
+              if (!unlocked) {
+                return Single.just(Collections.emptyMap());
+              }
+              return Single.fromCallable(storage::load).subscribeOn(RxSchedulers.background());
+            });
+  }
+
+  /**
+   * Removes a single persisted touch-offset profile from disk (writing the remaining map or
+   * deleting the file when empty) and broadcasts a reset signal to active calibrators when the
+   * device is unlocked.
+   */
+  @NonNull
+  public static Completable resetPersistedProfile(
+      @NonNull Context context, @NonNull RxSharedPrefs prefs, @NonNull String profileKey) {
+    return resetPersistedProfile(prefs, new TouchOffsetStorage(context), profileKey);
+  }
+
+  @VisibleForTesting
+  @NonNull
+  static Completable resetPersistedProfile(
+      @NonNull RxSharedPrefs prefs,
+      @NonNull TouchOffsetStorage storage,
+      @NonNull String profileKey) {
+    return prefs
+        .getIsUnlocked()
+        .first(false)
+        .flatMapCompletable(
+            unlocked -> {
+              if (!unlocked) {
+                return Completable.complete();
+              }
+              final long epoch = storage.nextSaveEpoch();
+              return Completable.fromAction(
+                      () -> {
+                        storage.removeProfile(profileKey, epoch);
+                        final Preference<Integer> resetCounterPref =
+                            prefs.getInteger(
+                                RESET_COUNTER_PREF_KEY,
+                                R.integer.touch_offset_reset_counter_default);
+                        resetCounterPref.set(resetCounterPref.get() + 1);
+                      })
+                  .subscribeOn(RxSchedulers.background());
+            });
   }
 
   /**
@@ -206,11 +272,11 @@ public class TouchOffsetPersistence implements Disposable {
               if (!unlocked) {
                 return Completable.complete();
               }
+              final long deleteEpoch = storage.nextDeleteEpoch();
               final Preference<Integer> resetCounterPref =
                   prefs.getInteger(
                       RESET_COUNTER_PREF_KEY, R.integer.touch_offset_reset_counter_default);
               resetCounterPref.set(resetCounterPref.get() + 1);
-              final long deleteEpoch = storage.nextDeleteEpoch();
               return Completable.fromAction(() -> storage.delete(deleteEpoch))
                   .subscribeOn(RxSchedulers.background());
             });
@@ -238,6 +304,18 @@ public class TouchOffsetPersistence implements Disposable {
     mDiskMergeCompleted = true;
     mDirty = false;
     mCalibrator.resetAllProfiles();
+    if (mActive && mUnlocked) {
+      mLoadPending = true;
+      final int expectedGeneration = mLoadGeneration;
+      mDisposables.add(
+          Single.fromCallable(mStorage::load)
+              .subscribeOn(RxSchedulers.background())
+              .observeOn(RxSchedulers.mainThread())
+              .filter(ignored -> mActive && mLoadGeneration == expectedGeneration)
+              .subscribe(
+                  this::onProfilesLoaded,
+                  GenericOnError.onError("TouchOffsetPersistence.reloadAfterReset")));
+    }
   }
 
   private void onProfilesLoaded(@NonNull Map<String, float[]> loaded) {
