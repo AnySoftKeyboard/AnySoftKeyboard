@@ -91,7 +91,7 @@ public class TouchOffsetPersistenceTest {
     TestRxSchedulers.drainAllTasks();
     Assert.assertTrue(writer.isActive());
 
-    trainLetterA(writerCalibrator, "portrait:alphabet:mode_0:condense_None");
+    trainLetterA(writerCalibrator, "portrait:None");
     final float[] expectedOffset = new float[2];
     writerCalibrator.getOffset(100f, 200f, expectedOffset);
     Assert.assertTrue(expectedOffset[0] < -1f);
@@ -103,8 +103,7 @@ public class TouchOffsetPersistenceTest {
     writer.dispose();
 
     final TouchOffsetCalibrator readerCalibrator = new TouchOffsetCalibrator();
-    readerCalibrator.configureProfile(
-        "portrait:alphabet:mode_0:condense_None", 1000f, 400f, 18f, 75f);
+    readerCalibrator.configureProfile("portrait:None", 1000f, 400f, 18f, 75f);
     mUnderTest = new TouchOffsetPersistence(prefs, enabled, readerCalibrator, storage);
     TestRxSchedulers.drainAllTasks();
 
@@ -132,7 +131,7 @@ public class TouchOffsetPersistenceTest {
     Mockito.verify(spyStorage, Mockito.never()).save(Mockito.anyMap(), Mockito.anyLong());
 
     // After marking dirty, flush writes once and clears dirty flag.
-    trainLetterA(calibrator, "portrait:alphabet:mode_0:condense_None");
+    trainLetterA(calibrator, "portrait:None");
     mUnderTest.markDirty();
     mUnderTest.flush();
     TestRxSchedulers.drainAllTasks();
@@ -148,11 +147,9 @@ public class TouchOffsetPersistenceTest {
   public void testDirectBootLockedSkipsCeAccessAndLoadsOnUnlock() {
     final TouchOffsetStorage seedStorage = new TouchOffsetStorage(mApplication, "direct_boot.bin");
     final TouchOffsetCalibrator seedCalibrator = new TouchOffsetCalibrator();
-    trainLetterA(seedCalibrator, "portrait:alphabet:mode_0:condense_None");
+    trainLetterA(seedCalibrator, "portrait:None");
     seedStorage.save(
-        Collections.singletonMap(
-            "portrait:alphabet:mode_0:condense_None",
-            seedCalibrator.exportProfile("portrait:alphabet:mode_0:condense_None")));
+        Collections.singletonMap("portrait:None", seedCalibrator.exportProfile("portrait:None")));
 
     mShadowUserManager.setUserUnlocked(false);
     final AtomicInteger filesDirCalls = new AtomicInteger(0);
@@ -174,7 +171,7 @@ public class TouchOffsetPersistenceTest {
     final BehaviorSubject<Boolean> enabled = BehaviorSubject.createDefault(true);
     final TouchOffsetStorage storage = new TouchOffsetStorage(trackingContext, "direct_boot.bin");
     final TouchOffsetCalibrator calibrator = new TouchOffsetCalibrator();
-    calibrator.configureProfile("portrait:alphabet:mode_0:condense_None", 1000f, 400f, 18f, 75f);
+    calibrator.configureProfile("portrait:None", 1000f, 400f, 18f, 75f);
 
     mUnderTest = new TouchOffsetPersistence(prefs, enabled, calibrator, storage);
     TestRxSchedulers.drainAllTasks();
@@ -283,7 +280,7 @@ public class TouchOffsetPersistenceTest {
     mUnderTest = new TouchOffsetPersistence(prefs, enabled, calibrator, storage);
     TestRxSchedulers.drainAllTasks();
 
-    trainLetterA(calibrator, "portrait:alphabet:mode_0:condense_None");
+    trainLetterA(calibrator, "portrait:None");
     mUnderTest.markDirty();
     mUnderTest.flush();
     TestRxSchedulers.drainAllTasks();
@@ -292,7 +289,7 @@ public class TouchOffsetPersistenceTest {
     Assert.assertTrue(file.isFile());
 
     // Learn more in memory (dirty) then trigger reset from Settings helper.
-    trainLetterA(calibrator, "portrait:alphabet:mode_0:condense_None");
+    trainLetterA(calibrator, "portrait:None");
     mUnderTest.markDirty();
     Assert.assertTrue(mUnderTest.isDirty());
 
@@ -397,7 +394,7 @@ public class TouchOffsetPersistenceTest {
     TestRxSchedulers.drainAllTasks();
 
     // Flush queues a save whose execution is delayed behind a subsequent reset delete.
-    trainLetterA(calibrator, "portrait:alphabet:mode_0:condense_None");
+    trainLetterA(calibrator, "portrait:None");
     mUnderTest.markDirty();
     mUnderTest.flush();
     TestRxSchedulers.drainAllTasks();

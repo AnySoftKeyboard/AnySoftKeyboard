@@ -26,8 +26,8 @@ public class TouchOffsetStorageTest {
     final TouchOffsetStorage storage = new TouchOffsetStorage(context, "test_profiles.bin");
 
     final Map<String, float[]> input = new LinkedHashMap<>();
-    input.put("portrait:alphabet:mode_0:condense_None", new float[] {1f, -2f, 3.5f});
-    input.put("landscape:alphabet:mode_0:condense_Split", new float[] {-0.5f, 0.25f});
+    input.put("portrait:None", new float[] {1f, -2f, 3.5f});
+    input.put("landscape:Split", new float[] {-0.5f, 0.25f});
 
     storage.save(input);
     final File persistedFile = new File(context.getFilesDir(), "test_profiles.bin");
