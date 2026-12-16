@@ -93,10 +93,7 @@ public class AdditionalLanguageSettingsFragmentTest
     final TouchOffsetStorage storage = new TouchOffsetStorage(getApplicationContext());
     final float[] nonZeroState = new float[12];
     nonZeroState[0] = -4f;
-    storage.save(
-        Collections.singletonMap(
-            "portrait:alphabet:mode_" + Keyboard.KEYBOARD_ROW_MODE_NORMAL + ":condense_None",
-            nonZeroState));
+    storage.save(Collections.singletonMap("portrait:None", nonZeroState));
 
     final AnyKeyboardView view = new AnyKeyboardView(getApplicationContext(), null);
     view.setKeyboardTheme(

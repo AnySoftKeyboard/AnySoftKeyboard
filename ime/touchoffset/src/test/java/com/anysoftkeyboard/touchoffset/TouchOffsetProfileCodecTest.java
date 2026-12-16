@@ -20,9 +20,9 @@ public class TouchOffsetProfileCodecTest {
   @Test
   public void testRoundTripMultipleProfiles() throws Exception {
     final Map<String, float[]> input = new LinkedHashMap<>();
-    input.put("portrait:alphabet:mode_0:condense_None", new float[] {1.5f, -2.25f, 0f, 3.75f});
-    input.put("landscape:alphabet:mode_2:condense_Split", new float[] {-0.125f, 4.5f});
-    input.put("portrait:non_alphabet:mode_0:condense_CompactToLeft", new float[0]);
+    input.put("portrait:None", new float[] {1.5f, -2.25f, 0f, 3.75f});
+    input.put("landscape:Split", new float[] {-0.125f, 4.5f});
+    input.put("portrait:CompactToLeft", new float[0]);
 
     final byte[] encoded = TouchOffsetProfileCodec.encode(input);
     final Map<String, float[]> decoded = TouchOffsetProfileCodec.decode(encoded);
@@ -67,7 +67,7 @@ public class TouchOffsetProfileCodecTest {
   @Test
   public void testRejectsTruncatedStreams() {
     final Map<String, float[]> input =
-        Collections.singletonMap("portrait:alphabet:mode_0:condense_None", new float[] {1f, 2f});
+        Collections.singletonMap("portrait:None", new float[] {1f, 2f});
     final byte[] valid = TouchOffsetProfileCodec.encode(input);
 
     for (int len = 0; len < valid.length; len++) {
@@ -172,7 +172,7 @@ public class TouchOffsetProfileCodecTest {
   @Test
   public void testRejectsNullKeyInMultiEntryMapWithoutWritingPartialHeader() {
     final Map<String, float[]> badMap = new LinkedHashMap<>();
-    badMap.put("portrait:alphabet:mode_0:condense_None", new float[] {1f});
+    badMap.put("portrait:None", new float[] {1f});
     badMap.put(null, new float[] {2f});
 
     final ByteArrayOutputStream out = new ByteArrayOutputStream();

@@ -337,14 +337,7 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
   static String buildTouchOffsetProfileKey(int orientation, @NonNull AnyKeyboard keyboard) {
     final String orientationName =
         orientation == Configuration.ORIENTATION_LANDSCAPE ? "landscape" : "portrait";
-    final String layoutType = keyboard.isAlphabetKeyboard() ? "alphabet" : "non_alphabet";
-    return orientationName
-        + ":"
-        + layoutType
-        + ":mode_"
-        + keyboard.getKeyboardMode()
-        + ":condense_"
-        + keyboard.getCondenseType().name();
+    return orientationName + ":" + keyboard.getCondenseType().name();
   }
 
   @Override

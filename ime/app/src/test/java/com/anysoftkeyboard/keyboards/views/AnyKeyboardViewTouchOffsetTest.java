@@ -248,30 +248,58 @@ public class AnyKeyboardViewTouchOffsetTest {
     symbolsKeyboard.loadKeyboard(mViewUnderTest.getThemedKeyboardDimens());
     mViewUnderTest.setKeyboard(symbolsKeyboard, 0);
 
+    // Symbols keyboard shares the same (orientation, CondenseType) profile key and learned offsets.
+    final String expectedProfileKey =
+        AnyKeyboardView.buildTouchOffsetProfileKey(mViewUnderTest.getResources(), mEnglishKeyboard);
+    final float[] trainedState = calibrator.exportProfile(expectedProfileKey);
+    Assert.assertEquals(
+        expectedProfileKey,
+        AnyKeyboardView.buildTouchOffsetProfileKey(mViewUnderTest.getResources(), symbolsKeyboard));
+    Assert.assertArrayEquals(trainedState, calibrator.exportProfile(expectedProfileKey), 0f);
+    final float[] symbolsOffset = new float[2];
+    calibrator.getOffset(
+        Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), symbolsOffset);
+    Assert.assertTrue(symbolsOffset[0] < -0.5f);
+
     // Switching back to English must not keep the stale pre-switch 'a' tap in the buffer.
     mViewUnderTest.setKeyboard(mEnglishKeyboard, 0);
-    final float[] beforeStaleCommit =
-        calibrator.exportProfile(
-            AnyKeyboardView.buildTouchOffsetProfileKey(
-                mViewUnderTest.getResources(), mEnglishKeyboard));
+    final float[] beforeStaleCommit = calibrator.exportProfile(expectedProfileKey);
     calibrator.commitWord("a", "a", codePoint -> toKeyInfo(findKey(codePoint)));
-    final float[] afterStaleCommit =
-        calibrator.exportProfile(
-            AnyKeyboardView.buildTouchOffsetProfileKey(
-                mViewUnderTest.getResources(), mEnglishKeyboard));
+    final float[] afterStaleCommit = calibrator.exportProfile(expectedProfileKey);
     Assert.assertArrayEquals(beforeStaleCommit, afterStaleCommit, 0f);
 
-    // Switch keyboard mode (URL mode) -> isolated profile starts at zero offset.
+    // Switch keyboard mode (IM and URL modes) -> shares profile key and learned offsets while
+    // invalidating buffered taps on switch.
+    tapKey('a', 5, 0, 5500L, 40L);
+    final AnyKeyboard imKeyboard =
+        AnyApplication.getKeyboardFactory(context)
+            .getEnabledAddOn()
+            .createKeyboard(Keyboard.KEYBOARD_ROW_MODE_IM);
+    imKeyboard.loadKeyboard(mViewUnderTest.getThemedKeyboardDimens());
+    mViewUnderTest.setKeyboard(imKeyboard, 0);
+    Assert.assertEquals(
+        expectedProfileKey,
+        AnyKeyboardView.buildTouchOffsetProfileKey(mViewUnderTest.getResources(), imKeyboard));
+    final float[] imOffset = new float[2];
+    calibrator.getOffset(Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), imOffset);
+    Assert.assertTrue(imOffset[0] < -0.5f);
+    final float[] beforeImCommit = calibrator.exportProfile(expectedProfileKey);
+    calibrator.commitWord("a", "a", codePoint -> toKeyInfo(findKey(codePoint)));
+    final float[] afterImCommit = calibrator.exportProfile(expectedProfileKey);
+    Assert.assertArrayEquals(beforeImCommit, afterImCommit, 0f);
+
     final AnyKeyboard urlKeyboard =
         AnyApplication.getKeyboardFactory(context)
             .getEnabledAddOn()
             .createKeyboard(Keyboard.KEYBOARD_ROW_MODE_URL);
     urlKeyboard.loadKeyboard(mViewUnderTest.getThemedKeyboardDimens());
     mViewUnderTest.setKeyboard(urlKeyboard, 0);
+    Assert.assertEquals(
+        expectedProfileKey,
+        AnyKeyboardView.buildTouchOffsetProfileKey(mViewUnderTest.getResources(), urlKeyboard));
     final float[] urlOffset = new float[2];
     calibrator.getOffset(Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), urlOffset);
-    Assert.assertEquals(0f, urlOffset[0], 0f);
-    Assert.assertEquals(0f, urlOffset[1], 0f);
+    Assert.assertTrue(urlOffset[0] < -0.5f);
 
     // Switch orientation to landscape -> isolated landscape profile starts at zero offset.
     final Configuration landscapeConfig =
@@ -416,10 +444,24 @@ public class AnyKeyboardViewTouchOffsetTest {
     final Set<String> keys = new HashSet<>();
     for (CondenseType type : CondenseType.values()) {
       mEnglishKeyboard.setCondensedKeys(type);
-      final String key =
+      final String portraitKey =
           AnyKeyboardView.buildTouchOffsetProfileKey(
-              mViewUnderTest.getResources(), mEnglishKeyboard);
-      Assert.assertTrue("Duplicate profile key for " + type + ": " + key, keys.add(key));
+              Configuration.ORIENTATION_PORTRAIT, mEnglishKeyboard);
+      Assert.assertEquals("portrait:" + type.name(), portraitKey);
+      Assert.assertEquals(
+          portraitKey,
+          AnyKeyboardView.buildTouchOffsetProfileKey(
+              mViewUnderTest.getResources(), mEnglishKeyboard));
+      Assert.assertTrue(
+          "Duplicate profile key for portrait " + type + ": " + portraitKey, keys.add(portraitKey));
+
+      final String landscapeKey =
+          AnyKeyboardView.buildTouchOffsetProfileKey(
+              Configuration.ORIENTATION_LANDSCAPE, mEnglishKeyboard);
+      Assert.assertEquals("landscape:" + type.name(), landscapeKey);
+      Assert.assertTrue(
+          "Duplicate profile key for landscape " + type + ": " + landscapeKey,
+          keys.add(landscapeKey));
     }
 
     // Train full-width (None) profile.
