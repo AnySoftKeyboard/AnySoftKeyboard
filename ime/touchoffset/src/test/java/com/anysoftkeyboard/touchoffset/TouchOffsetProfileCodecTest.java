@@ -168,4 +168,15 @@ public class TouchOffsetProfileCodecTest {
       assertThrows(IllegalArgumentException.class, () -> TouchOffsetProfileCodec.encode(badMap));
     }
   }
+
+  @Test
+  public void testRejectsNullKeyInMultiEntryMapWithoutWritingPartialHeader() {
+    final Map<String, float[]> badMap = new LinkedHashMap<>();
+    badMap.put("portrait:alphabet:mode_0:condense_None", new float[] {1f});
+    badMap.put(null, new float[] {2f});
+
+    final ByteArrayOutputStream out = new ByteArrayOutputStream();
+    assertThrows(IllegalArgumentException.class, () -> TouchOffsetProfileCodec.write(badMap, out));
+    assertEquals(0, out.size());
+  }
 }

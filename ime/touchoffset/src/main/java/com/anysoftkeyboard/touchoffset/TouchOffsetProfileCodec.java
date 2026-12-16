@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,8 +48,8 @@ public final class TouchOffsetProfileCodec {
   /**
    * Writes {@code profiles} to {@code outputStream} without closing the stream.
    *
-   * @throws IllegalArgumentException if any key is empty, any state array is null or too long, or
-   *     any value is non-finite.
+   * @throws IllegalArgumentException if any key is null or empty, any state array is null or too
+   *     long, or any value is non-finite.
    */
   public static void write(
       @NonNull Map<String, float[]> profiles, @NonNull OutputStream outputStream)
@@ -58,18 +57,13 @@ public final class TouchOffsetProfileCodec {
     if (profiles.size() > MAX_PROFILES) {
       throw new IllegalArgumentException("Too many profiles: " + profiles.size());
     }
-    final List<String> sortedKeys = new ArrayList<>(profiles.keySet());
-    Collections.sort(sortedKeys);
-
-    final DataOutputStream out = new DataOutputStream(outputStream);
-    out.writeInt(MAGIC);
-    out.writeInt(FORMAT_VERSION);
-    out.writeInt(sortedKeys.size());
-    for (String key : sortedKeys) {
+    final List<Map.Entry<String, float[]>> sortedEntries = new ArrayList<>(profiles.size());
+    for (Map.Entry<String, float[]> entry : profiles.entrySet()) {
+      final String key = entry.getKey();
       if (key == null || key.isEmpty()) {
         throw new IllegalArgumentException("Profile key must be non-empty.");
       }
-      final float[] state = profiles.get(key);
+      final float[] state = entry.getValue();
       if (state == null) {
         throw new IllegalArgumentException("Profile state must not be null for key: " + key);
       }
@@ -81,7 +75,17 @@ public final class TouchOffsetProfileCodec {
           throw new IllegalArgumentException("Non-finite float value in profile: " + key);
         }
       }
-      out.writeUTF(key);
+      sortedEntries.add(entry);
+    }
+    sortedEntries.sort(Map.Entry.comparingByKey());
+
+    final DataOutputStream out = new DataOutputStream(outputStream);
+    out.writeInt(MAGIC);
+    out.writeInt(FORMAT_VERSION);
+    out.writeInt(sortedEntries.size());
+    for (Map.Entry<String, float[]> entry : sortedEntries) {
+      out.writeUTF(entry.getKey());
+      final float[] state = entry.getValue();
       out.writeInt(state.length);
       for (float value : state) {
         out.writeFloat(value);
