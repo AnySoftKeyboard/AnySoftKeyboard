@@ -23,6 +23,9 @@ inputs:
   deploy_mode:
     description: 'What to deploy'
     required: true
+  skip_if_superseded:
+    description: 'Skip deployment if sha is no longer the head of refname'
+    default: 'false'
 runs:
   using: "composite"
   steps:
@@ -46,6 +49,10 @@ runs:
       if: steps.check_halt.outputs.skip != 'true'
       shell: bash
       run: |
+        EXTRA_ARGS=()
+        if [[ "${{ inputs.skip_if_superseded }}" == "true" ]]; then
+          EXTRA_ARGS+=(--skip-if-superseded)
+        fi
         bazel run //js/github_deployments -- deploy \
           --api-username="${{ inputs.gh_user }}" \
           --token="${{ inputs.gh_token }}" \
@@ -54,11 +61,16 @@ runs:
           --sha="${{ inputs.sha }}" \
           --refname="${{ inputs.refname }}" \
           --shardName=ime \
-          --deployMode="${{ inputs.deploy_mode }}"
+          --deployMode="${{ inputs.deploy_mode }}" \
+          "${EXTRA_ARGS[@]}"
     - name: Request add-ons Deployment
       if: steps.check_halt.outputs.skip != 'true'
       shell: bash
       run: |
+        EXTRA_ARGS=()
+        if [[ "${{ inputs.skip_if_superseded }}" == "true" ]]; then
+          EXTRA_ARGS+=(--skip-if-superseded)
+        fi
         bazel run //js/github_deployments -- deploy \
           --api-username="${{ inputs.gh_user }}" \
           --token="${{ inputs.gh_token }}" \
@@ -67,4 +79,5 @@ runs:
           --sha="${{ inputs.sha }}" \
           --refname="${{ inputs.refname }}" \
           --shardName=addons \
-          --deployMode="${{ inputs.deploy_mode }}"
+          --deployMode="${{ inputs.deploy_mode }}" \
+          "${EXTRA_ARGS[@]}"

@@ -30,6 +30,7 @@ program
       .makeOptionMandatory(true)
       .choices(['force_new', 'force_promote']),
   )
+  .option('--skip-if-superseded', 'Skip deployment if sha is not the current head of refname', false)
   .action(async (options, command) => {
     try {
       const globalOpts = command.parent.opts();
@@ -43,6 +44,7 @@ program
         options.refname,
         options.shardName,
         (githubApi: GitHubApi, owner: string, repo: string) => new DeploymentRequestProcessor(githubApi, owner, repo),
+        Boolean(options.skipIfSuperseded),
       );
       if (response.id === '') {
         console.log(`Deployment request ignored:\n${JSON.stringify(response)}`);

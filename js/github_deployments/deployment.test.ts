@@ -242,4 +242,78 @@ test.describe('DeploymentProcessor', () => {
     assert.equal(emptyResult.task, '');
     assert.equal(emptyResult.environment, '');
   });
+
+  test.test('requestDeployment skips when skipIfSuperseded is true and sha is not branch head', async () => {
+    let called = false;
+    const mockGitHubApiSuperseded: GitHubApi = {
+      ...mockGitHubApi,
+      getCommit: async ({ ref_or_sha }) => ({
+        sha: ref_or_sha === 'main' ? 'newer-head-sha' : ref_or_sha,
+        login: 'octocat',
+        email: 'octocat@email.com',
+        date: new Date('2024-06-12T12:00:00Z'),
+      }),
+    };
+    const mockRequestProcessorFactory = (_githubApi: GitHubApi, _owner: string, _repo: string) => {
+      return {
+        processDeploymentStep: async () => {
+          called = true;
+          return {};
+        },
+      } as unknown as DeploymentRequestProcessor;
+    };
+    const processor = new DeploymentProcessor(mockGitHubApiSuperseded, 'owner', 'repo');
+    const result = await processor.requestDeployment(
+      'force_new',
+      Date.now(),
+      'older-commit-sha',
+      'main',
+      'ime',
+      mockRequestProcessorFactory,
+      true,
+    );
+    assert.equal(called, false);
+    assert.equal(result.id, '');
+    assert.equal(result.sha, 'older-commit-sha');
+  });
+
+  test.test('requestDeployment proceeds when skipIfSuperseded is true and sha matches branch head', async () => {
+    let called = false;
+    const mockGitHubApiCurrent: GitHubApi = {
+      ...mockGitHubApi,
+      getCommit: async ({ ref_or_sha }) => ({
+        sha: ref_or_sha === 'main' ? 'current-head-sha' : ref_or_sha,
+        login: 'octocat',
+        email: 'octocat@email.com',
+        date: new Date('2024-06-12T12:00:00Z'),
+      }),
+    };
+    const mockRequestProcessorFactory = (_githubApi: GitHubApi, _owner: string, _repo: string) => {
+      return {
+        processDeploymentStep: async (sha: string) => {
+          called = true;
+          return {
+            id: '5',
+            environment: 'env',
+            sha,
+            ref: sha,
+            task: 'deploy',
+            payload: { environments_to_kill: [] },
+          };
+        },
+      } as unknown as DeploymentRequestProcessor;
+    };
+    const processor = new DeploymentProcessor(mockGitHubApiCurrent, 'owner', 'repo');
+    const result = await processor.requestDeployment(
+      'force_new',
+      Date.now(),
+      'current-head-sha',
+      'main',
+      'ime',
+      mockRequestProcessorFactory,
+      true,
+    );
+    assert.equal(called, true);
+    assert.equal(result.id, '5');
+  });
 });

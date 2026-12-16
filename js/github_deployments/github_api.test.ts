@@ -69,7 +69,7 @@ test.describe('OctokitGitHubApi', () => {
       environment: 'env',
       description: 'desc',
       required_contexts: [],
-      payload: { environments_to_kill: [], previous_environment: '' },
+      payload: { environments_to_kill: [], previous_environment: '', refname: 'main' },
     });
     assert.equal(result.id, 123);
     assert.equal(result.environment, 'env');

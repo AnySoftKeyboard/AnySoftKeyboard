@@ -22,6 +22,7 @@ export class DeploymentProcessor {
     refname: string,
     shard: 'ime' | 'addons',
     requestProcessorFactory: (githubApi: GitHubApi, owner: string, repo: string) => DeploymentRequestProcessor,
+    skipIfSuperseded = false,
   ): Promise<DeploymentCreateResponse> {
     const config = getDeploymentConfiguration(calculateDeploymentName(refname, shard));
     if (!config) {
@@ -45,6 +46,29 @@ export class DeploymentProcessor {
     });
     if (!shaToDeploy.date) {
       throw new Error(`Could not fetch date for ref ${refname} and sha ${sha}`);
+    }
+
+    if (skipIfSuperseded && sha !== 'HEAD') {
+      const branchHead = await this.githubApi.getCommit({
+        owner: this.owner,
+        repo: this.repo,
+        ref_or_sha: refname,
+      });
+      if (branchHead.sha !== shaToDeploy.sha) {
+        console.log(
+          `Commit ${shaToDeploy.sha} on ${refname} has been superseded by ${branchHead.sha}. Skipping deployment.`,
+        );
+        return {
+          id: '',
+          environment: '',
+          sha: shaToDeploy.sha,
+          ref: refname,
+          task: '',
+          payload: {
+            environments_to_kill: [],
+          },
+        };
+      }
     }
 
     let stepIndex: number;

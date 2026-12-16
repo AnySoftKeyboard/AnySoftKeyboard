@@ -40,6 +40,7 @@ jobs:
           sha: ${{ github.sha }}
           refname: ${{ github.ref_name }}
           deploy_mode: force_new
+          skip_if_superseded: "true"
   merge-to-main:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release-branch-')
     needs: [post-merge-all-green]

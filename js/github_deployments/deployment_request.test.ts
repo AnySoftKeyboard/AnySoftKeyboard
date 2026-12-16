@@ -91,12 +91,13 @@ test.describe('DeploymentRequestProcessor', () => {
       assert.deepEqual(createDeploymentParams.required_contexts, ['post-merge-all-green']);
     });
 
-    test.test('ref name is passed', async () => {
+    test.test('ref is set to sha and payload.refname holds branch name', async () => {
       const config = new DeploymentConfiguration('test', ['env1'], () => 0);
       const processor = new DeploymentRequestProcessor(mockApi, 'owner', 'repo');
       await processor.processDeploymentStep('sha', 'ref', config, 0);
 
-      assert.deepEqual(createDeploymentParams.ref, 'ref');
+      assert.equal(createDeploymentParams.ref, 'sha');
+      assert.equal(createDeploymentParams.payload.refname, 'ref');
     });
 
     test.test('throws error when step value is empty', async () => {
