@@ -67,7 +67,7 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
   private static final float TOUCH_OFFSET_MAX_OUTLIER_DP = 25f;
   private final int mExtensionKeyboardPopupOffset;
   private final TouchOffsetCalibrator mTouchOffsetCalibrator = new TouchOffsetCalibrator();
-  private final TouchOffsetPersistence mTouchOffsetPersistence;
+  @Nullable private final TouchOffsetPersistence mTouchOffsetPersistence;
   private final MutableKeyInfo mReusableTapKeyInfo = new MutableKeyInfo();
   private final MutableKeyInfo mReusableLookupKeyInfo = new MutableKeyInfo();
   private KeyCenterLookup mKeyCenterLookup = this::findKeyInfo;
@@ -148,22 +148,34 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
             .subscribe(
                 sticky -> mIsStickyExtensionKeyboard = sticky,
                 GenericOnError.onError("settings_key_is_sticky_extesion_keyboard")));
-    final RxSharedPrefs prefs = AnyApplication.prefs(context);
-    mTouchOffsetPersistence =
-        new TouchOffsetPersistence(
-            context,
-            prefs,
-            prefs.getBoolean(
-                R.string.settings_key_touch_offset_calibration,
-                R.bool.settings_default_touch_offset_calibration),
-            mTouchOffsetCalibrator);
-    mDisposables.add(mTouchOffsetPersistence);
-    mDisposables.add(
-        mTouchOffsetPersistence
-            .getIsActive()
-            .subscribe(
-                this::onTouchOffsetCalibrationEnabledChanged,
-                GenericOnError.onError("settings_key_touch_offset_calibration")));
+    if (isTouchOffsetCalibrationSupported()) {
+      final RxSharedPrefs prefs = AnyApplication.prefs(context);
+      mTouchOffsetPersistence =
+          new TouchOffsetPersistence(
+              context,
+              prefs,
+              prefs.getBoolean(
+                  R.string.settings_key_touch_offset_calibration,
+                  R.bool.settings_default_touch_offset_calibration),
+              mTouchOffsetCalibrator);
+      mDisposables.add(mTouchOffsetPersistence);
+      mDisposables.add(
+          mTouchOffsetPersistence
+              .getIsActive()
+              .subscribe(
+                  this::onTouchOffsetCalibrationEnabledChanged,
+                  GenericOnError.onError("settings_key_touch_offset_calibration")));
+    } else {
+      mTouchOffsetPersistence = null;
+    }
+  }
+
+  /**
+   * Returns whether this view participates in live touch-offset calibration and persistence.
+   * Preview-only views override this to {@code false}.
+   */
+  protected boolean isTouchOffsetCalibrationSupported() {
+    return true;
   }
 
   @Override
@@ -264,7 +276,7 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
     mTouchOffsetCalibrator.commitWord(typedWord, committedWord, mKeyCenterLookup);
     final float[] afterState =
         activeProfileKey != null ? mTouchOffsetCalibrator.exportProfile(activeProfileKey) : null;
-    if (!Arrays.equals(beforeState, afterState)) {
+    if (mTouchOffsetPersistence != null && !Arrays.equals(beforeState, afterState)) {
       mTouchOffsetPersistence.markDirty();
     }
   }
@@ -276,7 +288,9 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
 
   @Override
   public void flushTouchOffsetProfiles() {
-    mTouchOffsetPersistence.flush();
+    if (mTouchOffsetPersistence != null) {
+      mTouchOffsetPersistence.flush();
+    }
   }
 
   @Nullable
@@ -307,7 +321,7 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
   }
 
   private void configureTouchOffsetProfile(@Nullable AnyKeyboard keyboard, int orientation) {
-    if (keyboard == null) {
+    if (!isTouchOffsetCalibrationSupported() || keyboard == null) {
       mActiveTouchOffsetProfileKey = null;
       mTouchOffsetCalibrator.invalidateWord();
       return;
@@ -381,7 +395,10 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
     // pre-spy instance.
     mKeyCenterLookup = this::findKeyInfo;
     mTapListener = this::onRawTap;
-    mSharedPointerTrackersData.tapListener = mTouchOffsetCalibrationEnabled ? mTapListener : null;
+    mSharedPointerTrackersData.tapListener =
+        (isTouchOffsetCalibrationSupported() && mTouchOffsetCalibrationEnabled)
+            ? mTapListener
+            : null;
     configureTouchOffsetProfile(newKeyboard);
   }
 
@@ -635,7 +652,9 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
 
   @Override
   public void onViewNotRequired() {
-    mTouchOffsetPersistence.flush();
+    if (mTouchOffsetPersistence != null) {
+      mTouchOffsetPersistence.flush();
+    }
     mSharedPointerTrackersData.tapListener = null;
     mTouchOffsetCalibrator.invalidateWord();
     super.onViewNotRequired();

@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.anysoftkeyboard.keyboards.AnyKeyboard;
 import com.anysoftkeyboard.keyboards.Keyboard;
+import com.anysoftkeyboard.touchoffset.android.TouchOffsetOverlayDrawer;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import java.lang.ref.WeakReference;
 
@@ -23,6 +24,9 @@ public class DemoAnyKeyboardView extends AnyKeyboardView {
   @Nullable private OnViewBitmapReadyListener mOnViewBitmapReadyListener = null;
   private final int mInitialKeyboardWidth;
   private float mKeyboardScale = 1f;
+  @Nullable private TouchOffsetOverlayDrawer mTouchOffsetOverlayDrawer;
+  @Nullable private float[] mTouchOffsetOverlayState;
+  private float mTouchOffsetOverlayMaxOffsetPx;
 
   public DemoAnyKeyboardView(Context context, AttributeSet attrs) {
     this(context, attrs, 0);
@@ -40,27 +44,65 @@ public class DemoAnyKeyboardView extends AnyKeyboardView {
   }
 
   @Override
+  protected boolean isTouchOffsetCalibrationSupported() {
+    return false;
+  }
+
+  /**
+   * Sets a read-only touch-offset field state to draw over the keyboard preview, or {@code null} to
+   * clear the overlay.
+   */
+  public void setTouchOffsetOverlayState(@Nullable float[] state, float maxOffsetPx) {
+    mTouchOffsetOverlayState = state == null ? null : state.clone();
+    mTouchOffsetOverlayMaxOffsetPx = maxOffsetPx;
+    if (state != null && mTouchOffsetOverlayDrawer == null) {
+      mTouchOffsetOverlayDrawer =
+          new TouchOffsetOverlayDrawer(getResources().getDisplayMetrics().density);
+    }
+    invalidate();
+  }
+
+  @Override
   public void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
     AnyKeyboard keyboard = getKeyboard();
     if (keyboard == null) {
       super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     } else {
-      int width = keyboard.getMinWidth() + getPaddingLeft() + getPaddingRight();
-      if (MeasureSpec.getSize(widthMeasureSpec) < width + 10) {
+      final int fullWidth = keyboard.getMinWidth() + getPaddingLeft() + getPaddingRight();
+      int width = fullWidth;
+      if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED
+          && MeasureSpec.getSize(widthMeasureSpec) < fullWidth + 10) {
         width = MeasureSpec.getSize(widthMeasureSpec);
-        mKeyboardScale = ((float) width) / mInitialKeyboardWidth;
+        final int referenceWidth = Math.max(mInitialKeyboardWidth, fullWidth);
+        mKeyboardScale = referenceWidth > 0 ? ((float) width) / referenceWidth : 1f;
       } else {
         mKeyboardScale = 1f;
       }
       int height = keyboard.getHeight() + getPaddingTop() + getPaddingBottom();
-      setMeasuredDimension((int) (width / mKeyboardScale), (int) (height * mKeyboardScale));
+      setMeasuredDimension(
+          mKeyboardScale > 0f ? (int) (width / mKeyboardScale) : width,
+          (int) (height * mKeyboardScale));
     }
   }
 
   @Override
   public void onDraw(Canvas canvas) {
+    final int saveCount = canvas.save();
     canvas.scale(mKeyboardScale, mKeyboardScale);
     super.onDraw(canvas);
+    final AnyKeyboard keyboard = getKeyboard();
+    if (keyboard != null && mTouchOffsetOverlayState != null && mTouchOffsetOverlayDrawer != null) {
+      final int overlaySave = canvas.save();
+      canvas.translate(getPaddingLeft(), getPaddingTop());
+      mTouchOffsetOverlayDrawer.draw(
+          canvas,
+          keyboard.getMinWidth(),
+          keyboard.getHeight(),
+          mTouchOffsetOverlayState,
+          mTouchOffsetOverlayMaxOffsetPx);
+      canvas.restoreToCount(overlaySave);
+    }
+    canvas.restoreToCount(saveCount);
   }
 
   @Override
