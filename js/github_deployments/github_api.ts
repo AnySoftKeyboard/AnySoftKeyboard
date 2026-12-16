@@ -23,6 +23,7 @@ export interface GitHubApi {
     payload: {
       environments_to_kill: string[];
       previous_environment: string;
+      refname: string;
     };
   }): Promise<CreateDeploymentResponse>;
 
@@ -94,6 +95,7 @@ export class OctokitGitHubApi implements GitHubApi {
     payload: {
       environments_to_kill: string[];
       previous_environment: string;
+      refname: string;
     };
   }): Promise<CreateDeploymentResponse> {
     const response = await this.octokit.rest.repos.createDeployment(params);

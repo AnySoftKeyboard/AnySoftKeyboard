@@ -720,6 +720,90 @@ class CiRecoveryTest(unittest.TestCase):
             finally:
                 os.chdir(old_cwd)
 
+    def test_triage_skips_revert_when_only_deploy_request_failed(self) -> None:
+        commit_payload = {
+            "commit": {"message": "Normal commit", "author": {"email": "dev@example.com"}},
+            "parents": [],
+        }
+        jobs_payload = {
+            "jobs": [
+                {"name": "post-merge-all-green", "conclusion": "success"},
+                {"name": "deploy-request", "conclusion": "failure"},
+            ]
+        }
+        runner = FakeRunner(
+            {
+                "gh api repos/o/r/commits/abcdef1234/pulls": subprocess.CompletedProcess(
+                    [], 0, stdout="[]", stderr=""
+                ),
+                "gh api repos/o/r/commits/abcdef1234": subprocess.CompletedProcess(
+                    [], 0, stdout=json.dumps(commit_payload), stderr=""
+                ),
+                "gh pr list": subprocess.CompletedProcess([], 0, stdout="0", stderr=""),
+                "actions/runs/99/jobs": subprocess.CompletedProcess(
+                    [], 0, stdout=json.dumps(jobs_payload), stderr=""
+                ),
+            }
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out.txt"
+            args = argparse.Namespace(
+                repo="o/r",
+                run_id="99",
+                run_url="https://example.com/99",
+                run_attempt=2,
+                head_sha="abcdef1234",
+                github_output=out,
+            )
+            rc = ci_recovery.cmd_triage(args, runner=runner)
+            self.assertEqual(rc, 0)
+            text = out.read_text(encoding="utf-8")
+            self.assertIn("action=recover\n", text)
+            self.assertIn("skip_revert=true\n", text)
+            self.assertIn("skip_fix_forward=false\n", text)
+
+    def test_triage_keeps_revert_when_verification_job_failed(self) -> None:
+        commit_payload = {
+            "commit": {"message": "Normal commit", "author": {"email": "dev@example.com"}},
+            "parents": [],
+        }
+        jobs_payload = {
+            "jobs": [
+                {"name": "full-verification / tests (app)", "conclusion": "failure"},
+                {"name": "post-merge-all-green", "conclusion": "failure"},
+                {"name": "deploy-request", "conclusion": "skipped"},
+            ]
+        }
+        runner = FakeRunner(
+            {
+                "gh api repos/o/r/commits/abcdef1234/pulls": subprocess.CompletedProcess(
+                    [], 0, stdout="[]", stderr=""
+                ),
+                "gh api repos/o/r/commits/abcdef1234": subprocess.CompletedProcess(
+                    [], 0, stdout=json.dumps(commit_payload), stderr=""
+                ),
+                "gh pr list": subprocess.CompletedProcess([], 0, stdout="0", stderr=""),
+                "actions/runs/99/jobs": subprocess.CompletedProcess(
+                    [], 0, stdout=json.dumps(jobs_payload), stderr=""
+                ),
+            }
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out.txt"
+            args = argparse.Namespace(
+                repo="o/r",
+                run_id="99",
+                run_url="https://example.com/99",
+                run_attempt=2,
+                head_sha="abcdef1234",
+                github_output=out,
+            )
+            rc = ci_recovery.cmd_triage(args, runner=runner)
+            self.assertEqual(rc, 0)
+            text = out.read_text(encoding="utf-8")
+            self.assertIn("action=recover\n", text)
+            self.assertIn("skip_revert=false\n", text)
+
 
 if __name__ == "__main__":
     unittest.main()

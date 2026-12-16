@@ -416,6 +416,33 @@ def cmd_triage(args: argparse.Namespace, *, runner: Runner = _default_run) -> in
         except Exception:
             pass
 
+    if not skip_revert:
+        try:
+            jobs_payload = _gh_api_json(
+                f"repos/{args.repo}/actions/runs/{args.run_id}/jobs?per_page=100",
+                runner=runner,
+            )
+            if isinstance(jobs_payload, dict):
+                jobs = jobs_payload.get("jobs") or []
+                all_green_ok = any(
+                    job.get("name") == "post-merge-all-green"
+                    and job.get("conclusion") == "success"
+                    for job in jobs
+                )
+                failed_jobs = [
+                    job
+                    for job in jobs
+                    if job.get("conclusion") in ("failure", "timed_out")
+                ]
+                if (
+                    all_green_ok
+                    and failed_jobs
+                    and all(job.get("name") == "deploy-request" for job in failed_jobs)
+                ):
+                    skip_revert = True
+        except Exception:
+            pass
+
     outputs["skip_revert"] = "true" if skip_revert else "false"
     outputs["skip_fix_forward"] = "true" if skip_fix else "false"
     outputs["action"] = "recover"
