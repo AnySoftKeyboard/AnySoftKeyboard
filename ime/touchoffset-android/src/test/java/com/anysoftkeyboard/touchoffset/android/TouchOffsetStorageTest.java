@@ -92,4 +92,38 @@ public class TouchOffsetStorageTest {
     storage.load();
     Assert.assertEquals(1, filesDirCalls.get());
   }
+
+  @Test
+  public void testStaleSaveCannotResurrectDeletedData() {
+    final Application context = getApplicationContext();
+    final TouchOffsetStorage storageA = new TouchOffsetStorage(context, "epoch_race.bin");
+    final TouchOffsetStorage storageB = new TouchOffsetStorage(context, "epoch_race.bin");
+
+    storageA.save(Collections.singletonMap("p1", new float[] {1f}));
+    final long staleSaveEpoch = storageA.nextSaveEpoch();
+    final long deleteEpoch = storageB.nextDeleteEpoch();
+
+    storageB.delete(deleteEpoch);
+    final File persistedFile = new File(context.getFilesDir(), "epoch_race.bin");
+    Assert.assertFalse(persistedFile.exists());
+
+    // Stale save captured before delete must not resurrect deleted profiles.
+    storageA.save(Collections.singletonMap("p1", new float[] {2f}), staleSaveEpoch);
+    Assert.assertFalse(persistedFile.exists());
+    Assert.assertTrue(storageA.load().isEmpty());
+  }
+
+  @Test
+  public void testOutOfOrderOlderDeleteDoesNotRemoveNewerSave() {
+    final Application context = getApplicationContext();
+    final TouchOffsetStorage storage = new TouchOffsetStorage(context, "epoch_newer_save.bin");
+
+    final long deleteEpoch = storage.nextDeleteEpoch();
+    final long newerSaveEpoch = storage.nextSaveEpoch();
+
+    storage.save(Collections.singletonMap("p1", new float[] {3f}), newerSaveEpoch);
+    storage.delete(deleteEpoch);
+
+    Assert.assertArrayEquals(new float[] {3f}, storage.load().get("p1"), 0f);
+  }
 }

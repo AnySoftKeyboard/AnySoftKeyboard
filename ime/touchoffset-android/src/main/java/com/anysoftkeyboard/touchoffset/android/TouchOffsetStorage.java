@@ -13,6 +13,8 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -26,6 +28,13 @@ public class TouchOffsetStorage {
   private static final String TAG = "ASK_TouchOffsetStorage";
   static final String DEFAULT_FILE_NAME = "touch_offset_profiles.bin";
   private static final Object FILE_LOCK = new Object();
+  private static final Map<String, FileEpochState> FILE_STATES = new HashMap<>();
+
+  private static final class FileEpochState {
+    long mLatestScheduledEpoch;
+    long mLastAppliedEpoch;
+    long mLatestDeleteEpoch;
+  }
 
   @NonNull private final Context mAppContext;
   @NonNull private final String mFileName;
@@ -42,6 +51,35 @@ public class TouchOffsetStorage {
     mFileName = fileName;
   }
 
+  @NonNull
+  private FileEpochState getFileStateLocked() {
+    FileEpochState state = FILE_STATES.get(mFileName);
+    if (state == null) {
+      state = new FileEpochState();
+      FILE_STATES.put(mFileName, state);
+    }
+    return state;
+  }
+
+  /** Allocates a monotonic epoch for an upcoming {@link #save} or {@link #mergeAndSave} call. */
+  long nextSaveEpoch() {
+    synchronized (FILE_LOCK) {
+      final FileEpochState state = getFileStateLocked();
+      return ++state.mLatestScheduledEpoch;
+    }
+  }
+
+  /**
+   * Allocates a monotonic epoch for an upcoming {@link #delete} call and invalidates older saves.
+   */
+  long nextDeleteEpoch() {
+    synchronized (FILE_LOCK) {
+      final FileEpochState state = getFileStateLocked();
+      state.mLatestDeleteEpoch = ++state.mLatestScheduledEpoch;
+      return state.mLatestDeleteEpoch;
+    }
+  }
+
   @Nullable
   private AtomicFile getAtomicFileLocked() {
     if (mAtomicFile == null) {
@@ -56,23 +94,33 @@ public class TouchOffsetStorage {
 
   /**
    * Loads persisted profiles from Credential-Encrypted storage. Must be called on a background
-   * thread after user unlock. Returns an empty map if the file is missing or corrupt.
+   * thread after user unlock. Returns an empty map if the file is missing, pending deletion, or
+   * corrupt.
    */
   @NonNull
   public Map<String, float[]> load() {
     synchronized (FILE_LOCK) {
-      final AtomicFile atomicFile = getAtomicFileLocked();
-      if (atomicFile == null) {
+      final FileEpochState state = getFileStateLocked();
+      if (state.mLastAppliedEpoch < state.mLatestDeleteEpoch) {
         return Collections.emptyMap();
       }
-      try (FileInputStream inputStream = atomicFile.openRead()) {
-        return TouchOffsetProfileCodec.read(inputStream);
-      } catch (FileNotFoundException e) {
-        return Collections.emptyMap();
-      } catch (IOException e) {
-        Logger.w(TAG, e, "Failed to read touch-offset profiles; recovering with empty state.");
-        return Collections.emptyMap();
-      }
+      return loadLocked();
+    }
+  }
+
+  @NonNull
+  private Map<String, float[]> loadLocked() {
+    final AtomicFile atomicFile = getAtomicFileLocked();
+    if (atomicFile == null) {
+      return Collections.emptyMap();
+    }
+    try (FileInputStream inputStream = atomicFile.openRead()) {
+      return TouchOffsetProfileCodec.read(inputStream);
+    } catch (FileNotFoundException e) {
+      return Collections.emptyMap();
+    } catch (IOException e) {
+      Logger.w(TAG, e, "Failed to read touch-offset profiles; recovering with empty state.");
+      return Collections.emptyMap();
     }
   }
 
@@ -81,24 +129,67 @@ public class TouchOffsetStorage {
    * background thread after user unlock.
    */
   public void save(@NonNull Map<String, float[]> profiles) {
+    save(profiles, nextSaveEpoch());
+  }
+
+  /**
+   * Atomically writes {@code profiles} if {@code expectedEpoch} has not been superseded by a newer
+   * save or delete request.
+   */
+  void save(@NonNull Map<String, float[]> profiles, long expectedEpoch) {
     final byte[] encoded = TouchOffsetProfileCodec.encode(profiles);
     synchronized (FILE_LOCK) {
-      final AtomicFile atomicFile = getAtomicFileLocked();
-      if (atomicFile == null) {
+      final FileEpochState state = getFileStateLocked();
+      if (expectedEpoch <= state.mLatestDeleteEpoch || expectedEpoch <= state.mLastAppliedEpoch) {
         return;
       }
-      FileOutputStream outputStream = null;
-      try {
-        outputStream = atomicFile.startWrite();
-        outputStream.write(encoded);
-        outputStream.flush();
-        atomicFile.finishWrite(outputStream);
-      } catch (IOException e) {
-        Logger.w(TAG, e, "Failed to save touch-offset profiles.");
-        if (outputStream != null) {
-          atomicFile.failWrite(outputStream);
-        }
+      if (writeLocked(encoded)) {
+        state.mLastAppliedEpoch = expectedEpoch;
       }
+    }
+  }
+
+  /**
+   * Merges {@code updatedProfiles} on top of any non-deleted profiles already on disk and writes
+   * the result atomically if {@code expectedEpoch} has not been superseded.
+   */
+  void mergeAndSave(@NonNull Map<String, float[]> updatedProfiles, long expectedEpoch) {
+    synchronized (FILE_LOCK) {
+      final FileEpochState state = getFileStateLocked();
+      if (expectedEpoch <= state.mLatestDeleteEpoch || expectedEpoch <= state.mLastAppliedEpoch) {
+        return;
+      }
+      final Map<String, float[]> existing =
+          state.mLastAppliedEpoch < state.mLatestDeleteEpoch
+              ? Collections.emptyMap()
+              : loadLocked();
+      final Map<String, float[]> merged = new LinkedHashMap<>(existing);
+      merged.putAll(updatedProfiles);
+      final byte[] encoded = TouchOffsetProfileCodec.encode(merged);
+      if (writeLocked(encoded)) {
+        state.mLastAppliedEpoch = expectedEpoch;
+      }
+    }
+  }
+
+  private boolean writeLocked(@NonNull byte[] encoded) {
+    final AtomicFile atomicFile = getAtomicFileLocked();
+    if (atomicFile == null) {
+      return false;
+    }
+    FileOutputStream outputStream = null;
+    try {
+      outputStream = atomicFile.startWrite();
+      outputStream.write(encoded);
+      outputStream.flush();
+      atomicFile.finishWrite(outputStream);
+      return true;
+    } catch (IOException e) {
+      Logger.w(TAG, e, "Failed to save touch-offset profiles.");
+      if (outputStream != null) {
+        atomicFile.failWrite(outputStream);
+      }
+      return false;
     }
   }
 
@@ -107,11 +198,21 @@ public class TouchOffsetStorage {
    * background thread after user unlock.
    */
   public void delete() {
+    delete(nextDeleteEpoch());
+  }
+
+  /** Deletes the persisted profiles file unless a newer epoch has already been applied. */
+  void delete(long expectedEpoch) {
     synchronized (FILE_LOCK) {
+      final FileEpochState state = getFileStateLocked();
+      if (expectedEpoch <= state.mLastAppliedEpoch) {
+        return;
+      }
       final AtomicFile atomicFile = getAtomicFileLocked();
       if (atomicFile != null) {
         atomicFile.delete();
       }
+      state.mLastAppliedEpoch = expectedEpoch;
     }
   }
 }

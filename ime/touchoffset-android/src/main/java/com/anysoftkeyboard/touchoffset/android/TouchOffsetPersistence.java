@@ -38,6 +38,9 @@ public class TouchOffsetPersistence implements Disposable {
   private boolean mUnlocked;
   private boolean mActive;
   private boolean mDirty;
+  private boolean mLoadPending;
+  private boolean mPendingFlush;
+  private boolean mDiskMergeCompleted;
   private int mLoadGeneration;
 
   public TouchOffsetPersistence(
@@ -82,6 +85,7 @@ public class TouchOffsetPersistence implements Disposable {
                 active -> {
                   mActive = active;
                   mLoadGeneration++;
+                  mLoadPending = active;
                   mActiveSubject.onNext(active);
                 })
             .switchMap(
@@ -97,8 +101,7 @@ public class TouchOffsetPersistence implements Disposable {
                       .toObservable();
                 })
             .subscribe(
-                this::restoreLoadedProfiles,
-                GenericOnError.onError("TouchOffsetPersistence.load")));
+                this::onProfilesLoaded, GenericOnError.onError("TouchOffsetPersistence.load")));
 
     mDisposables.add(
         prefs
@@ -135,17 +138,31 @@ public class TouchOffsetPersistence implements Disposable {
   }
 
   /**
-   * Asynchronously writes modified profiles to disk when unlocked and dirty. Does nothing when
-   * clean or while the user is locked.
+   * Asynchronously writes modified profiles to disk when unlocked and dirty. Defers writing until
+   * any pending initial load completes so unloaded profiles on disk are preserved.
    */
   public void flush() {
     if (!mUnlocked || !mDirty) {
       return;
     }
+    if (mLoadPending) {
+      mPendingFlush = true;
+      return;
+    }
+    mPendingFlush = false;
     final Map<String, float[]> snapshot = exportLearnedProfiles(mCalibrator);
+    final long saveEpoch = mStorage.nextSaveEpoch();
+    final boolean mergeWithDisk = !mDiskMergeCompleted;
     mDirty = false;
     final Disposable unused =
-        Completable.fromAction(() -> mStorage.save(snapshot))
+        Completable.fromAction(
+                () -> {
+                  if (mergeWithDisk) {
+                    mStorage.mergeAndSave(snapshot, saveEpoch);
+                  } else {
+                    mStorage.save(snapshot, saveEpoch);
+                  }
+                })
             .subscribeOn(RxSchedulers.background())
             .subscribe(() -> {}, GenericOnError.onError("TouchOffsetPersistence.save"));
   }
@@ -160,8 +177,9 @@ public class TouchOffsetPersistence implements Disposable {
     }
     onResetSignalReceived();
     mResetCounterPref.set(mResetCounterPref.get() + 1);
+    final long deleteEpoch = mStorage.nextDeleteEpoch();
     final Disposable unused =
-        Completable.fromAction(mStorage::delete)
+        Completable.fromAction(() -> mStorage.delete(deleteEpoch))
             .subscribeOn(RxSchedulers.background())
             .subscribe(() -> {}, GenericOnError.onError("TouchOffsetPersistence.delete"));
   }
@@ -192,12 +210,19 @@ public class TouchOffsetPersistence implements Disposable {
                   prefs.getInteger(
                       RESET_COUNTER_PREF_KEY, R.integer.touch_offset_reset_counter_default);
               resetCounterPref.set(resetCounterPref.get() + 1);
-              return Completable.fromAction(storage::delete).subscribeOn(RxSchedulers.background());
+              final long deleteEpoch = storage.nextDeleteEpoch();
+              return Completable.fromAction(() -> storage.delete(deleteEpoch))
+                  .subscribeOn(RxSchedulers.background());
             });
   }
 
   @Override
   public void dispose() {
+    if (mUnlocked && mPendingFlush) {
+      mPendingFlush = false;
+      mLoadPending = false;
+      flush();
+    }
     mDisposables.dispose();
   }
 
@@ -208,8 +233,21 @@ public class TouchOffsetPersistence implements Disposable {
 
   private void onResetSignalReceived() {
     mLoadGeneration++;
+    mLoadPending = false;
+    mPendingFlush = false;
+    mDiskMergeCompleted = true;
     mDirty = false;
     mCalibrator.resetAllProfiles();
+  }
+
+  private void onProfilesLoaded(@NonNull Map<String, float[]> loaded) {
+    mLoadPending = false;
+    mDiskMergeCompleted = true;
+    restoreLoadedProfiles(loaded);
+    if (mPendingFlush) {
+      mPendingFlush = false;
+      flush();
+    }
   }
 
   private void restoreLoadedProfiles(@NonNull Map<String, float[]> loaded) {

@@ -15,7 +15,9 @@ import com.anysoftkeyboard.touchoffset.TouchOffsetCalibrator;
 import io.reactivex.subjects.BehaviorSubject;
 import java.io.File;
 import java.util.Collections;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -127,19 +129,19 @@ public class TouchOffsetPersistenceTest {
     // Flush when clean must not queue background work or invoke save.
     mUnderTest.flush();
     Assert.assertFalse(TestRxSchedulers.backgroundHasQueuedJobs());
-    Mockito.verify(spyStorage, Mockito.never()).save(Mockito.anyMap());
+    Mockito.verify(spyStorage, Mockito.never()).save(Mockito.anyMap(), Mockito.anyLong());
 
     // After marking dirty, flush writes once and clears dirty flag.
     trainLetterA(calibrator, "portrait:alphabet:mode_0:condense_None");
     mUnderTest.markDirty();
     mUnderTest.flush();
     TestRxSchedulers.drainAllTasks();
-    Mockito.verify(spyStorage, Mockito.times(1)).save(Mockito.anyMap());
+    Mockito.verify(spyStorage, Mockito.times(1)).save(Mockito.anyMap(), Mockito.anyLong());
 
     // Subsequent flush without changes does nothing.
     mUnderTest.flush();
     Assert.assertFalse(TestRxSchedulers.backgroundHasQueuedJobs());
-    Mockito.verify(spyStorage, Mockito.times(1)).save(Mockito.anyMap());
+    Mockito.verify(spyStorage, Mockito.times(1)).save(Mockito.anyMap(), Mockito.anyLong());
   }
 
   @Test
@@ -304,5 +306,114 @@ public class TouchOffsetPersistenceTest {
     calibrator.getOffset(100f, 200f, offsetAfterReset);
     Assert.assertEquals(0f, offsetAfterReset[0], 0f);
     Assert.assertEquals(0f, offsetAfterReset[1], 0f);
+  }
+
+  @Test
+  public void testEarlyFlushBeforeInitialLoadCompletesPreservesDiskProfiles() {
+    final RxSharedPrefs prefs = new RxSharedPrefs(mApplication, file -> {});
+    final TouchOffsetStorage storage =
+        new TouchOffsetStorage(mApplication, "early_flush_preserve.bin");
+
+    final TouchOffsetCalibrator seedCalibrator = new TouchOffsetCalibrator();
+    trainLetterA(seedCalibrator, "landscape");
+    trainLetterA(seedCalibrator, "split");
+    final float[] expectedLandscape = seedCalibrator.exportProfile("landscape");
+    final float[] expectedSplit = seedCalibrator.exportProfile("split");
+    storage.save(
+        Map.of(
+            "landscape", expectedLandscape,
+            "split", expectedSplit));
+
+    final BehaviorSubject<Boolean> enabled = BehaviorSubject.createDefault(true);
+    final TouchOffsetCalibrator liveCalibrator = new TouchOffsetCalibrator();
+    mUnderTest = new TouchOffsetPersistence(prefs, enabled, liveCalibrator, storage);
+
+    // Train and flush portrait before background load finishes.
+    trainLetterA(liveCalibrator, "portrait");
+    final float[] expectedPortrait = liveCalibrator.exportProfile("portrait");
+    mUnderTest.markDirty();
+    mUnderTest.flush();
+    Assert.assertTrue(mUnderTest.isDirty());
+
+    TestRxSchedulers.drainAllTasks();
+
+    Assert.assertFalse(mUnderTest.isDirty());
+    final Map<String, float[]> persisted = storage.load();
+    Assert.assertArrayEquals(expectedLandscape, persisted.get("landscape"), 0f);
+    Assert.assertArrayEquals(expectedSplit, persisted.get("split"), 0f);
+    Assert.assertArrayEquals(expectedPortrait, persisted.get("portrait"), 0f);
+
+    Assert.assertArrayEquals(expectedLandscape, liveCalibrator.exportProfile("landscape"), 0f);
+    Assert.assertArrayEquals(expectedSplit, liveCalibrator.exportProfile("split"), 0f);
+  }
+
+  @Test
+  public void testEarlyFlushFollowedByDisposeBeforeInitialLoadPreservesDiskProfiles() {
+    final RxSharedPrefs prefs = new RxSharedPrefs(mApplication, file -> {});
+    final TouchOffsetStorage storage =
+        new TouchOffsetStorage(mApplication, "early_flush_dispose.bin");
+
+    final TouchOffsetCalibrator seedCalibrator = new TouchOffsetCalibrator();
+    trainLetterA(seedCalibrator, "landscape");
+    final float[] expectedLandscape = seedCalibrator.exportProfile("landscape");
+    storage.save(Collections.singletonMap("landscape", expectedLandscape));
+
+    final BehaviorSubject<Boolean> enabled = BehaviorSubject.createDefault(true);
+    final TouchOffsetCalibrator liveCalibrator = new TouchOffsetCalibrator();
+    mUnderTest = new TouchOffsetPersistence(prefs, enabled, liveCalibrator, storage);
+
+    // Train, flush, and dispose before background load completes.
+    trainLetterA(liveCalibrator, "portrait");
+    final float[] expectedPortrait = liveCalibrator.exportProfile("portrait");
+    mUnderTest.markDirty();
+    mUnderTest.flush();
+    mUnderTest.dispose();
+
+    TestRxSchedulers.drainAllTasks();
+
+    final Map<String, float[]> persisted = storage.load();
+    Assert.assertArrayEquals(expectedLandscape, persisted.get("landscape"), 0f);
+    Assert.assertArrayEquals(expectedPortrait, persisted.get("portrait"), 0f);
+  }
+
+  @Test
+  public void testStaleFlushCannotResurrectProfilesAfterReset() {
+    final RxSharedPrefs prefs = new RxSharedPrefs(mApplication, file -> {});
+    final BehaviorSubject<Boolean> enabled = BehaviorSubject.createDefault(true);
+    final AtomicReference<Runnable> deferredSave = new AtomicReference<>();
+    final TouchOffsetStorage deferringStorage =
+        new TouchOffsetStorage(mApplication, "stale_flush_after_reset.bin") {
+          @Override
+          void save(Map<String, float[]> profiles, long expectedEpoch) {
+            if (deferredSave.get() == null) {
+              deferredSave.set(() -> super.save(profiles, expectedEpoch));
+            } else {
+              super.save(profiles, expectedEpoch);
+            }
+          }
+        };
+    final TouchOffsetCalibrator calibrator = new TouchOffsetCalibrator();
+    mUnderTest = new TouchOffsetPersistence(prefs, enabled, calibrator, deferringStorage);
+    TestRxSchedulers.drainAllTasks();
+
+    // Flush queues a save whose execution is delayed behind a subsequent reset delete.
+    trainLetterA(calibrator, "portrait:alphabet:mode_0:condense_None");
+    mUnderTest.markDirty();
+    mUnderTest.flush();
+    TestRxSchedulers.drainAllTasks();
+    Assert.assertNotNull(deferredSave.get());
+
+    final TouchOffsetStorage resetStorage =
+        new TouchOffsetStorage(mApplication, "stale_flush_after_reset.bin");
+    TouchOffsetPersistence.resetPersistedProfiles(prefs, resetStorage)
+        .subscribe(() -> {}, throwable -> Assert.fail(throwable.getMessage()));
+    TestRxSchedulers.drainAllTasks();
+
+    // Now execute the stale in-flight save after delete finished.
+    deferredSave.get().run();
+
+    final File file = new File(mApplication.getFilesDir(), "stale_flush_after_reset.bin");
+    Assert.assertFalse(file.exists());
+    Assert.assertTrue(resetStorage.load().isEmpty());
   }
 }
