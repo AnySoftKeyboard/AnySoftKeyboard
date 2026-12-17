@@ -194,6 +194,32 @@ public class AnySoftKeyboardTouchOffsetTest extends AnySoftKeyboardBaseTest {
   }
 
   @Test
+  public void testTappedWordLearnsOffsetsWhenGestureTypingIsEnabled() {
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_gesture_typing, true);
+    simulateFinishInputFlow();
+    simulateOnStartInputFlow();
+    TestRxSchedulers.drainAllTasks();
+
+    final AnyKeyboardView view = mAnySoftKeyboardUnderTest.getSpiedKeyboardView();
+    final TouchOffsetCalibrator calibrator = view.getTouchOffsetCalibrator();
+    final Keyboard.Key eKey = findKey('e');
+
+    tapWord("hello", 5, 3);
+    tapKey(KeyCodes.SPACE, 0, 0);
+    TestRxSchedulers.drainAllTasks();
+
+    Assert.assertEquals("hello ", mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+    final float[] offset = new float[2];
+    calibrator.getOffset(Keyboard.Key.getCenterX(eKey), Keyboard.Key.getCenterY(eKey), offset);
+    Assert.assertTrue(
+        "Expected negative X offset when tapping a word with gesture typing enabled",
+        offset[0] < 0f);
+    Assert.assertTrue(
+        "Expected negative Y offset when tapping a word with gesture typing enabled",
+        offset[1] < 0f);
+  }
+
+  @Test
   public void testGestureTypedWordsInvalidateBufferAndDoNotLearn() {
     SharedPrefsHelper.setPrefsValue(R.string.settings_key_gesture_typing, true);
     simulateFinishInputFlow();

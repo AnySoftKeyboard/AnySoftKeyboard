@@ -425,7 +425,6 @@ public abstract class AnySoftKeyboardWithGestureTyping extends AnySoftKeyboardWi
       mGestureShifted = mShiftKeyState.isActive();
       // we can call this as many times as we want, it has a short-circuit check.
       confirmLastGesture(mPrefsAutoSpace);
-      invalidateTouchOffsetWord();
       mGestureStartTime = eventTime;
       mGesturePathLength = 0;
       currentGestureDetector.clearGesture();
@@ -471,6 +470,7 @@ public abstract class AnySoftKeyboardWithGestureTyping extends AnySoftKeyboardWi
     if (!mGestureTypingEnabled) return false;
     if (mGestureLastTime - mGestureStartTime < MINIMUM_GESTURE_TIME_MS) return false;
     if (mGesturePathLength < mMinimumGesturePathLength) return false;
+    invalidateTouchOffsetWord();
 
     InputConnection ic = getCurrentInputConnection();
 
