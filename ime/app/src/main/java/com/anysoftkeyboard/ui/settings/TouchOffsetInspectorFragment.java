@@ -17,6 +17,7 @@ import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.widget.AppCompatButton;
 import androidx.fragment.app.Fragment;
+import com.anysoftkeyboard.base.utils.Logger;
 import com.anysoftkeyboard.keyboards.AnyKeyboard;
 import com.anysoftkeyboard.keyboards.CondenseType;
 import com.anysoftkeyboard.keyboards.Keyboard;
@@ -41,6 +42,7 @@ import net.evendanan.pixel.UiUtils;
 /** Displays persisted touch-offset drift fields per profile and allows resetting them. */
 public class TouchOffsetInspectorFragment extends Fragment {
 
+  private static final String TAG = "ASK_TouchOffsetInspect";
   private static final float TOUCH_OFFSET_MAX_OFFSET_DP = 6f;
 
   @NonNull private final CompositeDisposable mDisposables = new CompositeDisposable();
@@ -118,6 +120,7 @@ public class TouchOffsetInspectorFragment extends Fragment {
   }
 
   private void loadProfiles() {
+    Logger.d(TAG, "TouchOffset: inspector loadProfiles()");
     final Context context = requireContext();
     if (mLoadDisposable != null) {
       mLoadDisposable.dispose();
@@ -130,6 +133,7 @@ public class TouchOffsetInspectorFragment extends Fragment {
 
   private void onProfilesLoaded(@NonNull Map<String, float[]> loaded) {
     if (!isAdded() || getView() == null) {
+      Logger.d(TAG, "TouchOffset: inspector onProfilesLoaded ignored (detached)");
       return;
     }
     mProfiles.clear();
@@ -139,6 +143,12 @@ public class TouchOffsetInspectorFragment extends Fragment {
         mProfiles.add(parsed);
       }
     }
+    Logger.d(
+        TAG,
+        "TouchOffset: inspector loaded=%d keys=%s validNonZero=%d",
+        loaded.size(),
+        loaded.keySet(),
+        mProfiles.size());
     Collections.sort(mProfiles, PROFILE_COMPARATOR);
 
     if (mProfiles.isEmpty()) {

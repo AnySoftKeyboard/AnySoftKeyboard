@@ -102,9 +102,12 @@ public class TouchOffsetStorage {
     synchronized (FILE_LOCK) {
       final FileEpochState state = getFileStateLocked();
       if (state.mLastAppliedEpoch < state.mLatestDeleteEpoch) {
+        Logger.d(TAG, "TouchOffset: storage.load skipped due to pending delete");
         return Collections.emptyMap();
       }
-      return loadLocked();
+      final Map<String, float[]> loaded = loadLocked();
+      Logger.d(TAG, "TouchOffset: storage.load count=%d keys=%s", loaded.size(), loaded.keySet());
+      return loaded;
     }
   }
 
@@ -141,10 +144,17 @@ public class TouchOffsetStorage {
     synchronized (FILE_LOCK) {
       final FileEpochState state = getFileStateLocked();
       if (expectedEpoch <= state.mLatestDeleteEpoch || expectedEpoch <= state.mLastAppliedEpoch) {
+        Logger.d(TAG, "TouchOffset: storage.save skipped stale epoch=%d", expectedEpoch);
         return;
       }
       if (writeLocked(encoded)) {
         state.mLastAppliedEpoch = expectedEpoch;
+        Logger.d(
+            TAG,
+            "TouchOffset: storage.save wrote count=%d keys=%s epoch=%d",
+            profiles.size(),
+            profiles.keySet(),
+            expectedEpoch);
       }
     }
   }
@@ -157,6 +167,7 @@ public class TouchOffsetStorage {
     synchronized (FILE_LOCK) {
       final FileEpochState state = getFileStateLocked();
       if (expectedEpoch <= state.mLatestDeleteEpoch || expectedEpoch <= state.mLastAppliedEpoch) {
+        Logger.d(TAG, "TouchOffset: storage.mergeAndSave skipped stale epoch=%d", expectedEpoch);
         return;
       }
       final Map<String, float[]> existing =
@@ -168,6 +179,12 @@ public class TouchOffsetStorage {
       final byte[] encoded = TouchOffsetProfileCodec.encode(merged);
       if (writeLocked(encoded)) {
         state.mLastAppliedEpoch = expectedEpoch;
+        Logger.d(
+            TAG,
+            "TouchOffset: storage.mergeAndSave wrote count=%d keys=%s epoch=%d",
+            merged.size(),
+            merged.keySet(),
+            expectedEpoch);
       }
     }
   }

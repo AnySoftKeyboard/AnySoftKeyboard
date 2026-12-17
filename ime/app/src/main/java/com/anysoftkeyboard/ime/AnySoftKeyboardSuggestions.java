@@ -521,6 +521,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
         mPredictionOn);
     abortCorrectionAndResetPredictionState(true);
     final InputViewBinder inputView = getInputView();
+    Logger.d(TAG, "TouchOffset: onFinishInputView hasInputView=%s", inputView != null);
     if (inputView != null) {
       inputView.flushTouchOffsetProfiles();
     }
@@ -574,7 +575,29 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
             && (newSelEnd - candidatesStart) <= mWord.charCount();
     if (cursorMovedUnexpectedly) {
       if (!isComposingEndUpdate) {
+        Logger.d(
+            TAG,
+            "TouchOffset: onUpdateSelection invalidating word: predicting=%s oldSel=%d..%d"
+                + " newSel=%d..%d cand=%d..%d wordLen=%d cursorPos=%d",
+            isCurrentlyPredicting(),
+            oldSelStart,
+            oldSelEnd,
+            newSelStart,
+            newSelEnd,
+            candidatesStart,
+            candidatesEnd,
+            mWord.charCount(),
+            mWord.cursorPosition());
         invalidateTouchOffsetWord();
+      } else {
+        Logger.d(
+            TAG,
+            "TouchOffset: onUpdateSelection preserved composing-end word: newSel=%d cand=%d..%d"
+                + " wordLen=%d",
+            newSelStart,
+            candidatesStart,
+            candidatesEnd,
+            mWord.charCount());
       }
       mLastSpaceTimeStamp = NEVER_TIME_STAMP;
       if (shouldRevertOnDelete()) {
@@ -1903,14 +1926,31 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
   private void notifyTouchOffsetWordCommitted(
       @NonNull CharSequence typedWord, @NonNull CharSequence committedWord) {
     final InputViewBinder inputView = getInputView();
-    if (inputView == null) return;
+    if (inputView == null) {
+      Logger.d(TAG, "TouchOffset: commit skipped (inputView=null)");
+      return;
+    }
     if (isPredictionOn()
         && !isGestureWordCommit()
         && !isRadicalInputMode()
         && !TextUtils.isEmpty(typedWord)
         && !TextUtils.isEmpty(committedWord)) {
+      Logger.d(
+          TAG,
+          "TouchOffset: notifyTouchOffsetWordCommitted typedLen=%d committedLen=%d",
+          typedWord.length(),
+          committedWord.length());
       inputView.commitTouchOffsetWord(typedWord, committedWord);
     } else {
+      Logger.d(
+          TAG,
+          "TouchOffset: commit invalidated (prediction=%s gesture=%s radical=%s typedLen=%d"
+              + " committedLen=%d)",
+          isPredictionOn(),
+          isGestureWordCommit(),
+          isRadicalInputMode(),
+          typedWord.length(),
+          committedWord.length());
       inputView.invalidateTouchOffsetWord();
     }
   }

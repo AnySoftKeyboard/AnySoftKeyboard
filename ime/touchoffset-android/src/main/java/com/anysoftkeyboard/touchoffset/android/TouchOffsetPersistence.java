@@ -4,6 +4,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
+import com.anysoftkeyboard.base.utils.Logger;
 import com.anysoftkeyboard.prefs.RxSharedPrefs;
 import com.anysoftkeyboard.rx.GenericOnError;
 import com.anysoftkeyboard.rx.RxSchedulers;
@@ -25,6 +26,7 @@ import java.util.Map;
  */
 public class TouchOffsetPersistence implements Disposable {
 
+  private static final String TAG = "ASK_TouchOffsetPersist";
   public static final String RESET_COUNTER_PREF_KEY = "settings_key_touch_offset_reset_version";
 
   @NonNull private final TouchOffsetCalibrator mCalibrator;
@@ -87,6 +89,12 @@ public class TouchOffsetPersistence implements Disposable {
                   mActive = active;
                   mLoadGeneration++;
                   mLoadPending = active;
+                  Logger.d(
+                      TAG,
+                      "TouchOffset: persistence active=%s unlocked=%s gen=%d",
+                      active,
+                      mUnlocked,
+                      mLoadGeneration);
                   mActiveSubject.onNext(active);
                 })
             .switchMap(
@@ -133,6 +141,7 @@ public class TouchOffsetPersistence implements Disposable {
 
   /** Marks learned offsets as modified so the next {@link #flush()} persists them to disk. */
   public void markDirty() {
+    Logger.d(TAG, "TouchOffset: markDirty mActive=%s mUnlocked=%s", mActive, mUnlocked);
     if (mActive && mUnlocked) {
       mDirty = true;
     }
@@ -144,10 +153,12 @@ public class TouchOffsetPersistence implements Disposable {
    */
   public void flush() {
     if (!mUnlocked || !mDirty) {
+      Logger.d(TAG, "TouchOffset: flush skipped mUnlocked=%s mDirty=%s", mUnlocked, mDirty);
       return;
     }
     if (mLoadPending) {
       mPendingFlush = true;
+      Logger.d(TAG, "TouchOffset: flush deferred (load pending)");
       return;
     }
     mPendingFlush = false;
@@ -155,6 +166,12 @@ public class TouchOffsetPersistence implements Disposable {
     final long saveEpoch = mStorage.nextSaveEpoch();
     final boolean mergeWithDisk = !mDiskMergeCompleted;
     mDirty = false;
+    Logger.d(
+        TAG,
+        "TouchOffset: flush scheduling save snapshotSize=%d merge=%s epoch=%d",
+        snapshot.size(),
+        mergeWithDisk,
+        saveEpoch);
     final Disposable unused =
         Completable.fromAction(
                 () -> {
@@ -204,6 +221,7 @@ public class TouchOffsetPersistence implements Disposable {
         .first(false)
         .flatMap(
             unlocked -> {
+              Logger.d(TAG, "TouchOffset: loadPersistedProfiles unlocked=%s", unlocked);
               if (!unlocked) {
                 return Single.just(Collections.emptyMap());
               }
@@ -319,6 +337,11 @@ public class TouchOffsetPersistence implements Disposable {
   }
 
   private void onProfilesLoaded(@NonNull Map<String, float[]> loaded) {
+    Logger.d(
+        TAG,
+        "TouchOffset: persistence onProfilesLoaded count=%d pendingFlush=%s",
+        loaded.size(),
+        mPendingFlush);
     mLoadPending = false;
     mDiskMergeCompleted = true;
     restoreLoadedProfiles(loaded);
