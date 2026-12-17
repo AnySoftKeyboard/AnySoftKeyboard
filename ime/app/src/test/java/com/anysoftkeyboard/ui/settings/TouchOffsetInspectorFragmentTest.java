@@ -249,4 +249,45 @@ public class TouchOffsetInspectorFragmentTest
     Assert.assertEquals(1, pills.getChildCount());
     Assert.assertEquals("Portrait • Full", ((Button) pills.getChildAt(0)).getText().toString());
   }
+
+  @Test
+  public void testDemoPreviewAnimatesFromZeroToOneHoldsAndLoops() {
+    final TouchOffsetStorage storage = new TouchOffsetStorage(getApplicationContext());
+    storage.save(java.util.Collections.singletonMap("portrait:None", nonZeroState(3f)));
+
+    final TouchOffsetInspectorFragment fragment = startFragment();
+    final DemoAnyKeyboardView demoView =
+        fragment.requireView().findViewById(R.id.demo_keyboard_view);
+
+    // Reset cycle cleanly by selecting the pill and inspecting exact PAUSED looper progression.
+    fragment
+        .requireView()
+        .findViewById(R.id.touch_offset_profile_pills)
+        .getTouchables()
+        .get(0)
+        .performClick();
+    Assert.assertEquals(0f, demoView.getTouchOffsetOverlayProgress(), 0f);
+
+    // Still at 0f during the 300ms pause.
+    TestRxSchedulers.foregroundAdvanceBy(250);
+    Assert.assertEquals(0f, demoView.getTouchOffsetOverlayProgress(), 0f);
+
+    // Cross 300ms pause and advance 1000ms into 2000ms ease-out growth -> > 0.5 and < 1.0.
+    TestRxSchedulers.foregroundAdvanceBy(1050);
+    final float midProgress = demoView.getTouchOffsetOverlayProgress();
+    Assert.assertTrue(
+        "Expected mid-animation ease-out > 0.5, was " + midProgress, midProgress > 0.5f);
+    Assert.assertTrue("Expected mid-animation < 1.0, was " + midProgress, midProgress < 1f);
+
+    // Finish remaining 1000ms of growth -> reaches 1f and holds for 5000ms.
+    TestRxSchedulers.foregroundAdvanceBy(1000);
+    Assert.assertEquals(1f, demoView.getTouchOffsetOverlayProgress(), 0f);
+
+    TestRxSchedulers.foregroundAdvanceBy(4900);
+    Assert.assertEquals(1f, demoView.getTouchOffsetOverlayProgress(), 0f);
+
+    // At 5000ms hold completion, resets back to 0f and starts next cycle.
+    TestRxSchedulers.foregroundAdvanceBy(150);
+    Assert.assertEquals(0f, demoView.getTouchOffsetOverlayProgress(), 0f);
+  }
 }

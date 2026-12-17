@@ -1,19 +1,27 @@
 package com.anysoftkeyboard.keyboards.views;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.Interpolator;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import com.anysoftkeyboard.keyboards.AnyKeyboard;
 import com.anysoftkeyboard.keyboards.Keyboard;
+import com.anysoftkeyboard.prefs.AnimationsLevel;
+import com.anysoftkeyboard.rx.GenericOnError;
 import com.anysoftkeyboard.touchoffset.android.TouchOffsetOverlayDrawer;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import java.lang.ref.WeakReference;
@@ -21,12 +29,14 @@ import java.lang.ref.WeakReference;
 /** Will render the keyboard view but will not provide ANY interactivity. */
 public class DemoAnyKeyboardView extends AnyKeyboardView {
   private final TypingSimulator mTypingSimulator;
+  private final TouchOffsetOverlayAnimator mOverlayAnimator;
   @Nullable private OnViewBitmapReadyListener mOnViewBitmapReadyListener = null;
   private final int mInitialKeyboardWidth;
   private float mKeyboardScale = 1f;
   @Nullable private TouchOffsetOverlayDrawer mTouchOffsetOverlayDrawer;
   @Nullable private float[] mTouchOffsetOverlayState;
   private float mTouchOffsetOverlayMaxOffsetPx;
+  private float mOverlayProgress = 1f;
 
   public DemoAnyKeyboardView(Context context, AttributeSet attrs) {
     this(context, attrs, 0);
@@ -35,6 +45,11 @@ public class DemoAnyKeyboardView extends AnyKeyboardView {
   public DemoAnyKeyboardView(Context context, AttributeSet attrs, int defStyle) {
     super(context, attrs, defStyle);
     mTypingSimulator = new TypingSimulator(this);
+    mOverlayAnimator = new TouchOffsetOverlayAnimator(this);
+    mDisposables.add(
+        mAnimationLevelSubject.subscribe(
+            level -> mOverlayAnimator.setAnimationsEnabled(level != AnimationsLevel.None),
+            GenericOnError.onError("DemoAnyKeyboardView.mAnimationLevelSubject")));
 
     // CHECKSTYLE:OFF: RawGetKeyboardTheme
     setKeyboardTheme(AnyApplication.getKeyboardThemeFactory(getContext()).getEnabledAddOn());
@@ -59,7 +74,20 @@ public class DemoAnyKeyboardView extends AnyKeyboardView {
       mTouchOffsetOverlayDrawer =
           new TouchOffsetOverlayDrawer(getResources().getDisplayMetrics().density);
     }
+    mOverlayAnimator.onStateUpdated(state != null);
     invalidate();
+  }
+
+  @VisibleForTesting
+  public float getTouchOffsetOverlayProgress() {
+    return mOverlayProgress;
+  }
+
+  private void setOverlayProgress(float progress) {
+    if (Float.compare(mOverlayProgress, progress) != 0) {
+      mOverlayProgress = progress;
+      invalidate();
+    }
   }
 
   @Override
@@ -99,7 +127,8 @@ public class DemoAnyKeyboardView extends AnyKeyboardView {
           keyboard.getMinWidth(),
           keyboard.getHeight(),
           mTouchOffsetOverlayState,
-          mTouchOffsetOverlayMaxOffsetPx);
+          mTouchOffsetOverlayMaxOffsetPx,
+          mOverlayProgress);
       canvas.restoreToCount(overlaySave);
     }
     canvas.restoreToCount(saveCount);
@@ -176,24 +205,157 @@ public class DemoAnyKeyboardView extends AnyKeyboardView {
   protected void onDetachedFromWindow() {
     super.onDetachedFromWindow();
     mTypingSimulator.onViewDetach();
+    mOverlayAnimator.onViewDetach();
   }
 
   @Override
   public void onStartTemporaryDetach() {
     super.onStartTemporaryDetach();
     mTypingSimulator.onViewDetach();
+    mOverlayAnimator.onViewDetach();
   }
 
   @Override
   public void onFinishTemporaryDetach() {
     super.onFinishTemporaryDetach();
     mTypingSimulator.onViewAttach();
+    mOverlayAnimator.onViewAttach();
   }
 
   @Override
   protected void onAttachedToWindow() {
     super.onAttachedToWindow();
     mTypingSimulator.onViewAttach();
+    mOverlayAnimator.onViewAttach();
+  }
+
+  @Override
+  public void onViewNotRequired() {
+    mTypingSimulator.stopSimulating();
+    mOverlayAnimator.onViewDetach();
+    super.onViewNotRequired();
+  }
+
+  private static boolean areSystemAnimatorsEnabled(@NonNull Context context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      return ValueAnimator.areAnimatorsEnabled();
+    }
+    return Settings.Global.getFloat(
+            context.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        > 0f;
+  }
+
+  private static final class TouchOffsetOverlayAnimator extends Handler {
+    private static final long INITIAL_PAUSE_MS = 300L;
+    private static final long ANIMATION_DURATION_MS = 2000L;
+    private static final long HOLD_DURATION_MS = 5000L;
+    private static final long FRAME_INTERVAL_MS = 16L;
+
+    private static final int MSG_START_GROWTH = 201;
+    private static final int MSG_ANIMATE_FRAME = 202;
+    private static final int MSG_RESET_AND_PAUSE = 203;
+
+    private final WeakReference<DemoAnyKeyboardView> mViewRef;
+    private final Interpolator mInterpolator = new DecelerateInterpolator();
+    private long mAnimationStartMs;
+    private boolean mIsAttached;
+    private boolean mHasOverlayState;
+    private boolean mAnimationsEnabled = true;
+
+    private TouchOffsetOverlayAnimator(@NonNull DemoAnyKeyboardView view) {
+      super(Looper.getMainLooper());
+      mViewRef = new WeakReference<>(view);
+    }
+
+    void onStateUpdated(boolean hasState) {
+      mHasOverlayState = hasState;
+      syncLoopState();
+    }
+
+    void setAnimationsEnabled(boolean enabled) {
+      if (mAnimationsEnabled == enabled) {
+        return;
+      }
+      mAnimationsEnabled = enabled;
+      syncLoopState();
+    }
+
+    void onViewAttach() {
+      if (mIsAttached) {
+        return;
+      }
+      mIsAttached = true;
+      syncLoopState();
+    }
+
+    void onViewDetach() {
+      if (!mIsAttached) {
+        return;
+      }
+      mIsAttached = false;
+      syncLoopState();
+    }
+
+    private boolean shouldRunLoop() {
+      final DemoAnyKeyboardView view = mViewRef.get();
+      return view != null
+          && mIsAttached
+          && mHasOverlayState
+          && mAnimationsEnabled
+          && areSystemAnimatorsEnabled(view.getContext());
+    }
+
+    private void syncLoopState() {
+      removeMessages(MSG_START_GROWTH);
+      removeMessages(MSG_ANIMATE_FRAME);
+      removeMessages(MSG_RESET_AND_PAUSE);
+      final DemoAnyKeyboardView target = mViewRef.get();
+      if (target == null) {
+        return;
+      }
+      if (shouldRunLoop()) {
+        target.setOverlayProgress(0f);
+        sendEmptyMessageDelayed(MSG_START_GROWTH, INITIAL_PAUSE_MS);
+      } else {
+        target.setOverlayProgress(1f);
+      }
+    }
+
+    @Override
+    public void handleMessage(@NonNull Message msg) {
+      if (!shouldRunLoop()) {
+        return;
+      }
+      final DemoAnyKeyboardView target = mViewRef.get();
+      if (target == null) {
+        return;
+      }
+      switch (msg.what) {
+        case MSG_START_GROWTH:
+          mAnimationStartMs = SystemClock.elapsedRealtime();
+          sendEmptyMessageDelayed(MSG_ANIMATE_FRAME, FRAME_INTERVAL_MS);
+          break;
+        case MSG_ANIMATE_FRAME:
+          final long elapsedMs = SystemClock.elapsedRealtime() - mAnimationStartMs;
+          if (elapsedMs >= ANIMATION_DURATION_MS) {
+            target.setOverlayProgress(1f);
+            sendEmptyMessageDelayed(MSG_RESET_AND_PAUSE, HOLD_DURATION_MS);
+          } else {
+            final float fraction =
+                Math.max(0f, Math.min(1f, elapsedMs / (float) ANIMATION_DURATION_MS));
+            target.setOverlayProgress(mInterpolator.getInterpolation(fraction));
+            sendEmptyMessageDelayed(MSG_ANIMATE_FRAME, FRAME_INTERVAL_MS);
+          }
+          break;
+        case MSG_RESET_AND_PAUSE:
+          target.setOverlayProgress(0f);
+          sendEmptyMessageDelayed(MSG_START_GROWTH, INITIAL_PAUSE_MS);
+          break;
+        default:
+          super.handleMessage(msg);
+          break;
+      }
+    }
   }
 
   private static class TypingSimulator extends Handler {

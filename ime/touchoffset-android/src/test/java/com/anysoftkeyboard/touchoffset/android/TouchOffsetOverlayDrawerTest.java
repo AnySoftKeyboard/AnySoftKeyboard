@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.touchoffset.TouchOffsetFieldSampler;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.Assert;
@@ -126,5 +127,81 @@ public class TouchOffsetOverlayDrawerTest {
     for (float y : allY) {
       Assert.assertTrue("Y out of bounds: " + y, y >= 0f && y <= kbdHeight);
     }
+  }
+
+  @Test
+  public void testProgressZeroDrawsNeutralDotsAndProgressHalfInterpolatesLengthAndColor() {
+    final TouchOffsetOverlayDrawer drawer = new TouchOffsetOverlayDrawer(1f);
+    final float[] state = new float[TouchOffsetFieldSampler.EXPECTED_STATE_LENGTH];
+    Arrays.fill(state, 0, 6, 6f); // driftX = -6f, mag = 6f
+
+    // Progress = 0f -> 6 neutral anchor dots (24 circles, 0 lines), neutral color.
+    final Canvas zeroCanvas =
+        Mockito.spy(new Canvas(Bitmap.createBitmap(300, 160, Bitmap.Config.ARGB_8888)));
+    final List<Integer> zeroCircleColors = new ArrayList<>();
+    Mockito.doAnswer(
+            inv -> {
+              final Paint p = inv.getArgument(3);
+              zeroCircleColors.add(p.getColor());
+              return null;
+            })
+        .when(zeroCanvas)
+        .drawCircle(
+            Mockito.anyFloat(), Mockito.anyFloat(), Mockito.anyFloat(), Mockito.any(Paint.class));
+
+    drawer.draw(zeroCanvas, 300f, 160f, state, 6f, 0f);
+    Mockito.verify(zeroCanvas, Mockito.times(24))
+        .drawCircle(
+            Mockito.anyFloat(), Mockito.anyFloat(), Mockito.anyFloat(), Mockito.any(Paint.class));
+    Mockito.verify(zeroCanvas, Mockito.never())
+        .drawLine(
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.any(Paint.class));
+    Assert.assertTrue(zeroCircleColors.contains(TouchOffsetOverlayDrawer.COLOR_NEUTRAL_DOT));
+    Assert.assertFalse(zeroCircleColors.contains(TouchOffsetOverlayDrawer.COLOR_HIGH_DRIFT));
+
+    // Progress = 0.5f -> half-length shafts and interpolated color between NEUTRAL and HIGH.
+    final Canvas halfCanvas =
+        Mockito.spy(new Canvas(Bitmap.createBitmap(300, 160, Bitmap.Config.ARGB_8888)));
+    final List<Float> halfShaftLengths = new ArrayList<>();
+    final List<Integer> halfLineColors = new ArrayList<>();
+    Mockito.doAnswer(
+            inv -> {
+              final float x1 = inv.getArgument(0);
+              final float y1 = inv.getArgument(1);
+              final float x2 = inv.getArgument(2);
+              final float y2 = inv.getArgument(3);
+              final Paint p = inv.getArgument(4);
+              if (p.getStrokeWidth() <= 2.1f) {
+                halfLineColors.add(p.getColor());
+                halfShaftLengths.add((float) Math.hypot(x2 - x1, y2 - y1));
+              }
+              return null;
+            })
+        .when(halfCanvas)
+        .drawLine(
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.any(Paint.class));
+
+    drawer.draw(halfCanvas, 300f, 160f, state, 6f, 0.5f);
+    Mockito.verify(halfCanvas, Mockito.times(36))
+        .drawLine(
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.any(Paint.class));
+    // Every 3rd line in foreground is the shaft (length = 0.5 * 3 * 6 = 9f).
+    Assert.assertEquals(18, halfShaftLengths.size());
+    Assert.assertEquals(9f, halfShaftLengths.get(0), 0.1f);
+    final int halfColor = halfLineColors.get(0);
+    Assert.assertNotEquals(TouchOffsetOverlayDrawer.COLOR_NEUTRAL_DOT, halfColor);
+    Assert.assertNotEquals(TouchOffsetOverlayDrawer.COLOR_HIGH_DRIFT, halfColor);
   }
 }

@@ -14,6 +14,7 @@ import android.os.UserManager;
 import android.view.MotionEvent;
 import android.view.View;
 import androidx.annotation.NonNull;
+import androidx.fragment.app.FragmentActivity;
 import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.ViewTestUtils;
 import com.anysoftkeyboard.addons.DefaultAddOn;
@@ -41,6 +42,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mockito;
+import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
@@ -715,6 +717,39 @@ public class AnyKeyboardViewTouchOffsetTest {
 
     demoView.setTouchOffsetOverlayState(null, 18f);
     demoView.onViewNotRequired();
+  }
+
+  @Test
+  public void testDemoViewAnimatesOverlayOnAttachAndRespectsAnimationsNone() {
+    final FragmentActivity activity =
+        Robolectric.buildActivity(FragmentActivity.class).setup().get();
+    final DemoAnyKeyboardView demoView = new DemoAnyKeyboardView(activity, null);
+    final AnyKeyboard demoKeyboard =
+        AnyApplication.getKeyboardFactory(activity)
+            .getEnabledAddOn()
+            .createKeyboard(Keyboard.KEYBOARD_ROW_MODE_NORMAL);
+    demoKeyboard.loadKeyboard(demoView.getThemedKeyboardDimens());
+    demoView.setKeyboard(demoKeyboard, 0);
+
+    final float[] state = new float[12];
+    Arrays.fill(state, 0, 6, 4f);
+    demoView.setTouchOffsetOverlayState(state, 18f);
+    // Detached view stays at final state (1f) for offscreen/static rendering.
+    Assert.assertEquals(1f, demoView.getTouchOffsetOverlayProgress(), 0f);
+
+    // Attach to window -> starts at 0f neutral dots.
+    activity.setContentView(demoView);
+    Assert.assertEquals(0f, demoView.getTouchOffsetOverlayProgress(), 0f);
+
+    // Setting AnimationsLevel to None stops looping and displays final state (1f).
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_tweak_animations_level, "none");
+    Assert.assertEquals(1f, demoView.getTouchOffsetOverlayProgress(), 0f);
+
+    // Re-enabling animations restarts from 0f; detaching/onViewNotRequired stops cleanly.
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_tweak_animations_level, "full");
+    Assert.assertEquals(0f, demoView.getTouchOffsetOverlayProgress(), 0f);
+    demoView.onViewNotRequired();
+    Assert.assertEquals(1f, demoView.getTouchOffsetOverlayProgress(), 0f);
   }
 
   private void tapKey(int codePoint, int offsetX, int offsetY, long downTime, long duration) {

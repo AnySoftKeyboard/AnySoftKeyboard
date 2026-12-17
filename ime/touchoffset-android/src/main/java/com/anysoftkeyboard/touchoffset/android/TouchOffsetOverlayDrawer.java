@@ -69,6 +69,21 @@ public final class TouchOffsetOverlayDrawer {
       float heightPx,
       @Nullable float[] state,
       float maxOffsetPx) {
+    draw(canvas, widthPx, heightPx, state, maxOffsetPx, 1f);
+  }
+
+  /**
+   * Draws the 6 regional anchor rings and thumb-landing drift arrows onto {@code canvas} within
+   * {@code (0..widthPx, 0..heightPx)}, interpolated at {@code progress} in {@code [0, 1]} from
+   * neutral anchor dots ({@code 0}) to full drift arrows and target colors ({@code 1}).
+   */
+  public void draw(
+      @NonNull Canvas canvas,
+      float widthPx,
+      float heightPx,
+      @Nullable float[] state,
+      float maxOffsetPx,
+      float progress) {
     if (!Float.isFinite(widthPx)
         || !Float.isFinite(heightPx)
         || widthPx <= 0f
@@ -81,6 +96,7 @@ public final class TouchOffsetOverlayDrawer {
       return;
     }
 
+    final float t = Float.isFinite(progress) ? clamp(progress, 0f, 1f) : 1f;
     final float minDim = Math.min(widthPx, heightPx);
     final float margin = Math.min(EDGE_MARGIN_DP * mDensity, minDim * 0.1f);
     final float minX = margin;
@@ -107,13 +123,7 @@ public final class TouchOffsetOverlayDrawer {
       final float driftMagnitude = (float) Math.hypot(driftX, driftY);
 
       if (driftMagnitude < zeroDriftThreshold) {
-        canvas.drawCircle(anchorX, anchorY, ringRadius, mHaloStrokePaint);
-        mStrokePaint.setColor(COLOR_NEUTRAL_DOT);
-        canvas.drawCircle(anchorX, anchorY, ringRadius, mStrokePaint);
-
-        canvas.drawCircle(anchorX, anchorY, dotRadius + 1f, mHaloFillPaint);
-        mFillPaint.setColor(COLOR_NEUTRAL_DOT);
-        canvas.drawCircle(anchorX, anchorY, dotRadius, mFillPaint);
+        drawAnchorRingAndDot(canvas, anchorX, anchorY, ringRadius, dotRadius, COLOR_NEUTRAL_DOT);
         continue;
       }
 
@@ -121,26 +131,27 @@ public final class TouchOffsetOverlayDrawer {
           (Float.isFinite(maxOffsetPx) && maxOffsetPx > 0f)
               ? Math.min(1f, driftMagnitude / maxOffsetPx)
               : 0f;
-      final int driftColor = colorForRatio(ratio);
+      final int targetColor = colorForRatio(ratio);
+      final int currentColor = lerpColor(COLOR_NEUTRAL_DOT, targetColor, t);
 
       final float dx = driftX * DRIFT_MAGNIFICATION;
       final float dy = driftY * DRIFT_MAGNIFICATION;
       final float rayScale =
           computeBoundsRayScale(anchorX, anchorY, dx, dy, minX, maxX, minY, maxY);
-      final float endX = clamp(anchorX + dx * rayScale, minX, maxX);
-      final float endY = clamp(anchorY + dy * rayScale, minY, maxY);
+      final float targetEndX = clamp(anchorX + dx * rayScale, minX, maxX);
+      final float targetEndY = clamp(anchorY + dy * rayScale, minY, maxY);
+      final float endX = anchorX + (targetEndX - anchorX) * t;
+      final float endY = anchorY + (targetEndY - anchorY) * t;
       final float arrowLen = (float) Math.hypot(endX - anchorX, endY - anchorY);
 
-      canvas.drawCircle(anchorX, anchorY, ringRadius, mHaloStrokePaint);
-      mStrokePaint.setColor(driftColor);
-      canvas.drawCircle(anchorX, anchorY, ringRadius, mStrokePaint);
-
       if (arrowLen <= 0.5f) {
-        canvas.drawCircle(anchorX, anchorY, dotRadius + 1f, mHaloFillPaint);
-        mFillPaint.setColor(driftColor);
-        canvas.drawCircle(anchorX, anchorY, dotRadius, mFillPaint);
+        drawAnchorRingAndDot(canvas, anchorX, anchorY, ringRadius, dotRadius, currentColor);
         continue;
       }
+
+      canvas.drawCircle(anchorX, anchorY, ringRadius, mHaloStrokePaint);
+      mStrokePaint.setColor(currentColor);
+      canvas.drawCircle(anchorX, anchorY, ringRadius, mStrokePaint);
 
       final float ux = (endX - anchorX) / arrowLen;
       final float uy = (endY - anchorY) / arrowLen;
@@ -161,11 +172,27 @@ public final class TouchOffsetOverlayDrawer {
       canvas.drawLine(endX, endY, wing1X, wing1Y, mHaloStrokePaint);
       canvas.drawLine(endX, endY, wing2X, wing2Y, mHaloStrokePaint);
 
-      mStrokePaint.setColor(driftColor);
+      mStrokePaint.setColor(currentColor);
       canvas.drawLine(anchorX, anchorY, endX, endY, mStrokePaint);
       canvas.drawLine(endX, endY, wing1X, wing1Y, mStrokePaint);
       canvas.drawLine(endX, endY, wing2X, wing2Y, mStrokePaint);
     }
+  }
+
+  private void drawAnchorRingAndDot(
+      @NonNull Canvas canvas,
+      float anchorX,
+      float anchorY,
+      float ringRadius,
+      float dotRadius,
+      @ColorInt int color) {
+    canvas.drawCircle(anchorX, anchorY, ringRadius, mHaloStrokePaint);
+    mStrokePaint.setColor(color);
+    canvas.drawCircle(anchorX, anchorY, ringRadius, mStrokePaint);
+
+    canvas.drawCircle(anchorX, anchorY, dotRadius + 1f, mHaloFillPaint);
+    mFillPaint.setColor(color);
+    canvas.drawCircle(anchorX, anchorY, dotRadius, mFillPaint);
   }
 
   private static float computeBoundsRayScale(
