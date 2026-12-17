@@ -55,7 +55,8 @@
             android:popupCharacters="ñ" />
         <Key
             android:codes="109"
-            android:keyEdgeFlags="right" />
+            android:keyEdgeFlags="right"
+            android:popupCharacters="µ" />
     </Row>
 
     <Row>
