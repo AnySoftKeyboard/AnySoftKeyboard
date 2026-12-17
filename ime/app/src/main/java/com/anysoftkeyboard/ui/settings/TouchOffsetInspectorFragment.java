@@ -30,6 +30,7 @@ import com.anysoftkeyboard.touchoffset.android.TouchOffsetPersistence;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
 import io.reactivex.disposables.CompositeDisposable;
+import io.reactivex.disposables.Disposable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -44,6 +45,7 @@ public class TouchOffsetInspectorFragment extends Fragment {
 
   @NonNull private final CompositeDisposable mDisposables = new CompositeDisposable();
   @NonNull private final List<ProfileEntry> mProfiles = new ArrayList<>();
+  @Nullable private Disposable mLoadDisposable;
 
   private View mContentContainer;
   private View mEmptyContainer;
@@ -77,18 +79,30 @@ public class TouchOffsetInspectorFragment extends Fragment {
 
     mResetProfileButton.setOnClickListener(ignored -> onResetSelectedProfileClicked());
     mResetAllButton.setOnClickListener(ignored -> onResetAllClicked());
-
-    loadProfiles();
   }
 
   @Override
   public void onStart() {
     super.onStart();
     UiUtils.setActivityTitle(this, R.string.touch_offset_inspector_title);
+    loadProfiles();
+  }
+
+  @Override
+  public void onStop() {
+    if (mLoadDisposable != null) {
+      mLoadDisposable.dispose();
+      mLoadDisposable = null;
+    }
+    super.onStop();
   }
 
   @Override
   public void onDestroyView() {
+    if (mLoadDisposable != null) {
+      mLoadDisposable.dispose();
+      mLoadDisposable = null;
+    }
     mDisposables.clear();
     if (mDemoKeyboardView != null) {
       mDemoKeyboardView.onViewNotRequired();
@@ -105,11 +119,13 @@ public class TouchOffsetInspectorFragment extends Fragment {
 
   private void loadProfiles() {
     final Context context = requireContext();
-    mDisposables.add(
+    if (mLoadDisposable != null) {
+      mLoadDisposable.dispose();
+    }
+    mLoadDisposable =
         TouchOffsetPersistence.loadPersistedProfiles(context, AnyApplication.prefs(context))
             .observeOn(RxSchedulers.mainThread())
-            .subscribe(
-                this::onProfilesLoaded, GenericOnError.onError("TouchOffsetInspector.load")));
+            .subscribe(this::onProfilesLoaded, GenericOnError.onError("TouchOffsetInspector.load"));
   }
 
   private void onProfilesLoaded(@NonNull Map<String, float[]> loaded) {

@@ -200,4 +200,34 @@ public class TouchOffsetInspectorFragmentTest
     Assert.assertEquals(
         View.VISIBLE, root.findViewById(R.id.touch_offset_inspector_empty).getVisibility());
   }
+
+  @Test
+  public void testReloadsProfilesWhenResumedAfterEmptyState() {
+    final TouchOffsetInspectorFragment fragment = startFragment();
+    final View root = fragment.requireView();
+    Assert.assertEquals(
+        View.GONE, root.findViewById(R.id.touch_offset_inspector_content).getVisibility());
+    Assert.assertEquals(
+        View.VISIBLE, root.findViewById(R.id.touch_offset_inspector_empty).getVisibility());
+
+    // Simulate switching to another app, learning/saving a profile, and returning to the fragment.
+    getActivityController().pause().stop();
+    ensureAllScheduledJobsAreDone();
+
+    final TouchOffsetStorage storage = new TouchOffsetStorage(getApplicationContext());
+    final Map<String, float[]> profiles = new LinkedHashMap<>();
+    profiles.put("portrait:None", nonZeroState(3f));
+    storage.save(profiles);
+
+    getActivityController().start().resume();
+    ensureAllScheduledJobsAreDone();
+
+    Assert.assertEquals(
+        View.VISIBLE, root.findViewById(R.id.touch_offset_inspector_content).getVisibility());
+    Assert.assertEquals(
+        View.GONE, root.findViewById(R.id.touch_offset_inspector_empty).getVisibility());
+    final LinearLayout pills = root.findViewById(R.id.touch_offset_profile_pills);
+    Assert.assertEquals(1, pills.getChildCount());
+    Assert.assertEquals("Portrait • Full", ((Button) pills.getChildAt(0)).getText().toString());
+  }
 }

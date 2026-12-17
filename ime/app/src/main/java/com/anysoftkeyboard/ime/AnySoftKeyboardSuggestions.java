@@ -565,8 +565,17 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
     }
 
     final boolean cursorMovedUnexpectedly = (oldSelStart != newSelStart || oldSelEnd != newSelEnd);
+    final boolean isComposingEndUpdate =
+        isCurrentlyPredicting()
+            && newSelStart == newSelEnd
+            && candidatesStart >= 0
+            && newSelStart == candidatesEnd
+            && mWord.cursorPosition() == mWord.charCount()
+            && (newSelEnd - candidatesStart) <= mWord.charCount();
     if (cursorMovedUnexpectedly) {
-      invalidateTouchOffsetWord();
+      if (!isComposingEndUpdate) {
+        invalidateTouchOffsetWord();
+      }
       mLastSpaceTimeStamp = NEVER_TIME_STAMP;
       if (shouldRevertOnDelete()) {
         Logger.d(
@@ -611,14 +620,16 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
             && newSelStart <= candidatesEnd
             && newPosition >= 0
             && newPosition <= mWord.charCount()) {
-          // 1) predicting and moved inside the word - just update the
-          // cursor position and shift state
-          // inside the currently typed word
-          Logger.d(
-              TAG,
-              "onUpdateSelection: inside the currently typed word to location %d.",
-              newPosition);
-          mWord.setCursorPosition(newPosition);
+          if (!isComposingEndUpdate) {
+            // 1) predicting and moved inside the word - just update the
+            // cursor position and shift state
+            // inside the currently typed word
+            Logger.d(
+                TAG,
+                "onUpdateSelection: inside the currently typed word to location %d.",
+                newPosition);
+            mWord.setCursorPosition(newPosition);
+          }
         } else {
           Logger.d(
               TAG, "onUpdateSelection: cursor moving outside the currently predicting" + " word");
