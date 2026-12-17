@@ -194,6 +194,32 @@ public class AnySoftKeyboardTouchOffsetTest extends AnySoftKeyboardBaseTest {
   }
 
   @Test
+  public void testTappedWordLearnsOffsetsWhenGestureTypingIsEnabled() {
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_gesture_typing, true);
+    simulateFinishInputFlow();
+    simulateOnStartInputFlow();
+    TestRxSchedulers.drainAllTasks();
+
+    final AnyKeyboardView view = mAnySoftKeyboardUnderTest.getSpiedKeyboardView();
+    final TouchOffsetCalibrator calibrator = view.getTouchOffsetCalibrator();
+    final Keyboard.Key eKey = findKey('e');
+
+    tapWord("hello", 5, 3);
+    tapKey(KeyCodes.SPACE, 0, 0);
+    TestRxSchedulers.drainAllTasks();
+
+    Assert.assertEquals("hello ", mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+    final float[] offset = new float[2];
+    calibrator.getOffset(Keyboard.Key.getCenterX(eKey), Keyboard.Key.getCenterY(eKey), offset);
+    Assert.assertTrue(
+        "Expected negative X offset when tapping a word with gesture typing enabled",
+        offset[0] < 0f);
+    Assert.assertTrue(
+        "Expected negative Y offset when tapping a word with gesture typing enabled",
+        offset[1] < 0f);
+  }
+
+  @Test
   public void testGestureTypedWordsInvalidateBufferAndDoNotLearn() {
     SharedPrefsHelper.setPrefsValue(R.string.settings_key_gesture_typing, true);
     simulateFinishInputFlow();
@@ -234,6 +260,31 @@ public class AnySoftKeyboardTouchOffsetTest extends AnySoftKeyboardBaseTest {
 
     final Map<String, float[]> persisted = storage.load();
     Assert.assertFalse(persisted.isEmpty());
+  }
+
+  @Test
+  public void testOverlappingComposingSelectionUpdatesDoNotInvalidateWord() {
+    final AnyKeyboardView view = mAnySoftKeyboardUnderTest.getSpiedKeyboardView();
+    final TouchOffsetCalibrator calibrator = view.getTouchOffsetCalibrator();
+    final Keyboard.Key eKey = findKey('e');
+
+    mAnySoftKeyboardUnderTest.setUpdateSelectionDelay(
+        TestableAnySoftKeyboard.DELAY_BETWEEN_TYPING * 2);
+    tapWord("hello", 5, 3);
+    // Also deliver overlapping composing-end selection updates directly before committing.
+    mAnySoftKeyboardUnderTest.onUpdateSelection(0, 0, 1, 1, 0, 1);
+    mAnySoftKeyboardUnderTest.onUpdateSelection(1, 1, 2, 2, 0, 2);
+    mAnySoftKeyboardUnderTest.onUpdateSelection(2, 2, 3, 3, 0, 3);
+    mAnySoftKeyboardUnderTest.onUpdateSelection(3, 3, 4, 4, 0, 4);
+    mAnySoftKeyboardUnderTest.onUpdateSelection(4, 4, 5, 5, 0, 5);
+    tapKey(KeyCodes.SPACE, 0, 0);
+    TestRxSchedulers.drainAllTasks();
+
+    Assert.assertEquals("hello ", mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+    final float[] offset = new float[2];
+    calibrator.getOffset(Keyboard.Key.getCenterX(eKey), Keyboard.Key.getCenterY(eKey), offset);
+    Assert.assertTrue("Expected negative X offset after async selection updates", offset[0] < 0f);
+    Assert.assertTrue("Expected negative Y offset after async selection updates", offset[1] < 0f);
   }
 
   private void assertZeroOffsetAt(TouchOffsetCalibrator calibrator, Keyboard.Key key) {

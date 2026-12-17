@@ -521,6 +521,7 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
         mPredictionOn);
     abortCorrectionAndResetPredictionState(true);
     final InputViewBinder inputView = getInputView();
+    Logger.d(TAG, "TouchOffset: onFinishInputView hasInputView=%s", inputView != null);
     if (inputView != null) {
       inputView.flushTouchOffsetProfiles();
     }
@@ -565,8 +566,39 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
     }
 
     final boolean cursorMovedUnexpectedly = (oldSelStart != newSelStart || oldSelEnd != newSelEnd);
+    final boolean isComposingEndUpdate =
+        isCurrentlyPredicting()
+            && newSelStart == newSelEnd
+            && candidatesStart >= 0
+            && newSelStart == candidatesEnd
+            && mWord.cursorPosition() == mWord.charCount()
+            && (newSelEnd - candidatesStart) <= mWord.charCount();
     if (cursorMovedUnexpectedly) {
-      invalidateTouchOffsetWord();
+      if (!isComposingEndUpdate) {
+        Logger.d(
+            TAG,
+            "TouchOffset: onUpdateSelection invalidating word: predicting=%s oldSel=%d..%d"
+                + " newSel=%d..%d cand=%d..%d wordLen=%d cursorPos=%d",
+            isCurrentlyPredicting(),
+            oldSelStart,
+            oldSelEnd,
+            newSelStart,
+            newSelEnd,
+            candidatesStart,
+            candidatesEnd,
+            mWord.charCount(),
+            mWord.cursorPosition());
+        invalidateTouchOffsetWord();
+      } else {
+        Logger.d(
+            TAG,
+            "TouchOffset: onUpdateSelection preserved composing-end word: newSel=%d cand=%d..%d"
+                + " wordLen=%d",
+            newSelStart,
+            candidatesStart,
+            candidatesEnd,
+            mWord.charCount());
+      }
       mLastSpaceTimeStamp = NEVER_TIME_STAMP;
       if (shouldRevertOnDelete()) {
         Logger.d(
@@ -611,14 +643,16 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
             && newSelStart <= candidatesEnd
             && newPosition >= 0
             && newPosition <= mWord.charCount()) {
-          // 1) predicting and moved inside the word - just update the
-          // cursor position and shift state
-          // inside the currently typed word
-          Logger.d(
-              TAG,
-              "onUpdateSelection: inside the currently typed word to location %d.",
-              newPosition);
-          mWord.setCursorPosition(newPosition);
+          if (!isComposingEndUpdate) {
+            // 1) predicting and moved inside the word - just update the
+            // cursor position and shift state
+            // inside the currently typed word
+            Logger.d(
+                TAG,
+                "onUpdateSelection: inside the currently typed word to location %d.",
+                newPosition);
+            mWord.setCursorPosition(newPosition);
+          }
         } else {
           Logger.d(
               TAG, "onUpdateSelection: cursor moving outside the currently predicting" + " word");
@@ -1892,14 +1926,31 @@ public abstract class AnySoftKeyboardSuggestions extends AnySoftKeyboardKeyboard
   private void notifyTouchOffsetWordCommitted(
       @NonNull CharSequence typedWord, @NonNull CharSequence committedWord) {
     final InputViewBinder inputView = getInputView();
-    if (inputView == null) return;
+    if (inputView == null) {
+      Logger.d(TAG, "TouchOffset: commit skipped (inputView=null)");
+      return;
+    }
     if (isPredictionOn()
         && !isGestureWordCommit()
         && !isRadicalInputMode()
         && !TextUtils.isEmpty(typedWord)
         && !TextUtils.isEmpty(committedWord)) {
+      Logger.d(
+          TAG,
+          "TouchOffset: notifyTouchOffsetWordCommitted typedLen=%d committedLen=%d",
+          typedWord.length(),
+          committedWord.length());
       inputView.commitTouchOffsetWord(typedWord, committedWord);
     } else {
+      Logger.d(
+          TAG,
+          "TouchOffset: commit invalidated (prediction=%s gesture=%s radical=%s typedLen=%d"
+              + " committedLen=%d)",
+          isPredictionOn(),
+          isGestureWordCommit(),
+          isRadicalInputMode(),
+          typedWord.length(),
+          committedWord.length());
       inputView.invalidateTouchOffsetWord();
     }
   }

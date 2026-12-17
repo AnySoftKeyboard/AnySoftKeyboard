@@ -71,11 +71,10 @@
             android:title="@string/touch_offset_calibration_title"/>
 
         <androidx.preference.Preference
-            android:dependency="@string/settings_key_touch_offset_calibration"
-            android:key="@string/settings_key_reset_touch_offset_calibration"
+            android:key="@string/settings_key_touch_offset_calibration_details"
             android:persistent="false"
-            android:summary="@string/touch_offset_calibration_reset_summary"
-            android:title="@string/touch_offset_calibration_reset_title"/>
+            android:summary="@string/touch_offset_calibration_details_summary"
+            android:title="@string/touch_offset_calibration_details_title"/>
 
     </androidx.preference.PreferenceCategory>
 

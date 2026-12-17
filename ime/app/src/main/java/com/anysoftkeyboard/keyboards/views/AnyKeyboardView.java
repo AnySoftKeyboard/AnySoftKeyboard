@@ -67,7 +67,7 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
   private static final float TOUCH_OFFSET_MAX_OUTLIER_DP = 25f;
   private final int mExtensionKeyboardPopupOffset;
   private final TouchOffsetCalibrator mTouchOffsetCalibrator = new TouchOffsetCalibrator();
-  private final TouchOffsetPersistence mTouchOffsetPersistence;
+  @Nullable private final TouchOffsetPersistence mTouchOffsetPersistence;
   private final MutableKeyInfo mReusableTapKeyInfo = new MutableKeyInfo();
   private final MutableKeyInfo mReusableLookupKeyInfo = new MutableKeyInfo();
   private KeyCenterLookup mKeyCenterLookup = this::findKeyInfo;
@@ -148,22 +148,34 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
             .subscribe(
                 sticky -> mIsStickyExtensionKeyboard = sticky,
                 GenericOnError.onError("settings_key_is_sticky_extesion_keyboard")));
-    final RxSharedPrefs prefs = AnyApplication.prefs(context);
-    mTouchOffsetPersistence =
-        new TouchOffsetPersistence(
-            context,
-            prefs,
-            prefs.getBoolean(
-                R.string.settings_key_touch_offset_calibration,
-                R.bool.settings_default_touch_offset_calibration),
-            mTouchOffsetCalibrator);
-    mDisposables.add(mTouchOffsetPersistence);
-    mDisposables.add(
-        mTouchOffsetPersistence
-            .getIsActive()
-            .subscribe(
-                this::onTouchOffsetCalibrationEnabledChanged,
-                GenericOnError.onError("settings_key_touch_offset_calibration")));
+    if (isTouchOffsetCalibrationSupported()) {
+      final RxSharedPrefs prefs = AnyApplication.prefs(context);
+      mTouchOffsetPersistence =
+          new TouchOffsetPersistence(
+              context,
+              prefs,
+              prefs.getBoolean(
+                  R.string.settings_key_touch_offset_calibration,
+                  R.bool.settings_default_touch_offset_calibration),
+              mTouchOffsetCalibrator);
+      mDisposables.add(mTouchOffsetPersistence);
+      mDisposables.add(
+          mTouchOffsetPersistence
+              .getIsActive()
+              .subscribe(
+                  this::onTouchOffsetCalibrationEnabledChanged,
+                  GenericOnError.onError("settings_key_touch_offset_calibration")));
+    } else {
+      mTouchOffsetPersistence = null;
+    }
+  }
+
+  /**
+   * Returns whether this view participates in live touch-offset calibration and persistence.
+   * Preview-only views override this to {@code false}.
+   */
+  protected boolean isTouchOffsetCalibrationSupported() {
+    return true;
   }
 
   @Override
@@ -239,22 +251,51 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
     } else if (getKeyDetector().getTouchOffsetProvider() == mTouchOffsetCalibrator) {
       getKeyDetector().setTouchOffsetProvider(null);
     }
+    Logger.d(
+        TAG,
+        "TouchOffset: enabledChanged=%s hasTapListener=%s activeProfile=%s",
+        enabled,
+        mSharedPointerTrackersData.tapListener != null,
+        mActiveTouchOffsetProfileKey);
   }
 
   private void onRawTap(
       int rawContentX, int rawContentY, @NonNull Keyboard.Key key, int codePoint) {
     if (!mTouchOffsetCalibrationEnabled) return;
     final AnyKeyboard keyboard = getKeyboard();
-    if (keyboard == null || !keyboard.isInnerWordLetter(codePoint)) return;
-    mReusableTapKeyInfo.set(
-        key.x + (key.width / 2f), key.y + (key.height / 2f), key.width, codePoint);
+    final boolean innerWordLetter = keyboard != null && keyboard.isInnerWordLetter(codePoint);
+    if (!innerWordLetter) {
+      Logger.d(
+          TAG,
+          "TouchOffset: onRawTap ignored (hasKeyboard=%s innerWord=%s)",
+          keyboard != null,
+          false);
+      return;
+    }
+    final float centerX = key.x + (key.width / 2f);
+    final float centerY = key.y + (key.height / 2f);
+    mReusableTapKeyInfo.set(centerX, centerY, key.width, codePoint);
     mTouchOffsetCalibrator.recordTap(rawContentX, rawContentY, mReusableTapKeyInfo);
+    Logger.d(
+        TAG,
+        "TouchOffset: onRawTap raw=(%d,%d) center=(%.1f,%.1f) err=(%.1f,%.1f)",
+        rawContentX,
+        rawContentY,
+        centerX,
+        centerY,
+        centerX - rawContentX,
+        centerY - rawContentY);
   }
 
   @Override
   public void commitTouchOffsetWord(
       @NonNull CharSequence typedWord, @NonNull CharSequence committedWord) {
     if (!mTouchOffsetCalibrationEnabled || getKeyboard() == null) {
+      Logger.d(
+          TAG,
+          "TouchOffset: commitTouchOffsetWord skipped enabled=%s hasKeyboard=%s",
+          mTouchOffsetCalibrationEnabled,
+          getKeyboard() != null);
       mTouchOffsetCalibrator.invalidateWord();
       return;
     }
@@ -264,19 +305,37 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
     mTouchOffsetCalibrator.commitWord(typedWord, committedWord, mKeyCenterLookup);
     final float[] afterState =
         activeProfileKey != null ? mTouchOffsetCalibrator.exportProfile(activeProfileKey) : null;
-    if (!Arrays.equals(beforeState, afterState)) {
+    final boolean stateChanged = !Arrays.equals(beforeState, afterState);
+    Logger.d(
+        TAG,
+        "TouchOffset: commitTouchOffsetWord profile=%s typedLen=%d committedLen=%d"
+            + " stateChanged=%s",
+        activeProfileKey,
+        typedWord.length(),
+        committedWord.length(),
+        stateChanged);
+    if (mTouchOffsetPersistence != null && stateChanged) {
       mTouchOffsetPersistence.markDirty();
     }
   }
 
   @Override
   public void invalidateTouchOffsetWord() {
+    if (mTouchOffsetCalibrationEnabled) {
+      Logger.d(TAG, "TouchOffset: invalidateTouchOffsetWord");
+    }
     mTouchOffsetCalibrator.invalidateWord();
   }
 
   @Override
   public void flushTouchOffsetProfiles() {
-    mTouchOffsetPersistence.flush();
+    Logger.d(
+        TAG,
+        "TouchOffset: flushTouchOffsetProfiles hasPersistence=%s",
+        mTouchOffsetPersistence != null);
+    if (mTouchOffsetPersistence != null) {
+      mTouchOffsetPersistence.flush();
+    }
   }
 
   @Nullable
@@ -307,7 +366,7 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
   }
 
   private void configureTouchOffsetProfile(@Nullable AnyKeyboard keyboard, int orientation) {
-    if (keyboard == null) {
+    if (!isTouchOffsetCalibrationSupported() || keyboard == null) {
       mActiveTouchOffsetProfileKey = null;
       mTouchOffsetCalibrator.invalidateWord();
       return;
@@ -381,7 +440,10 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
     // pre-spy instance.
     mKeyCenterLookup = this::findKeyInfo;
     mTapListener = this::onRawTap;
-    mSharedPointerTrackersData.tapListener = mTouchOffsetCalibrationEnabled ? mTapListener : null;
+    mSharedPointerTrackersData.tapListener =
+        (isTouchOffsetCalibrationSupported() && mTouchOffsetCalibrationEnabled)
+            ? mTapListener
+            : null;
     configureTouchOffsetProfile(newKeyboard);
   }
 
@@ -635,7 +697,9 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
 
   @Override
   public void onViewNotRequired() {
-    mTouchOffsetPersistence.flush();
+    if (mTouchOffsetPersistence != null) {
+      mTouchOffsetPersistence.flush();
+    }
     mSharedPointerTrackersData.tapListener = null;
     mTouchOffsetCalibrator.invalidateWord();
     super.onViewNotRequired();

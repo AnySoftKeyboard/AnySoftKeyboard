@@ -2,24 +2,17 @@ package com.anysoftkeyboard.ui.settings;
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 
+import androidx.fragment.app.FragmentActivity;
 import androidx.preference.CheckBoxPreference;
 import androidx.preference.Preference;
 import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.RobolectricFragmentTestCase;
-import com.anysoftkeyboard.keyboards.AnyKeyboard;
-import com.anysoftkeyboard.keyboards.Keyboard;
-import com.anysoftkeyboard.keyboards.views.AnyKeyboardView;
 import com.anysoftkeyboard.rx.TestRxSchedulers;
 import com.anysoftkeyboard.test.SharedPrefsHelper;
-import com.anysoftkeyboard.touchoffset.TouchOffsetCalibrator;
-import com.anysoftkeyboard.touchoffset.android.TouchOffsetStorage;
-import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
-import java.util.Collections;
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.shadows.ShadowToast;
 
 @RunWith(AnySoftKeyboardRobolectricTestRunner.class)
 public class AdditionalLanguageSettingsFragmentTest
@@ -72,58 +65,27 @@ public class AdditionalLanguageSettingsFragmentTest
   }
 
   @Test
-  public void testResetPreferenceDependsOnCalibrationToggleAndClearsPersistedData() {
+  public void testCalibrationDetailsPreferenceIsEnabledWhenOffAndNavigatesToInspector() {
     AdditionalLanguageSettingsFragment fragment = startFragment();
 
     CheckBoxPreference calibrationPref =
         fragment.findPreference(fragment.getString(R.string.settings_key_touch_offset_calibration));
-    Preference resetPref =
+    Preference detailsPref =
         fragment.findPreference(
-            fragment.getString(R.string.settings_key_reset_touch_offset_calibration));
+            fragment.getString(R.string.settings_key_touch_offset_calibration_details));
     Assert.assertNotNull(calibrationPref);
-    Assert.assertNotNull(resetPref);
+    Assert.assertNotNull(detailsPref);
     Assert.assertFalse(calibrationPref.isChecked());
-    Assert.assertFalse(resetPref.isEnabled());
+    Assert.assertFalse(detailsPref.isPersistent());
+    Assert.assertTrue(detailsPref.isEnabled());
+    Assert.assertNull(fragment.findPreference("settings_key_reset_touch_offset_calibration"));
 
-    calibrationPref.performClick();
-    Assert.assertTrue(calibrationPref.isChecked());
-    Assert.assertTrue(resetPref.isEnabled());
-
-    // Seed persisted profiles and attach a live AnyKeyboardView with active calibration.
-    final TouchOffsetStorage storage = new TouchOffsetStorage(getApplicationContext());
-    final float[] nonZeroState = new float[12];
-    nonZeroState[0] = -4f;
-    storage.save(Collections.singletonMap("portrait:None", nonZeroState));
-
-    final AnyKeyboardView view = new AnyKeyboardView(getApplicationContext(), null);
-    view.setKeyboardTheme(
-        AnyApplication.getKeyboardThemeFactory(getApplicationContext()).getEnabledAddOn());
-    final AnyKeyboard keyboard =
-        AnyApplication.getKeyboardFactory(getApplicationContext())
-            .getEnabledAddOn()
-            .createKeyboard(Keyboard.KEYBOARD_ROW_MODE_NORMAL);
-    keyboard.loadKeyboard(view.getThemedKeyboardDimens());
-    view.setKeyboard(keyboard, "en", "123");
+    final FragmentActivity activity = fragment.requireActivity();
+    detailsPref.performClick();
     TestRxSchedulers.drainAllTasks();
 
-    final TouchOffsetCalibrator calibrator = view.getTouchOffsetCalibrator();
-    final float[] beforeReset = new float[2];
-    calibrator.getOffset(10f, 10f, beforeReset);
-    Assert.assertTrue(beforeReset[0] < -1f);
-
-    ShadowToast.reset();
-    resetPref.performClick();
-    TestRxSchedulers.drainAllTasks();
-
-    Assert.assertTrue(storage.load().isEmpty());
-    final float[] afterReset = new float[2];
-    calibrator.getOffset(10f, 10f, afterReset);
-    Assert.assertEquals(0f, afterReset[0], 0f);
-    Assert.assertEquals(1, ShadowToast.shownToastCount());
-    Assert.assertEquals(
-        getApplicationContext().getString(R.string.touch_offset_calibration_reset_toast),
-        ShadowToast.getTextOfLatestToast());
-
-    view.onViewNotRequired();
+    Assert.assertTrue(
+        RobolectricFragmentTestCase.getCurrentFragmentFromActivity(activity)
+            instanceof TouchOffsetInspectorFragment);
   }
 }

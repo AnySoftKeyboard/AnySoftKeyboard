@@ -5,11 +5,16 @@ import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Point;
 import android.os.Build;
 import android.os.UserManager;
 import android.view.MotionEvent;
+import android.view.View;
 import androidx.annotation.NonNull;
+import androidx.fragment.app.FragmentActivity;
 import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.ViewTestUtils;
 import com.anysoftkeyboard.addons.DefaultAddOn;
@@ -23,9 +28,12 @@ import com.anysoftkeyboard.touchoffset.KeyInfo;
 import com.anysoftkeyboard.touchoffset.TouchOffsetCalibrator;
 import com.anysoftkeyboard.touchoffset.TouchOffsetProvider;
 import com.anysoftkeyboard.touchoffset.android.TouchOffsetPersistence;
+import com.anysoftkeyboard.touchoffset.android.TouchOffsetStorage;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.AnyRoboApplication;
 import com.menny.android.anysoftkeyboard.R;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -34,6 +42,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mockito;
+import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
@@ -623,6 +632,124 @@ public class AnyKeyboardViewTouchOffsetTest {
         .getOffset(Keyboard.Key.getCenterX(aKey), Keyboard.Key.getCenterY(aKey), afterReset);
     Assert.assertEquals(0f, afterReset[0], 0f);
     Assert.assertEquals(0f, afterReset[1], 0f);
+  }
+
+  @Test
+  public void testDemoViewIsIsolatedFromLiveTouchOffsetPersistence() {
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_touch_offset_calibration, true);
+    final TouchOffsetStorage storage = new TouchOffsetStorage(getApplicationContext());
+    final float[] persistedState = new float[12];
+    persistedState[0] = -5f;
+    storage.save(Collections.singletonMap("portrait:None", persistedState));
+
+    final DemoAnyKeyboardView demoView = new DemoAnyKeyboardView(getApplicationContext(), null);
+    final AnyKeyboard demoKeyboard =
+        AnyApplication.getKeyboardFactory(getApplicationContext())
+            .getEnabledAddOn()
+            .createKeyboard(Keyboard.KEYBOARD_ROW_MODE_NORMAL);
+    demoKeyboard.loadKeyboard(demoView.getThemedKeyboardDimens());
+    demoView.setKeyboard(demoKeyboard, 0);
+    TestRxSchedulers.drainAllTasks();
+
+    Assert.assertFalse(demoView.isTouchOffsetCalibrationSupported());
+    Assert.assertFalse(demoView.isTouchOffsetCalibrationEnabled());
+    Assert.assertNull(demoView.getKeyDetector().getTouchOffsetProvider());
+    Assert.assertNull(demoView.mSharedPointerTrackersData.tapListener);
+    Assert.assertTrue(demoView.getTouchOffsetCalibrator().getProfileKeys().isEmpty());
+
+    demoView.commitTouchOffsetWord("a", "a");
+    demoView.flushTouchOffsetProfiles();
+    demoView.onViewNotRequired();
+    TestRxSchedulers.drainAllTasks();
+
+    Assert.assertArrayEquals(persistedState, storage.load().get("portrait:None"), 0f);
+  }
+
+  @Test
+  public void testDemoViewDrawsOverlayStateSafely() {
+    final DemoAnyKeyboardView demoView = new DemoAnyKeyboardView(getApplicationContext(), null);
+    final AnyKeyboard demoKeyboard =
+        AnyApplication.getKeyboardFactory(getApplicationContext())
+            .getEnabledAddOn()
+            .createKeyboard(Keyboard.KEYBOARD_ROW_MODE_NORMAL);
+    demoKeyboard.loadKeyboard(demoView.getThemedKeyboardDimens());
+    demoView.setKeyboard(demoKeyboard, 0);
+    demoView.measure(
+        View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+    demoView.layout(0, 0, demoView.getMeasuredWidth(), demoView.getMeasuredHeight());
+
+    final Canvas emptyCanvas =
+        Mockito.spy(
+            new Canvas(
+                Bitmap.createBitmap(
+                    Math.max(1, demoView.getWidth()),
+                    Math.max(1, demoView.getHeight()),
+                    Bitmap.Config.ARGB_8888)));
+    demoView.onDraw(emptyCanvas);
+    Mockito.verify(emptyCanvas, Mockito.never())
+        .drawCircle(
+            Mockito.anyFloat(), Mockito.anyFloat(), Mockito.anyFloat(), Mockito.any(Paint.class));
+
+    final float[] state = new float[12];
+    Arrays.fill(state, 0, 6, 4f);
+    Arrays.fill(state, 6, 12, -2f);
+    demoView.setTouchOffsetOverlayState(state, 18f);
+
+    final Canvas overlayCanvas =
+        Mockito.spy(
+            new Canvas(
+                Bitmap.createBitmap(
+                    Math.max(1, demoView.getWidth()),
+                    Math.max(1, demoView.getHeight()),
+                    Bitmap.Config.ARGB_8888)));
+    demoView.onDraw(overlayCanvas);
+    Mockito.verify(overlayCanvas, Mockito.times(12))
+        .drawCircle(
+            Mockito.anyFloat(), Mockito.anyFloat(), Mockito.anyFloat(), Mockito.any(Paint.class));
+    Mockito.verify(overlayCanvas, Mockito.times(36))
+        .drawLine(
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.anyFloat(),
+            Mockito.any(Paint.class));
+
+    demoView.setTouchOffsetOverlayState(null, 18f);
+    demoView.onViewNotRequired();
+  }
+
+  @Test
+  public void testDemoViewAnimatesOverlayOnAttachAndRespectsAnimationsNone() {
+    final FragmentActivity activity =
+        Robolectric.buildActivity(FragmentActivity.class).setup().get();
+    final DemoAnyKeyboardView demoView = new DemoAnyKeyboardView(activity, null);
+    final AnyKeyboard demoKeyboard =
+        AnyApplication.getKeyboardFactory(activity)
+            .getEnabledAddOn()
+            .createKeyboard(Keyboard.KEYBOARD_ROW_MODE_NORMAL);
+    demoKeyboard.loadKeyboard(demoView.getThemedKeyboardDimens());
+    demoView.setKeyboard(demoKeyboard, 0);
+
+    final float[] state = new float[12];
+    Arrays.fill(state, 0, 6, 4f);
+    demoView.setTouchOffsetOverlayState(state, 18f);
+    // Detached view stays at final state (1f) for offscreen/static rendering.
+    Assert.assertEquals(1f, demoView.getTouchOffsetOverlayProgress(), 0f);
+
+    // Attach to window -> starts at 0f neutral dots.
+    activity.setContentView(demoView);
+    Assert.assertEquals(0f, demoView.getTouchOffsetOverlayProgress(), 0f);
+
+    // Setting AnimationsLevel to None stops looping and displays final state (1f).
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_tweak_animations_level, "none");
+    Assert.assertEquals(1f, demoView.getTouchOffsetOverlayProgress(), 0f);
+
+    // Re-enabling animations restarts from 0f; detaching/onViewNotRequired stops cleanly.
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_tweak_animations_level, "full");
+    Assert.assertEquals(0f, demoView.getTouchOffsetOverlayProgress(), 0f);
+    demoView.onViewNotRequired();
+    Assert.assertEquals(1f, demoView.getTouchOffsetOverlayProgress(), 0f);
   }
 
   private void tapKey(int codePoint, int offsetX, int offsetY, long downTime, long duration) {
