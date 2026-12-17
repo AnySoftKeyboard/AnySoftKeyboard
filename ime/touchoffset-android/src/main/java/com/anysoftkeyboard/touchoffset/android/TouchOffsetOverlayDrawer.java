@@ -17,10 +17,10 @@ public final class TouchOffsetOverlayDrawer {
 
   public static final float DRIFT_MAGNIFICATION = 3f;
 
-  static final int COLOR_LOW_DRIFT = 0xFF00BFA5;
-  static final int COLOR_MODERATE_DRIFT = 0xFFFFB300;
-  static final int COLOR_HIGH_DRIFT = 0xFFFF5252;
-  static final int COLOR_NEUTRAL_DOT = 0xFFCFD8DC;
+  public static final int COLOR_LOW_DRIFT = 0xFF00BFA5;
+  public static final int COLOR_MODERATE_DRIFT = 0xFFFFB300;
+  public static final int COLOR_HIGH_DRIFT = 0xFFFF5252;
+  public static final int COLOR_NEUTRAL_DOT = 0xFFCFD8DC;
   private static final int COLOR_HALO = 0xB3101622;
 
   private static final float ZERO_DRIFT_EPSILON_DP = 0.35f;

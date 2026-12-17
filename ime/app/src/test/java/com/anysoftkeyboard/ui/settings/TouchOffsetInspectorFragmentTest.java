@@ -2,6 +2,8 @@ package com.anysoftkeyboard.ui.settings;
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 
+import android.text.Spanned;
+import android.text.style.ImageSpan;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -74,6 +76,9 @@ public class TouchOffsetInspectorFragmentTest
         ((TextView) enabledView.findViewById(R.id.touch_offset_inspector_empty_message))
             .getText()
             .toString());
+    Assert.assertEquals(
+        View.VISIBLE,
+        enabledView.findViewById(R.id.touch_offset_inspector_explanation).getVisibility());
   }
 
   @Test
@@ -96,6 +101,20 @@ public class TouchOffsetInspectorFragmentTest
         View.VISIBLE, root.findViewById(R.id.touch_offset_inspector_content).getVisibility());
     Assert.assertEquals(
         View.GONE, root.findViewById(R.id.touch_offset_inspector_empty).getVisibility());
+    Assert.assertEquals(
+        View.VISIBLE, root.findViewById(R.id.touch_offset_inspector_explanation).getVisibility());
+
+    final TextView legend = root.findViewById(R.id.touch_offset_inspector_legend);
+    final CharSequence legendText = legend.getText();
+    Assert.assertTrue(legendText.toString().contains("Where taps land (3× scale):"));
+    Assert.assertTrue(legendText.toString().contains("Centered"));
+    Assert.assertTrue(legendText.toString().contains("Small"));
+    Assert.assertTrue(legendText.toString().contains("Medium"));
+    Assert.assertTrue(legendText.toString().contains("High"));
+    Assert.assertTrue(legendText instanceof Spanned);
+    final ImageSpan[] dots =
+        ((Spanned) legendText).getSpans(0, legendText.length(), ImageSpan.class);
+    Assert.assertEquals(4, dots.length);
 
     final LinearLayout pills = root.findViewById(R.id.touch_offset_profile_pills);
     Assert.assertEquals(6, pills.getChildCount());

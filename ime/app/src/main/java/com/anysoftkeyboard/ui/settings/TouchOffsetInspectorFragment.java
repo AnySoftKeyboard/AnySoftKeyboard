@@ -3,7 +3,12 @@ package com.anysoftkeyboard.ui.settings;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.DynamicDrawableSpan;
+import android.text.style.ImageSpan;
 import android.util.DisplayMetrics;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -11,6 +16,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -27,6 +33,7 @@ import com.anysoftkeyboard.keyboards.views.DemoAnyKeyboardView;
 import com.anysoftkeyboard.rx.GenericOnError;
 import com.anysoftkeyboard.rx.RxSchedulers;
 import com.anysoftkeyboard.touchoffset.TouchOffsetFieldSampler;
+import com.anysoftkeyboard.touchoffset.android.TouchOffsetOverlayDrawer;
 import com.anysoftkeyboard.touchoffset.android.TouchOffsetPersistence;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
@@ -81,6 +88,9 @@ public class TouchOffsetInspectorFragment extends Fragment {
 
     mResetProfileButton.setOnClickListener(ignored -> onResetSelectedProfileClicked());
     mResetAllButton.setOnClickListener(ignored -> onResetAllClicked());
+
+    final TextView legendView = view.findViewById(R.id.touch_offset_inspector_legend);
+    legendView.setText(buildLegendText());
   }
 
   @Override
@@ -411,6 +421,58 @@ public class TouchOffsetInspectorFragment extends Fragment {
       }
     }
     return false;
+  }
+
+  private CharSequence buildLegendText() {
+    final float density = Math.max(1f, getResources().getDisplayMetrics().density);
+    final int dotSizePx = Math.round(9f * density);
+    final SpannableStringBuilder builder = new SpannableStringBuilder();
+    builder.append(getString(R.string.touch_offset_inspector_legend)).append(' ');
+    appendLegendItem(
+        builder,
+        TouchOffsetOverlayDrawer.COLOR_NEUTRAL_DOT,
+        R.string.touch_offset_inspector_legend_centered,
+        dotSizePx);
+    builder.append("  ");
+    appendLegendItem(
+        builder,
+        TouchOffsetOverlayDrawer.COLOR_LOW_DRIFT,
+        R.string.touch_offset_inspector_legend_small,
+        dotSizePx);
+    builder.append("  ");
+    appendLegendItem(
+        builder,
+        TouchOffsetOverlayDrawer.COLOR_MODERATE_DRIFT,
+        R.string.touch_offset_inspector_legend_medium,
+        dotSizePx);
+    builder.append("  ");
+    appendLegendItem(
+        builder,
+        TouchOffsetOverlayDrawer.COLOR_HIGH_DRIFT,
+        R.string.touch_offset_inspector_legend_high,
+        dotSizePx);
+    return builder;
+  }
+
+  private void appendLegendItem(
+      @NonNull SpannableStringBuilder builder,
+      @ColorInt int color,
+      @StringRes int labelRes,
+      int dotSizePx) {
+    final GradientDrawable dot = new GradientDrawable();
+    dot.setShape(GradientDrawable.OVAL);
+    dot.setColor(color);
+    dot.setStroke(1, 0x55000000);
+    dot.setBounds(0, 0, dotSizePx, dotSizePx);
+
+    final int dotStart = builder.length();
+    builder.append("●");
+    builder.setSpan(
+        new ImageSpan(dot, DynamicDrawableSpan.ALIGN_BASELINE),
+        dotStart,
+        dotStart + 1,
+        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    builder.append('\u00A0').append(getString(labelRes));
   }
 
   private static int resolveUnselectedPillTextColor(@NonNull Context context) {
