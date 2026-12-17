@@ -96,6 +96,8 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
         BuildConfig.VERSION_CODE);
     super.onCreate();
     mOrientation = getResources().getConfiguration().orientation;
+    DisplayMetricsDiagnostics.logImeEvent(
+        "IMS.onCreate", this, null, "mOrientation=" + mOrientation);
     if (!BuildConfig.DEBUG && DeveloperUtils.hasTracingRequested(getApplicationContext())) {
       try {
         DeveloperUtils.startTracing();
@@ -199,6 +201,8 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
     }
     mInputViewContainer.setOnKeyboardActionListener(this);
     setupInputViewWatermark();
+    DisplayMetricsDiagnostics.logImeEvent(
+        "IMS.onCreateInputView", this, null, "inputView=" + System.identityHashCode(mInputView));
 
     return mInputViewContainer;
   }
@@ -216,7 +220,15 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
   }
 
   @Override
+  public void onInitializeInterface() {
+    super.onInitializeInterface();
+    DisplayMetricsDiagnostics.logImeEvent("IMS.onInitializeInterface", this, null, null);
+  }
+
+  @Override
   public void onConfigurationChanged(Configuration newConfig) {
+    DisplayMetricsDiagnostics.logImeEvent(
+        "IMS.onConfigurationChanged.before", this, newConfig, "mOrientation=" + mOrientation);
     ((AnyApplication) getApplication()).setNewConfigurationToAllAddOns(newConfig);
     super.onConfigurationChanged(newConfig);
     if (newConfig.orientation != mOrientation) {
@@ -224,6 +236,8 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
       mOrientation = newConfig.orientation;
       onOrientationChanged(lastOrientation, mOrientation);
     }
+    DisplayMetricsDiagnostics.logImeEvent(
+        "IMS.onConfigurationChanged.after", this, newConfig, "mOrientation=" + mOrientation);
   }
 
   protected int getCurrentOrientation() {
@@ -363,6 +377,7 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
 
   @Override
   public void onDestroy() {
+    DisplayMetricsDiagnostics.logImeEvent("IMS.onDestroy", this, null, null);
     if (mBackCallbackToken != null) {
       AnyApplication.getDeviceSpecific()
           .unregisterBackGestureHandler(getWindow(), mBackCallbackToken);
@@ -411,6 +426,11 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
   public void onStartInputView(android.view.inputmethod.EditorInfo info, boolean restarting) {
     super.onStartInputView(info, restarting);
     updateBackCallbackState();
+    DisplayMetricsDiagnostics.logImeEvent(
+        "IMS.onStartInputView",
+        this,
+        null,
+        "restarting=" + restarting + " pkg=" + (info != null ? info.packageName : "null"));
   }
 
   @Override

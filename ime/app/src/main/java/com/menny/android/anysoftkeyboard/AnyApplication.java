@@ -45,6 +45,7 @@ import com.anysoftkeyboard.devicespecific.DeviceSpecificV26;
 import com.anysoftkeyboard.devicespecific.DeviceSpecificV28;
 import com.anysoftkeyboard.devicespecific.DeviceSpecificV29;
 import com.anysoftkeyboard.dictionaries.ExternalDictionaryFactory;
+import com.anysoftkeyboard.ime.DisplayMetricsDiagnostics;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtensionFactory;
 import com.anysoftkeyboard.keyboards.KeyboardFactory;
@@ -241,6 +242,7 @@ public class AnyApplication extends Application {
 
     mPublicNotices = new ArrayList<>(EasterEggs.create());
     mPublicNotices.addAll(Notices.create(this));
+    DisplayMetricsDiagnostics.logAppEvent("AnyApplication.onCreate", this, null);
   }
 
   @VisibleForTesting
@@ -317,6 +319,7 @@ public class AnyApplication extends Application {
     mNightModeSubject.onNext(
         (newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
     setNewConfigurationToAllAddOns(newConfig);
+    DisplayMetricsDiagnostics.logAppEvent("AnyApplication.onConfigurationChanged", this, newConfig);
   }
 
   @Override

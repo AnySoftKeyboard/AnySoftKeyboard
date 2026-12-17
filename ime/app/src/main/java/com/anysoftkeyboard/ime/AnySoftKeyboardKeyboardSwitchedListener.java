@@ -149,6 +149,8 @@ public abstract class AnySoftKeyboardKeyboardSwitchedListener extends AnySoftKey
           keyboard,
           mKeyboardSwitcher.peekNextAlphabetKeyboard(),
           mKeyboardSwitcher.peekNextSymbolsKeyboard());
+      DisplayMetricsDiagnostics.logKeyboardSet(
+          this, mInAlphabetKeyboardMode ? "alphabet" : "symbols", keyboard);
     }
   }
 

@@ -56,6 +56,7 @@ import com.anysoftkeyboard.addons.DefaultAddOn;
 import com.anysoftkeyboard.api.KeyCodes;
 import com.anysoftkeyboard.base.utils.CompatUtils;
 import com.anysoftkeyboard.base.utils.Logger;
+import com.anysoftkeyboard.ime.DisplayMetricsDiagnostics;
 import com.anysoftkeyboard.ime.InputViewBinder;
 import com.anysoftkeyboard.keyboards.AnyKeyboard;
 import com.anysoftkeyboard.keyboards.AnyKeyboard.AnyKey;
@@ -478,7 +479,20 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
   @SuppressWarnings("ReferenceEquality")
   @Override
   public void setKeyboardTheme(@NonNull KeyboardTheme theme) {
-    if (theme == mLastSetTheme) return;
+    if (theme == mLastSetTheme) {
+      DisplayMetricsDiagnostics.logThemeApplied(
+          this,
+          theme,
+          null,
+          true,
+          mKeyboardDimens,
+          mKeyTextSize,
+          mLabelTextSize,
+          mKeyboardNameTextSize,
+          mKeysHeightFactor,
+          mDisplayDensity);
+      return;
+    }
 
     clearKeyIconsCache(true);
     mKeysIconBuilders.clear();
@@ -633,6 +647,17 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
     final int viewWidth = getThemeKeyboardWidth();
     mKeyboardDimens.setKeyboardMaxWidth(viewWidth - padding[0] - padding[2]);
     mPaint.setTextSize(mKeyTextSize);
+    DisplayMetricsDiagnostics.logThemeApplied(
+        this,
+        theme,
+        fallbackTheme,
+        false,
+        mKeyboardDimens,
+        mKeyTextSize,
+        mLabelTextSize,
+        mKeyboardNameTextSize,
+        mKeysHeightFactor,
+        mDisplayDensity);
   }
 
   /** The width, including padding, to lay out the keyboard for when a theme is set. */
