@@ -5,6 +5,7 @@ import static com.anysoftkeyboard.TestableAnySoftKeyboard.createEditorInfo;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.inputmethod.EditorInfo;
+import androidx.test.core.app.ApplicationProvider;
 import com.anysoftkeyboard.AnySoftKeyboardBaseTest;
 import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.TestableAnySoftKeyboard;
@@ -15,7 +16,9 @@ import com.anysoftkeyboard.keyboards.views.AnyKeyboardView;
 import com.anysoftkeyboard.rx.TestRxSchedulers;
 import com.anysoftkeyboard.test.SharedPrefsHelper;
 import com.anysoftkeyboard.touchoffset.TouchOffsetCalibrator;
+import com.anysoftkeyboard.touchoffset.android.TouchOffsetPersistence;
 import com.anysoftkeyboard.touchoffset.android.TouchOffsetStorage;
+import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
 import java.util.Map;
 import org.junit.Assert;
@@ -287,6 +290,120 @@ public class AnySoftKeyboardTouchOffsetTest extends AnySoftKeyboardBaseTest {
     Assert.assertTrue("Expected negative Y offset after async selection updates", offset[1] < 0f);
   }
 
+  @Test
+  public void testClosedLoopKeyHitShiftAndStability() {
+    final AnyKeyboardView view = mAnySoftKeyboardUnderTest.getSpiedKeyboardView();
+    final TouchOffsetCalibrator calibrator = view.getTouchOffsetCalibrator();
+    final Keyboard.Key oKey = findKey('o');
+    final Keyboard.Key pKey = findKey('p');
+
+    final int midpointX = (Keyboard.Key.getCenterX(oKey) + Keyboard.Key.getCenterX(pKey)) / 2;
+    final int borderX = midpointX + 1;
+    final int borderY = Keyboard.Key.getCenterY(pKey);
+
+    // Baseline (untrained): borderline tap resolves to neighbor 'p'.
+    tapAtContentCoordinates(borderX, borderY);
+    Assert.assertEquals("p", mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+
+    // Cleanly reset input and calibrator before training.
+    mAnySoftKeyboardUnderTest.simulateKeyPress(KeyCodes.DELETE);
+    calibrator.resetAllProfiles();
+    TestRxSchedulers.drainAllTasks();
+    Assert.assertEquals("", mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+
+    // Train through the real IME loop with a right-shifted drift (+4px) inside key bounds.
+    final int driftX = 4;
+    final float maxOffsetPx = 6f * Math.max(0f, view.getResources().getDisplayMetrics().density);
+    Assert.assertTrue("Drift must stay inside key half-width", driftX < oKey.width / 2f);
+    Assert.assertTrue("Drift must stay below maxOffsetPx clamp", driftX < maxOffsetPx);
+
+    final StringBuilder expectedText = new StringBuilder();
+    for (int i = 0; i < 15; i++) {
+      tapWord("poo", driftX, 0);
+      tapKey(KeyCodes.SPACE, 0, 0);
+      expectedText.append("poo ");
+    }
+    Assert.assertEquals(
+        expectedText.toString(), mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+
+    final float[] offsetAfterTraining = new float[2];
+    calibrator.getOffset(borderX, borderY, offsetAfterTraining);
+    Assert.assertTrue(
+        "Expected negative X offset at border after right-shifted training",
+        offsetAfterTraining[0] < -2f);
+
+    // Verify closed-loop shift: the exact same borderline coordinate now resolves to 'o'.
+    tapAtContentCoordinates(borderX, borderY);
+    Assert.assertEquals(
+        expectedText + "o", mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+    mAnySoftKeyboardUnderTest.simulateKeyPress(KeyCodes.DELETE);
+    Assert.assertEquals(
+        expectedText.toString(), mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+
+    // Verify stability: continuing with the same raw drift converges near -driftX without
+    // positive-feedback runaway to -maxOffsetPx.
+    for (int i = 0; i < 30; i++) {
+      tapWord("poo", driftX, 0);
+      tapKey(KeyCodes.SPACE, 0, 0);
+      expectedText.append("poo ");
+    }
+    Assert.assertEquals(
+        expectedText.toString(), mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+
+    final float[] offsetAfterExtendedTraining = new float[2];
+    calibrator.getOffset(borderX, borderY, offsetAfterExtendedTraining);
+    Assert.assertEquals(-driftX, offsetAfterExtendedTraining[0], 0.5f);
+    Assert.assertTrue(
+        "Learned offset must stabilize below maxOffsetPx clamp",
+        Math.abs(offsetAfterExtendedTraining[0]) < maxOffsetPx - 0.5f);
+    Assert.assertEquals(offsetAfterTraining[0], offsetAfterExtendedTraining[0], 0.35f);
+  }
+
+  @Test
+  public void testClosedLoopPersistenceReloadAndReset() {
+    final AnyKeyboardView initialView = mAnySoftKeyboardUnderTest.getSpiedKeyboardView();
+    final Keyboard.Key oKey = findKey('o');
+    final Keyboard.Key pKey = findKey('p');
+    final int borderX = (Keyboard.Key.getCenterX(oKey) + Keyboard.Key.getCenterX(pKey)) / 2 + 1;
+    final int borderY = Keyboard.Key.getCenterY(pKey);
+
+    for (int i = 0; i < 15; i++) {
+      tapWord("poo", 4, 0);
+      tapKey(KeyCodes.SPACE, 0, 0);
+    }
+
+    simulateFinishInputFlow();
+    TestRxSchedulers.drainAllTasks();
+
+    final TouchOffsetStorage storage =
+        new TouchOffsetStorage(ApplicationProvider.getApplicationContext());
+    Assert.assertFalse(storage.load().isEmpty());
+
+    getCurrentTestInputConnection().deleteSurroundingText(Integer.MAX_VALUE, 0);
+    TestRxSchedulers.drainAllTasks();
+    Assert.assertEquals("", mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+
+    // Recreate input view to verify persisted profile reload restores the closed-loop key shift.
+    mAnySoftKeyboardUnderTest.setInputView(mAnySoftKeyboardUnderTest.onCreateInputView());
+    simulateOnStartInputFlow();
+    TestRxSchedulers.drainAllTasks();
+    Assert.assertNotSame(initialView, mAnySoftKeyboardUnderTest.getSpiedKeyboardView());
+
+    tapAtContentCoordinates(borderX, borderY);
+    Assert.assertEquals("o", mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+
+    // Reset persisted profiles and verify the same coordinate reverts to unshifted neighbor 'p'.
+    mAnySoftKeyboardUnderTest.simulateKeyPress(KeyCodes.DELETE);
+    TouchOffsetPersistence.resetPersistedProfiles(
+            ApplicationProvider.getApplicationContext(),
+            AnyApplication.prefs(ApplicationProvider.getApplicationContext()))
+        .subscribe();
+    TestRxSchedulers.drainAllTasks();
+
+    tapAtContentCoordinates(borderX, borderY);
+    Assert.assertEquals("p", mAnySoftKeyboardUnderTest.getCurrentInputConnectionText());
+  }
+
   private void assertZeroOffsetAt(TouchOffsetCalibrator calibrator, Keyboard.Key key) {
     final float[] offset = new float[2];
     calibrator.getOffset(Keyboard.Key.getCenterX(key), Keyboard.Key.getCenterY(key), offset);
@@ -301,12 +418,15 @@ public class AnySoftKeyboardTouchOffsetTest extends AnySoftKeyboardBaseTest {
   }
 
   private void tapKey(int codePoint, int offsetX, int offsetY) {
-    final AnyKeyboardView view = mAnySoftKeyboardUnderTest.getSpiedKeyboardView();
     final Keyboard.Key key = findKey(codePoint);
-    final float x =
-        Keyboard.Key.getCenterX(key) + offsetX - view.getKeyDetector().toKeyboardContentX(0);
-    final float y =
-        Keyboard.Key.getCenterY(key) + offsetY - view.getKeyDetector().toKeyboardContentY(0);
+    tapAtContentCoordinates(
+        Keyboard.Key.getCenterX(key) + offsetX, Keyboard.Key.getCenterY(key) + offsetY);
+  }
+
+  private void tapAtContentCoordinates(float contentX, float contentY) {
+    final AnyKeyboardView view = mAnySoftKeyboardUnderTest.getSpiedKeyboardView();
+    final float x = contentX - view.getKeyDetector().toKeyboardContentX(0);
+    final float y = contentY - view.getKeyDetector().toKeyboardContentY(0);
     final long downTime = mNextEventTime;
     mNextEventTime += 200L;
 
