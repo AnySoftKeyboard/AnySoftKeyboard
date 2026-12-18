@@ -14,6 +14,17 @@ public class VersionChangeLogs {
         new VersionChangeLog(
             1,
             14,
+            "r2",
+            Uri.parse("https://github.com/AnySoftKeyboard/AnySoftKeyboard/milestone/97"),
+            "Personalized touch offset calibration adapts key touch detection to your tap drift,"
+                + " with a settings screen to inspect and reset profiles.",
+            "Continued codebase modularization (:ime:keyboards) and stability improvements.",
+            "YABTU."));
+
+    log.add(
+        new VersionChangeLog(
+            1,
+            14,
             "",
             Uri.parse("https://github.com/AnySoftKeyboard/AnySoftKeyboard/milestone/96"),
             "Move the cursor by sliding along the space bar.",
