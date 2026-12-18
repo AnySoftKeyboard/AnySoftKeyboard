@@ -7,15 +7,18 @@ on:
       - '**/res/values*/strings.xml'
 jobs:
   localization-review:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'bot-pr/localization-update'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       pull-requests: write
+      issues: write
     steps:
       - uses: actions/checkout@v6.0.3
       - name: AI Translation Review
-        uses: menny/cassandra@v0.8.0
+        uses: menny/cassandra@v0.10.0
         with:
+          model_id: 'gemini-4-hydrogen'
           reviewer_github_token: ${{ secrets.AI_CODE_REVIEW_GH_TOKEN }}
           provider_api_key: ${{ secrets.GEMINI_2_5_FLASH_API_KEY }}
           main_guidelines: '.cassandra/translation_rules.md'
