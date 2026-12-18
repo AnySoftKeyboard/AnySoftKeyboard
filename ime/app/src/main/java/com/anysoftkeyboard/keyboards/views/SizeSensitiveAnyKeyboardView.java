@@ -15,10 +15,14 @@ public class SizeSensitiveAnyKeyboardView extends AnyKeyboardViewBase {
   @Override
   public void onSizeChanged(int w, int h, int oldw, int oldh) {
     super.onSizeChanged(w, h, oldw, oldh);
-    if (getKeyboard() != null) {
+    if (shouldResizeKeyboardOnSizeChanged() && getKeyboard() != null) {
       mKeyboardDimens.setKeyboardMaxWidth(w - getPaddingLeft() - getPaddingRight());
       getKeyboard().onKeyboardViewWidthChanged(w, oldw);
       setKeyboard(getKeyboard(), mNextAlphabetKeyboardName, mNextSymbolsKeyboardName);
     }
+  }
+
+  protected boolean shouldResizeKeyboardOnSizeChanged() {
+    return true;
   }
 }
