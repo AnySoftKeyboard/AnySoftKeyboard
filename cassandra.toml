@@ -1,5 +1,9 @@
 provider = "google"
-model = "gemini-4-hydrogen"
+model = "gemini-4-neon"
+extraction-model = "gemini-4-hydrogen"
+subagent-model = "gemini-4-hydrogen"
+max-tokens = 32768
+provider-options-file = ".cassandra/google-options-medium.json"
 
 supplemental-guidelines = [
     ".cassandra/code-reuse.md",
