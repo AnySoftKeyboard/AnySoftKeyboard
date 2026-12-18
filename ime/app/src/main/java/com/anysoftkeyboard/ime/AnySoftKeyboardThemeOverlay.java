@@ -77,6 +77,16 @@ public abstract class AnySoftKeyboardThemeOverlay extends AnySoftKeyboardKeyboar
     }
   }
 
+  @Override
+  protected void onDisplaySizeOrDensityChanged() {
+    super.onDisplaySizeOrDensityChanged();
+    final KeyboardViewContainerView inputViewContainer = getInputViewContainer();
+    if (inputViewContainer != null && mCurrentTheme != null) {
+      inputViewContainer.setKeyboardTheme(mCurrentTheme);
+      inputViewContainer.setThemeOverlay(mCurrentOverlayData);
+    }
+  }
+
   protected OverlyDataCreator createOverlayDataCreator() {
     return new OverlyDataCreator() {
       private final OverlyDataCreator mActualCreator =

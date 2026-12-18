@@ -33,6 +33,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.util.Pair;
+import com.anysoftkeyboard.addons.AddOnImpl;
 import com.anysoftkeyboard.addons.AddOnsFactory;
 import com.anysoftkeyboard.android.NightMode;
 import com.anysoftkeyboard.base.utils.Logger;
@@ -300,6 +301,16 @@ public class AnyApplication extends Application {
   }
 
   public void setNewConfigurationToAllAddOns(@NonNull Configuration newConfiguration) {
+    if (!AddOnImpl.isValidConfiguration(newConfiguration)) {
+      Logger.w(
+          TAG,
+          "Ignoring degenerate configuration for add-ons: w=%d h=%d sw=%d dpi=%d",
+          newConfiguration.screenWidthDp,
+          newConfiguration.screenHeightDp,
+          newConfiguration.smallestScreenWidthDp,
+          newConfiguration.densityDpi);
+      return;
+    }
     // this may affect how add-ons are behaving
     // we'll need to recreate their Context (at the least)
     AddOnsFactory.onConfigurationChanged(

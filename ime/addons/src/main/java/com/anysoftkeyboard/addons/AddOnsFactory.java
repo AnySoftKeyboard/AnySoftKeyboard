@@ -86,6 +86,7 @@ public abstract class AddOnsFactory<E extends AddOn> {
 
   // NOTE: this should only be used when interacting with shared-prefs!
   private final String mPrefIdPrefix;
+  @Nullable private Configuration mLastConfiguration;
 
   protected AddOnsFactory(
       @NonNull Context context,
@@ -160,11 +161,28 @@ public abstract class AddOnsFactory<E extends AddOn> {
 
   public static void onConfigurationChanged(
       @NonNull Configuration newConfig, AddOnsFactory<?>... factories) {
+    if (!AddOnImpl.isValidConfiguration(newConfig)) {
+      Logger.w(
+          "AddOnsFactory",
+          "Ignoring degenerate configuration: w=%d h=%d sw=%d dpi=%d",
+          newConfig.screenWidthDp,
+          newConfig.screenHeightDp,
+          newConfig.smallestScreenWidthDp,
+          newConfig.densityDpi);
+      return;
+    }
     for (AddOnsFactory<?> factory : factories) {
-      for (AddOn addOn : factory.mAddOns) {
-        if (addOn instanceof AddOnImpl) {
-          ((AddOnImpl) addOn).setNewConfiguration(newConfig);
-        }
+      if (factory != null) {
+        factory.applyConfiguration(newConfig);
+      }
+    }
+  }
+
+  private synchronized void applyConfiguration(@NonNull Configuration newConfig) {
+    mLastConfiguration = new Configuration(newConfig);
+    for (AddOn addOn : mAddOnsById.values()) {
+      if (addOn instanceof AddOnImpl) {
+        ((AddOnImpl) addOn).setNewConfiguration(newConfig);
       }
     }
   }
@@ -363,6 +381,14 @@ public abstract class AddOnsFactory<E extends AddOn> {
     for (E addOn : mAddOnsById.values()) {
       if (addOn instanceof AddOnImpl && ((AddOnImpl) addOn).isHiddenAddon()) {
         mAddOns.remove(addOn);
+      }
+    }
+
+    if (mLastConfiguration != null) {
+      for (E addOn : mAddOnsById.values()) {
+        if (addOn instanceof AddOnImpl) {
+          ((AddOnImpl) addOn).setNewConfiguration(mLastConfiguration);
+        }
       }
     }
 

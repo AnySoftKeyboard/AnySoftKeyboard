@@ -20,6 +20,7 @@ import static com.menny.android.anysoftkeyboard.AnyApplication.getKeyboardThemeF
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
@@ -52,6 +53,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.collection.ArrayMap;
 import com.anysoftkeyboard.addons.AddOn;
+import com.anysoftkeyboard.addons.AddOnImpl;
 import com.anysoftkeyboard.addons.DefaultAddOn;
 import com.anysoftkeyboard.api.KeyCodes;
 import com.anysoftkeyboard.base.utils.CompatUtils;
@@ -142,6 +144,8 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
   protected OnKeyboardActionListener mKeyboardActionListener;
 
   @Nullable private KeyboardTheme mLastSetTheme = null;
+  @Nullable private Configuration mLastSetThemeConfig = null;
+  private float mLastSetThemeDensity = 0f;
 
   /** Notes if the keyboard just changed, so that we could possibly reallocate the mBuffer. */
   protected boolean mKeyboardChanged;
@@ -194,7 +198,7 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
   private boolean mShowKeyboardNameOnKeyboard;
   private boolean mShowHintsOnKeyboard;
   private int mCustomHintGravity;
-  private final float mDisplayDensity;
+  private float mDisplayDensity;
   protected final Subject<AnimationsLevel> mAnimationLevelSubject =
       BehaviorSubject.createDefault(AnimationsLevel.Some);
   private float mKeysHeightFactor = 1f;
@@ -476,10 +480,58 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
     return mLastSetTheme;
   }
 
+  @Nullable
+  protected Context resolveThemeContext(@NonNull KeyboardTheme theme) {
+    return resolveThemeContext(getContext(), theme);
+  }
+
+  @Nullable
+  static Context resolveThemeContext(@NonNull Context viewContext, @NonNull KeyboardTheme theme) {
+    if (TextUtils.equals(theme.getPackageName(), viewContext.getPackageName())) {
+      return viewContext;
+    }
+    final Context packageContext = theme.getPackageContext();
+    if (packageContext == null) {
+      return null;
+    }
+    final Configuration viewConfig = viewContext.getResources().getConfiguration();
+    final Configuration packageConfig = packageContext.getResources().getConfiguration();
+    if (AddOnImpl.isValidConfiguration(viewConfig) && packageConfig.diff(viewConfig) != 0) {
+      return packageContext.createConfigurationContext(viewConfig);
+    }
+    return packageContext;
+  }
+
+  private boolean isThemeConfigurationCurrent() {
+    if (mLastSetThemeConfig == null) {
+      return false;
+    }
+    final Resources res = getResources();
+    return Float.compare(mLastSetThemeDensity, res.getDisplayMetrics().density) == 0
+        && mLastSetThemeConfig.diff(res.getConfiguration()) == 0;
+  }
+
+  @Override
+  protected void onConfigurationChanged(Configuration newConfig) {
+    super.onConfigurationChanged(newConfig);
+    if (!AddOnImpl.isValidConfiguration(newConfig)
+        || !AddOnImpl.isValidDisplayMetrics(getResources().getDisplayMetrics())) {
+      return;
+    }
+    mDisplayDensity = getResources().getDisplayMetrics().density;
+    mSharedPointerTrackersData.spaceBarSlideStepPx = Math.max(1, Math.round(10 * mDisplayDensity));
+    if (mLastSetTheme != null && !isThemeConfigurationCurrent()) {
+      setKeyboardTheme(mLastSetTheme);
+    }
+  }
+
   @SuppressWarnings("ReferenceEquality")
   @Override
   public void setKeyboardTheme(@NonNull KeyboardTheme theme) {
-    if (theme == mLastSetTheme) {
+    final Resources res = getResources();
+    final Configuration currentConfig = res.getConfiguration();
+    final float currentDensity = res.getDisplayMetrics().density;
+    if (theme == mLastSetTheme && isThemeConfigurationCurrent()) {
       DisplayMetricsDiagnostics.logThemeApplied(
           this,
           theme,
@@ -498,6 +550,10 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
     mKeysIconBuilders.clear();
     mTextWidthCache.clear();
     mLastSetTheme = theme;
+    mLastSetThemeConfig = new Configuration(currentConfig);
+    mLastSetThemeDensity = currentDensity;
+    mDisplayDensity = currentDensity;
+    mSharedPointerTrackersData.spaceBarSlideStepPx = Math.max(1, Math.round(10 * mDisplayDensity));
     if (mKeyboard != null) setWillNotDraw(false);
 
     // the new theme might be of a different size
@@ -528,97 +584,96 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
     int keyActionTypeGoAttrId = com.anysoftkeyboard.api.R.attr.action_go;
 
     HashSet<Integer> doneLocalAttributeIds = new HashSet<>();
-    TypedArray a =
-        theme
-            .getPackageContext()
-            .obtainStyledAttributes(keyboardThemeStyleResId, remoteKeyboardThemeStyleable);
-    final int n = a.getIndexCount();
-    for (int i = 0; i < n; i++) {
-      final int remoteIndex = a.getIndex(i);
-      final int localAttrId =
-          theme.getResourceMapping().getLocalAttrId(remoteKeyboardThemeStyleable[remoteIndex]);
-
-      if (setValueFromThemeInternal(a, padding, localAttrId, remoteIndex)) {
-        doneLocalAttributeIds.add(localAttrId);
-        if (localAttrId == com.anysoftkeyboard.api.R.attr.keyBackground) {
-          // keyTypeFunctionAttrId and keyActionAttrId are remote
-          final int[] keyStateAttributes =
-              theme.getResourceMapping().getRemoteStyleableArrayFromLocal(KEY_TYPES);
-          keyTypeFunctionAttrId = keyStateAttributes[0];
-          keyActionAttrId = keyStateAttributes[1];
-        }
-      }
-    }
-    a.recycle();
-    // taking icons
-    int iconSetStyleRes = getKeyboardIconsStyleResId(theme);
-    if (iconSetStyleRes != 0) {
+    final Context themeContext = resolveThemeContext(theme);
+    TypedArray a;
+    if (themeContext != null) {
       a =
-          theme
-              .getPackageContext()
-              .obtainStyledAttributes(iconSetStyleRes, remoteKeyboardIconsThemeStyleable);
-      final int iconsCount = a.getIndexCount();
-      for (int i = 0; i < iconsCount; i++) {
+          themeContext.obtainStyledAttributes(
+              keyboardThemeStyleResId, remoteKeyboardThemeStyleable);
+      final int n = a.getIndexCount();
+      for (int i = 0; i < n; i++) {
         final int remoteIndex = a.getIndex(i);
         final int localAttrId =
-            theme
-                .getResourceMapping()
-                .getLocalAttrId(remoteKeyboardIconsThemeStyleable[remoteIndex]);
+            theme.getResourceMapping().getLocalAttrId(remoteKeyboardThemeStyleable[remoteIndex]);
 
-        if (setKeyIconValueFromTheme(theme, a, localAttrId, remoteIndex)) {
+        if (setValueFromThemeInternal(a, padding, localAttrId, remoteIndex)) {
           doneLocalAttributeIds.add(localAttrId);
-          if (localAttrId == com.anysoftkeyboard.api.R.attr.iconKeyAction) {
-            // keyActionTypeDoneAttrId and keyActionTypeSearchAttrId and
-            // keyActionTypeGoAttrId are remote
+          if (localAttrId == com.anysoftkeyboard.api.R.attr.keyBackground) {
+            // keyTypeFunctionAttrId and keyActionAttrId are remote
             final int[] keyStateAttributes =
-                theme.getResourceMapping().getRemoteStyleableArrayFromLocal(ACTION_KEY_TYPES);
-            keyActionTypeDoneAttrId = keyStateAttributes[0];
-            keyActionTypeSearchAttrId = keyStateAttributes[1];
-            keyActionTypeGoAttrId = keyStateAttributes[2];
+                theme.getResourceMapping().getRemoteStyleableArrayFromLocal(KEY_TYPES);
+            keyTypeFunctionAttrId = keyStateAttributes[0];
+            keyActionAttrId = keyStateAttributes[1];
           }
         }
       }
       a.recycle();
+      // taking icons
+      int iconSetStyleRes = getKeyboardIconsStyleResId(theme);
+      if (iconSetStyleRes != 0) {
+        a = themeContext.obtainStyledAttributes(iconSetStyleRes, remoteKeyboardIconsThemeStyleable);
+        final int iconsCount = a.getIndexCount();
+        for (int i = 0; i < iconsCount; i++) {
+          final int remoteIndex = a.getIndex(i);
+          final int localAttrId =
+              theme
+                  .getResourceMapping()
+                  .getLocalAttrId(remoteKeyboardIconsThemeStyleable[remoteIndex]);
+
+          if (setKeyIconValueFromTheme(themeContext, a, localAttrId, remoteIndex)) {
+            doneLocalAttributeIds.add(localAttrId);
+            if (localAttrId == com.anysoftkeyboard.api.R.attr.iconKeyAction) {
+              // keyActionTypeDoneAttrId and keyActionTypeSearchAttrId and
+              // keyActionTypeGoAttrId are remote
+              final int[] keyStateAttributes =
+                  theme.getResourceMapping().getRemoteStyleableArrayFromLocal(ACTION_KEY_TYPES);
+              keyActionTypeDoneAttrId = keyStateAttributes[0];
+              keyActionTypeSearchAttrId = keyStateAttributes[1];
+              keyActionTypeGoAttrId = keyStateAttributes[2];
+            }
+          }
+        }
+        a.recycle();
+      }
     }
     // filling what's missing
     KeyboardTheme fallbackTheme = getKeyboardThemeFactory(getContext()).getFallbackTheme();
+    final Context fallbackThemeContext = resolveThemeContext(fallbackTheme);
     final int keyboardFallbackThemeStyleResId = getKeyboardStyleResId(fallbackTheme);
-    a =
-        fallbackTheme
-            .getPackageContext()
-            .obtainStyledAttributes(
-                keyboardFallbackThemeStyleResId,
-                com.anysoftkeyboard.api.R.styleable.AnyKeyboardViewTheme);
+    if (fallbackThemeContext != null) {
+      a =
+          fallbackThemeContext.obtainStyledAttributes(
+              keyboardFallbackThemeStyleResId,
+              com.anysoftkeyboard.api.R.styleable.AnyKeyboardViewTheme);
 
-    final int fallbackCount = a.getIndexCount();
-    for (int i = 0; i < fallbackCount; i++) {
-      final int index = a.getIndex(i);
-      final int attrId = com.anysoftkeyboard.api.R.styleable.AnyKeyboardViewTheme[index];
-      if (doneLocalAttributeIds.contains(attrId)) {
-        continue;
+      final int fallbackCount = a.getIndexCount();
+      for (int i = 0; i < fallbackCount; i++) {
+        final int index = a.getIndex(i);
+        final int attrId = com.anysoftkeyboard.api.R.styleable.AnyKeyboardViewTheme[index];
+        if (doneLocalAttributeIds.contains(attrId)) {
+          continue;
+        }
+        setValueFromThemeInternal(a, padding, attrId, index);
       }
-      setValueFromThemeInternal(a, padding, attrId, index);
-    }
-    a.recycle();
-    // taking missing icons
-    int fallbackIconSetStyleId = fallbackTheme.getIconsThemeResId();
-    a =
-        fallbackTheme
-            .getPackageContext()
-            .obtainStyledAttributes(
-                fallbackIconSetStyleId,
-                com.anysoftkeyboard.api.R.styleable.AnyKeyboardViewIconsTheme);
+      a.recycle();
+      // taking missing icons
+      int fallbackIconSetStyleId = fallbackTheme.getIconsThemeResId();
+      a =
+          fallbackThemeContext.obtainStyledAttributes(
+              fallbackIconSetStyleId,
+              com.anysoftkeyboard.api.R.styleable.AnyKeyboardViewIconsTheme);
 
-    final int fallbackIconsCount = a.getIndexCount();
-    for (int i = 0; i < fallbackIconsCount; i++) {
-      final int index = a.getIndex(i);
-      final int attrId = com.anysoftkeyboard.api.R.styleable.AnyKeyboardViewIconsTheme[index];
-      if (doneLocalAttributeIds.contains(attrId)) {
-        continue;
+      final int fallbackIconsCount = a.getIndexCount();
+      for (int i = 0; i < fallbackIconsCount; i++) {
+        final int index = a.getIndex(i);
+        final int attrId = com.anysoftkeyboard.api.R.styleable.AnyKeyboardViewIconsTheme[index];
+        if (doneLocalAttributeIds.contains(attrId)) {
+          continue;
+        }
+        setKeyIconValueFromTheme(fallbackThemeContext, a, attrId, index);
       }
-      setKeyIconValueFromTheme(fallbackTheme, a, attrId, index);
+      a.recycle();
     }
-    a.recycle();
     // creating the key-drawable state provider, as we suppose to have the entire data now
     mDrawableStatesProvider =
         new KeyDrawableStateProvider(
@@ -841,7 +896,7 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
   }
 
   private boolean setKeyIconValueFromTheme(
-      KeyboardTheme theme,
+      @NonNull Context themeContext,
       TypedArray remoteTypeArray,
       final int localAttrId,
       final int remoteTypedArrayIndex) {
@@ -858,7 +913,7 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
       return false;
     } else {
       mKeysIconBuilders.put(
-          keyCode, DrawableBuilder.build(theme, remoteTypeArray, remoteTypedArrayIndex));
+          keyCode, DrawableBuilder.build(themeContext, remoteTypeArray, remoteTypedArrayIndex));
       Logger.d(
           TAG,
           "DrawableBuilders size is %d, newest key code %d for resId %d (at index %d)",

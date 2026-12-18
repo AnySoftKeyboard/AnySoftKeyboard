@@ -58,6 +58,13 @@ public abstract class AnySoftKeyboardKeyboardSwitchedListener extends AnySoftKey
   }
 
   @Override
+  protected void onDisplaySizeOrDensityChanged() {
+    super.onDisplaySizeOrDensityChanged();
+
+    mKeyboardSwitcher.flushKeyboardsCache();
+  }
+
+  @Override
   public void onLowMemory() {
     Logger.w(TAG, "The OS has reported that it is low on memory!. I'll try to clear some cache.");
     mKeyboardSwitcher.onLowMemory();

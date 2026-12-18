@@ -22,6 +22,7 @@ import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
 import android.os.SystemClock;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
@@ -39,6 +40,7 @@ import android.widget.Toast;
 import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import com.anysoftkeyboard.addons.AddOnImpl;
 import com.anysoftkeyboard.base.utils.GCUtils;
 import com.anysoftkeyboard.base.utils.Logger;
 import com.anysoftkeyboard.keyboards.AnyKeyboard;
@@ -85,6 +87,10 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
 
   @NonNull protected final CompositeDisposable mInputSessionDisposables = new CompositeDisposable();
   private int mOrientation;
+  private int mDensityDpi;
+  private int mScreenWidthDp;
+  private int mScreenHeightDp;
+  private int mSmallestScreenWidthDp;
 
   @Override
   @CallSuper
@@ -95,7 +101,19 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
         BuildConfig.VERSION_NAME,
         BuildConfig.VERSION_CODE);
     super.onCreate();
-    mOrientation = getResources().getConfiguration().orientation;
+    final Configuration serviceConfig = getResources().getConfiguration();
+    final DisplayMetrics serviceMetrics = getResources().getDisplayMetrics();
+    final Configuration syncConfig =
+        AddOnImpl.isValidConfiguration(serviceConfig)
+                && AddOnImpl.isValidDisplayMetrics(serviceMetrics)
+            ? serviceConfig
+            : getApplicationContext().getResources().getConfiguration();
+    ((AnyApplication) getApplication()).setNewConfigurationToAllAddOns(syncConfig);
+    mOrientation = syncConfig.orientation;
+    mDensityDpi = syncConfig.densityDpi;
+    mScreenWidthDp = syncConfig.screenWidthDp;
+    mScreenHeightDp = syncConfig.screenHeightDp;
+    mSmallestScreenWidthDp = syncConfig.smallestScreenWidthDp;
     DisplayMetricsDiagnostics.logImeEvent(
         "IMS.onCreate", this, null, "mOrientation=" + mOrientation);
     if (!BuildConfig.DEBUG && DeveloperUtils.hasTracingRequested(getApplicationContext())) {
@@ -229,12 +247,38 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
   public void onConfigurationChanged(Configuration newConfig) {
     DisplayMetricsDiagnostics.logImeEvent(
         "IMS.onConfigurationChanged.before", this, newConfig, "mOrientation=" + mOrientation);
+    if (!AddOnImpl.isValidConfiguration(newConfig)
+        || !AddOnImpl.isValidDisplayMetrics(getResources().getDisplayMetrics())) {
+      Logger.w(
+          TAG,
+          "Ignoring degenerate configuration in onConfigurationChanged: w=%d h=%d sw=%d dpi=%d",
+          newConfig != null ? newConfig.screenWidthDp : -1,
+          newConfig != null ? newConfig.screenHeightDp : -1,
+          newConfig != null ? newConfig.smallestScreenWidthDp : -1,
+          newConfig != null ? newConfig.densityDpi : -1);
+      super.onConfigurationChanged(newConfig);
+      DisplayMetricsDiagnostics.logImeEvent(
+          "IMS.onConfigurationChanged.ignored", this, newConfig, "mOrientation=" + mOrientation);
+      return;
+    }
     ((AnyApplication) getApplication()).setNewConfigurationToAllAddOns(newConfig);
     super.onConfigurationChanged(newConfig);
-    if (newConfig.orientation != mOrientation) {
+    final boolean orientationChanged = newConfig.orientation != mOrientation;
+    final boolean sizeOrDensityChanged =
+        newConfig.densityDpi != mDensityDpi
+            || newConfig.screenWidthDp != mScreenWidthDp
+            || newConfig.screenHeightDp != mScreenHeightDp
+            || newConfig.smallestScreenWidthDp != mSmallestScreenWidthDp;
+    mDensityDpi = newConfig.densityDpi;
+    mScreenWidthDp = newConfig.screenWidthDp;
+    mScreenHeightDp = newConfig.screenHeightDp;
+    mSmallestScreenWidthDp = newConfig.smallestScreenWidthDp;
+    if (orientationChanged) {
       var lastOrientation = mOrientation;
       mOrientation = newConfig.orientation;
       onOrientationChanged(lastOrientation, mOrientation);
+    } else if (sizeOrDensityChanged) {
+      onDisplaySizeOrDensityChanged();
     }
     DisplayMetricsDiagnostics.logImeEvent(
         "IMS.onConfigurationChanged.after", this, newConfig, "mOrientation=" + mOrientation);
@@ -247,6 +291,9 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
 
   @CallSuper
   protected void onOrientationChanged(int oldOrientation, int newOrientation) {}
+
+  @CallSuper
+  protected void onDisplaySizeOrDensityChanged() {}
 
   private void updateSoftInputWindowLayoutParameters() {
     // the soft-input window is created in onCreate, but its Dialog may already be gone or

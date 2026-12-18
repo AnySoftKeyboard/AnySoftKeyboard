@@ -272,6 +272,62 @@ public class AddOnsFactoryTest {
   }
 
   @Test
+  public void testSetNewConfigurationUpdatesHiddenAddOnsToo() {
+    TestableSingleAddOnsFactory factory = new TestableSingleAddOnsFactory();
+    final String hiddenId = "2774f99e-fb4a-49fa-b8d0-4083f762253c";
+    final AddOn visibleAddOn = factory.getEnabledAddOn();
+    final AddOn hiddenAddOn = factory.getAddOnById(hiddenId);
+    Assert.assertNotNull(hiddenAddOn);
+
+    final Configuration newConfig =
+        new Configuration(getApplicationContext().getResources().getConfiguration());
+    newConfig.orientation = Configuration.ORIENTATION_LANDSCAPE;
+    newConfig.densityDpi = 480;
+    newConfig.screenWidthDp = 411;
+    newConfig.screenHeightDp = 914;
+    newConfig.smallestScreenWidthDp = 411;
+
+    AddOnsFactory.onConfigurationChanged(newConfig, factory);
+
+    Assert.assertEquals(
+        480, visibleAddOn.getPackageContext().getResources().getConfiguration().densityDpi);
+    Assert.assertEquals(
+        480, hiddenAddOn.getPackageContext().getResources().getConfiguration().densityDpi);
+    Assert.assertEquals(
+        Configuration.ORIENTATION_LANDSCAPE,
+        hiddenAddOn.getPackageContext().getResources().getConfiguration().orientation);
+  }
+
+  @Test
+  public void testOnConfigurationChangedIgnoresDegenerateConfiguration() {
+    TestableSingleAddOnsFactory factory = new TestableSingleAddOnsFactory();
+    final String hiddenId = "2774f99e-fb4a-49fa-b8d0-4083f762253c";
+    final AddOn visibleAddOn = factory.getEnabledAddOn();
+    final AddOn hiddenAddOn = factory.getAddOnById(hiddenId);
+    Assert.assertNotNull(hiddenAddOn);
+
+    final Configuration healthyConfig =
+        new Configuration(getApplicationContext().getResources().getConfiguration());
+    healthyConfig.densityDpi = 480;
+    healthyConfig.screenWidthDp = 411;
+    healthyConfig.screenHeightDp = 914;
+    healthyConfig.smallestScreenWidthDp = 411;
+    AddOnsFactory.onConfigurationChanged(healthyConfig, factory);
+
+    final Configuration teardownConfig = new Configuration(healthyConfig);
+    teardownConfig.densityDpi = 160;
+    teardownConfig.screenWidthDp = 1;
+    teardownConfig.screenHeightDp = 1;
+    teardownConfig.smallestScreenWidthDp = 1;
+    AddOnsFactory.onConfigurationChanged(teardownConfig, factory);
+
+    Assert.assertEquals(
+        480, visibleAddOn.getPackageContext().getResources().getConfiguration().densityDpi);
+    Assert.assertEquals(
+        480, hiddenAddOn.getPackageContext().getResources().getConfiguration().densityDpi);
+  }
+
+  @Test
   public void testFindsOtherInputMethodPackages() {
     final Context context = getApplicationContext();
     Assert.assertTrue(AddOnsFactory.getOtherInputMethodPackages(context).isEmpty());
