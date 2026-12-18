@@ -31,7 +31,6 @@ public class DemoAnyKeyboardView extends AnyKeyboardView {
   private final TypingSimulator mTypingSimulator;
   private final TouchOffsetOverlayAnimator mOverlayAnimator;
   @Nullable private OnViewBitmapReadyListener mOnViewBitmapReadyListener = null;
-  private final int mInitialKeyboardWidth;
   private float mKeyboardScale = 1f;
   @Nullable private TouchOffsetOverlayDrawer mTouchOffsetOverlayDrawer;
   @Nullable private float[] mTouchOffsetOverlayState;
@@ -54,8 +53,11 @@ public class DemoAnyKeyboardView extends AnyKeyboardView {
     // CHECKSTYLE:OFF: RawGetKeyboardTheme
     setKeyboardTheme(AnyApplication.getKeyboardThemeFactory(getContext()).getEnabledAddOn());
     // CHECKSTYLE:ON: RawGetKeyboardTheme
+  }
 
-    mInitialKeyboardWidth = getThemedKeyboardDimens().getKeyboardMaxWidth();
+  @Override
+  protected boolean shouldResizeKeyboardOnSizeChanged() {
+    return false;
   }
 
   @Override
@@ -90,6 +92,11 @@ public class DemoAnyKeyboardView extends AnyKeyboardView {
     }
   }
 
+  @VisibleForTesting
+  public float getKeyboardScale() {
+    return mKeyboardScale;
+  }
+
   @Override
   public void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
     AnyKeyboard keyboard = getKeyboard();
@@ -99,17 +106,14 @@ public class DemoAnyKeyboardView extends AnyKeyboardView {
       final int fullWidth = keyboard.getMinWidth() + getPaddingLeft() + getPaddingRight();
       int width = fullWidth;
       if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED
-          && MeasureSpec.getSize(widthMeasureSpec) < fullWidth + 10) {
+          && MeasureSpec.getSize(widthMeasureSpec) < fullWidth) {
         width = MeasureSpec.getSize(widthMeasureSpec);
-        final int referenceWidth = Math.max(mInitialKeyboardWidth, fullWidth);
-        mKeyboardScale = referenceWidth > 0 ? ((float) width) / referenceWidth : 1f;
+        mKeyboardScale = fullWidth > 0 ? ((float) width) / fullWidth : 1f;
       } else {
         mKeyboardScale = 1f;
       }
       int height = keyboard.getHeight() + getPaddingTop() + getPaddingBottom();
-      setMeasuredDimension(
-          mKeyboardScale > 0f ? (int) (width / mKeyboardScale) : width,
-          (int) (height * mKeyboardScale));
+      setMeasuredDimension(width, (int) Math.ceil(height * mKeyboardScale));
     }
   }
 

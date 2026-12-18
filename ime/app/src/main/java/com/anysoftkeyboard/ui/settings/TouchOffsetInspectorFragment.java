@@ -260,14 +260,17 @@ public class TouchOffsetInspectorFragment extends Fragment {
   @NonNull
   private KeyboardDimens resolveKeyboardDimens(boolean isLandscapeProfile) {
     final KeyboardDimens baseDimens = mDemoKeyboardView.getThemedKeyboardDimens();
-    if (!isLandscapeProfile) {
-      return baseDimens;
-    }
     final DisplayMetrics metrics = getResources().getDisplayMetrics();
-    if (metrics.widthPixels >= metrics.heightPixels) {
-      return baseDimens;
+    if (isLandscapeProfile && metrics.widthPixels < metrics.heightPixels) {
+      final int landscapeMaxWidth =
+          Math.max(metrics.heightPixels, Math.round(baseDimens.getKeyboardMaxWidth() * 1.6f));
+      return new ProfileKeyboardDimens(baseDimens, landscapeMaxWidth, 0.75f);
     }
-    return new LandscapeKeyboardDimens(baseDimens, metrics);
+    if (!isLandscapeProfile && metrics.widthPixels > metrics.heightPixels) {
+      final int portraitMaxWidth = Math.min(baseDimens.getKeyboardMaxWidth(), metrics.heightPixels);
+      return new ProfileKeyboardDimens(baseDimens, portraitMaxWidth, 1f / 0.75f);
+    }
+    return baseDimens;
   }
 
   private void onResetSelectedProfileClicked() {
@@ -517,19 +520,19 @@ public class TouchOffsetInspectorFragment extends Fragment {
     }
   }
 
-  private static final class LandscapeKeyboardDimens implements KeyboardDimens {
+  private static final class ProfileKeyboardDimens implements KeyboardDimens {
     private final KeyboardDimens mBase;
     private final int mMaxWidth;
     private final int mNormalKeyHeight;
     private final int mSmallKeyHeight;
     private final int mLargeKeyHeight;
 
-    LandscapeKeyboardDimens(@NonNull KeyboardDimens base, @NonNull DisplayMetrics metrics) {
+    ProfileKeyboardDimens(@NonNull KeyboardDimens base, int maxWidth, float heightScale) {
       mBase = base;
-      mMaxWidth = Math.max(metrics.heightPixels, Math.round(base.getKeyboardMaxWidth() * 1.6f));
-      mNormalKeyHeight = Math.max(1, Math.round(base.getNormalKeyHeight() * 0.75f));
-      mSmallKeyHeight = Math.max(1, Math.round(base.getSmallKeyHeight() * 0.75f));
-      mLargeKeyHeight = Math.max(1, Math.round(base.getLargeKeyHeight() * 0.75f));
+      mMaxWidth = Math.max(1, maxWidth);
+      mNormalKeyHeight = Math.max(1, Math.round(base.getNormalKeyHeight() * heightScale));
+      mSmallKeyHeight = Math.max(1, Math.round(base.getSmallKeyHeight() * heightScale));
+      mLargeKeyHeight = Math.max(1, Math.round(base.getLargeKeyHeight() * heightScale));
     }
 
     @Override

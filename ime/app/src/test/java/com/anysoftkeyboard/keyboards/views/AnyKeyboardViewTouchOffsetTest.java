@@ -720,6 +720,29 @@ public class AnyKeyboardViewTouchOffsetTest {
   }
 
   @Test
+  public void testDemoViewLayoutDoesNotMutateKeyboardDimensOrKeyWidths() {
+    final DemoAnyKeyboardView demoView = new DemoAnyKeyboardView(getApplicationContext(), null);
+    final int initialMaxWidth = demoView.getThemedKeyboardDimens().getKeyboardMaxWidth();
+    final AnyKeyboard demoKeyboard =
+        AnyApplication.getKeyboardFactory(getApplicationContext())
+            .getEnabledAddOn()
+            .createKeyboard(Keyboard.KEYBOARD_ROW_MODE_NORMAL);
+    demoKeyboard.loadKeyboard(demoView.getThemedKeyboardDimens());
+    final int firstKeyWidthBefore = demoKeyboard.getKeys().get(0).width;
+    demoView.setKeyboard(demoKeyboard, 0);
+
+    demoView.measure(
+        View.MeasureSpec.makeMeasureSpec(250, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+    demoView.layout(0, 0, demoView.getMeasuredWidth(), demoView.getMeasuredHeight());
+
+    Assert.assertEquals(250, demoView.getMeasuredWidth());
+    Assert.assertEquals(initialMaxWidth, demoView.getThemedKeyboardDimens().getKeyboardMaxWidth());
+    Assert.assertEquals(firstKeyWidthBefore, demoKeyboard.getKeys().get(0).width);
+    demoView.onViewNotRequired();
+  }
+
+  @Test
   public void testDemoViewAnimatesOverlayOnAttachAndRespectsAnimationsNone() {
     final FragmentActivity activity =
         Robolectric.buildActivity(FragmentActivity.class).setup().get();

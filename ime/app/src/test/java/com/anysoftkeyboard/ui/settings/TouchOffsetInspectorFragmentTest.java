@@ -11,6 +11,7 @@ import android.widget.TextView;
 import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.RobolectricFragmentTestCase;
 import com.anysoftkeyboard.keyboards.CondenseType;
+import com.anysoftkeyboard.keyboards.Keyboard;
 import com.anysoftkeyboard.keyboards.views.DemoAnyKeyboardView;
 import com.anysoftkeyboard.rx.TestRxSchedulers;
 import com.anysoftkeyboard.test.SharedPrefsHelper;
@@ -289,5 +290,86 @@ public class TouchOffsetInspectorFragmentTest
     // At 5000ms hold completion, resets back to 0f and starts next cycle.
     TestRxSchedulers.foregroundAdvanceBy(150);
     Assert.assertEquals(0f, demoView.getTouchOffsetOverlayProgress(), 0f);
+  }
+
+  @Test
+  public void testProfileSwitchingPreservesScaleAndDoesNotClipLandscapeKeyboard() {
+    final TouchOffsetStorage storage = new TouchOffsetStorage(getApplicationContext());
+    final Map<String, float[]> profiles = new LinkedHashMap<>();
+    profiles.put("portrait:None", nonZeroState(2f));
+    profiles.put("landscape:None", nonZeroState(4f));
+    storage.save(profiles);
+
+    final TouchOffsetInspectorFragment fragment = startFragment();
+    final View root = fragment.requireView();
+    final LinearLayout pills = root.findViewById(R.id.touch_offset_profile_pills);
+    final DemoAnyKeyboardView demoView = root.findViewById(R.id.demo_keyboard_view);
+
+    final int containerWidth = 300;
+    layoutInspectorRoot(root, containerWidth);
+
+    final int initialThemedMaxWidth = demoView.getThemedKeyboardDimens().getKeyboardMaxWidth();
+    final int portraitMinWidth = demoView.getKeyboard().getMinWidth();
+    final int portraitMeasuredWidth = demoView.getMeasuredWidth();
+    final int portraitMeasuredHeight = demoView.getMeasuredHeight();
+    final float portraitScale = demoView.getKeyboardScale();
+    assertKeysFitInsideView(demoView);
+
+    // Switch to Landscape • Full: keyboard must fit within the container without right clipping.
+    pills.getChildAt(1).performClick();
+    layoutInspectorRoot(root, containerWidth);
+
+    Assert.assertEquals(
+        initialThemedMaxWidth, demoView.getThemedKeyboardDimens().getKeyboardMaxWidth());
+    final int landscapeMinWidth = demoView.getKeyboard().getMinWidth();
+    Assert.assertTrue(landscapeMinWidth > portraitMinWidth);
+    final int landscapeMeasuredWidth = demoView.getMeasuredWidth();
+    final int landscapeMeasuredHeight = demoView.getMeasuredHeight();
+    final float landscapeScale = demoView.getKeyboardScale();
+    Assert.assertTrue(landscapeMeasuredWidth <= containerWidth);
+    assertKeysFitInsideView(demoView);
+
+    // Repeatedly switch Portrait <-> Landscape and confirm dimensions and scale never shrink.
+    for (int cycle = 0; cycle < 3; cycle++) {
+      pills.getChildAt(0).performClick();
+      layoutInspectorRoot(root, containerWidth);
+      Assert.assertEquals(
+          initialThemedMaxWidth, demoView.getThemedKeyboardDimens().getKeyboardMaxWidth());
+      Assert.assertEquals(portraitMinWidth, demoView.getKeyboard().getMinWidth());
+      Assert.assertEquals(portraitMeasuredWidth, demoView.getMeasuredWidth());
+      Assert.assertEquals(portraitMeasuredHeight, demoView.getMeasuredHeight());
+      Assert.assertEquals(portraitScale, demoView.getKeyboardScale(), 0.0001f);
+      assertKeysFitInsideView(demoView);
+
+      pills.getChildAt(1).performClick();
+      layoutInspectorRoot(root, containerWidth);
+      Assert.assertEquals(
+          initialThemedMaxWidth, demoView.getThemedKeyboardDimens().getKeyboardMaxWidth());
+      Assert.assertEquals(landscapeMinWidth, demoView.getKeyboard().getMinWidth());
+      Assert.assertEquals(landscapeMeasuredWidth, demoView.getMeasuredWidth());
+      Assert.assertEquals(landscapeMeasuredHeight, demoView.getMeasuredHeight());
+      Assert.assertEquals(landscapeScale, demoView.getKeyboardScale(), 0.0001f);
+      assertKeysFitInsideView(demoView);
+    }
+  }
+
+  private static void layoutInspectorRoot(View root, int containerWidth) {
+    root.measure(
+        View.MeasureSpec.makeMeasureSpec(containerWidth, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+    root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
+  }
+
+  private static void assertKeysFitInsideView(DemoAnyKeyboardView demoView) {
+    Assert.assertTrue(demoView.getWidth() > 0);
+    Assert.assertTrue(demoView.getHeight() > 0);
+    final float scale = demoView.getKeyboardScale();
+    final int paddingLeft = demoView.getPaddingLeft();
+    for (Keyboard.Key key : demoView.getKeyboard().getKeys()) {
+      final float drawnEndX = (Keyboard.Key.getEndX(key) + paddingLeft) * scale;
+      Assert.assertTrue(
+          "Key clipped on right: drawnEndX=" + drawnEndX + " viewWidth=" + demoView.getWidth(),
+          drawnEndX <= demoView.getWidth() + 0.5f);
+    }
   }
 }
