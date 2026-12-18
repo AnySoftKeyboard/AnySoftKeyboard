@@ -1,9 +1,4 @@
-Cursor control by sliding along the space bar.
-Ignore unwanted words from the main dictionary.
-Smaller app size via resource shrinking.
-Support for radical-based input methods.
-Updated emoji layouts & currency quick-text tab.
-Stability, clipboard, & suggestion fixes.
-Updated translations.
+Personalized touch offset calibration with a details screen to inspect learned tap drift and reset profiles.
+Codebase modularization and build improvements.
 
-More: https://github.com/AnySoftKeyboard/AnySoftKeyboard/milestone/96
+More: https://github.com/AnySoftKeyboard/AnySoftKeyboard/milestone/97
