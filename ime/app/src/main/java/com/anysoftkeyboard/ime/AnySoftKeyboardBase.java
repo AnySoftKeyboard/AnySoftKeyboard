@@ -54,6 +54,7 @@ import com.menny.android.anysoftkeyboard.BuildConfig;
 import com.menny.android.anysoftkeyboard.R;
 import io.reactivex.disposables.CompositeDisposable;
 import java.util.List;
+import java.util.Objects;
 import net.evendanan.pixel.GeneralDialogController;
 
 public abstract class AnySoftKeyboardBase extends InputMethodService
@@ -86,11 +87,10 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
       new ModifierKeyState(false /*does not support locked state*/);
 
   @NonNull protected final CompositeDisposable mInputSessionDisposables = new CompositeDisposable();
-  private int mOrientation;
-  private int mDensityDpi;
-  private int mScreenWidthDp;
-  private int mScreenHeightDp;
-  private int mSmallestScreenWidthDp;
+
+  @NonNull
+  private DisplayConfigurationSnapshot mDisplayConfig =
+      new DisplayConfigurationSnapshot(new Configuration());
 
   @Override
   @CallSuper
@@ -109,13 +109,9 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
             ? serviceConfig
             : getApplicationContext().getResources().getConfiguration();
     ((AnyApplication) getApplication()).setNewConfigurationToAllAddOns(syncConfig);
-    mOrientation = syncConfig.orientation;
-    mDensityDpi = syncConfig.densityDpi;
-    mScreenWidthDp = syncConfig.screenWidthDp;
-    mScreenHeightDp = syncConfig.screenHeightDp;
-    mSmallestScreenWidthDp = syncConfig.smallestScreenWidthDp;
+    mDisplayConfig = new DisplayConfigurationSnapshot(syncConfig);
     DisplayMetricsDiagnostics.logImeEvent(
-        "IMS.onCreate", this, null, "mOrientation=" + mOrientation);
+        "IMS.onCreate", this, null, "mOrientation=" + mDisplayConfig.orientation);
     if (!BuildConfig.DEBUG && DeveloperUtils.hasTracingRequested(getApplicationContext())) {
       try {
         DeveloperUtils.startTracing();
@@ -246,7 +242,10 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
   @Override
   public void onConfigurationChanged(Configuration newConfig) {
     DisplayMetricsDiagnostics.logImeEvent(
-        "IMS.onConfigurationChanged.before", this, newConfig, "mOrientation=" + mOrientation);
+        "IMS.onConfigurationChanged.before",
+        this,
+        newConfig,
+        "mOrientation=" + mDisplayConfig.orientation);
     if (!AddOnImpl.isValidConfiguration(newConfig)
         || !AddOnImpl.isValidDisplayMetrics(getResources().getDisplayMetrics())) {
       Logger.w(
@@ -258,34 +257,31 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
           newConfig != null ? newConfig.densityDpi : -1);
       super.onConfigurationChanged(newConfig);
       DisplayMetricsDiagnostics.logImeEvent(
-          "IMS.onConfigurationChanged.ignored", this, newConfig, "mOrientation=" + mOrientation);
+          "IMS.onConfigurationChanged.ignored",
+          this,
+          newConfig,
+          "mOrientation=" + mDisplayConfig.orientation);
       return;
     }
     ((AnyApplication) getApplication()).setNewConfigurationToAllAddOns(newConfig);
     super.onConfigurationChanged(newConfig);
-    final boolean orientationChanged = newConfig.orientation != mOrientation;
-    final boolean sizeOrDensityChanged =
-        newConfig.densityDpi != mDensityDpi
-            || newConfig.screenWidthDp != mScreenWidthDp
-            || newConfig.screenHeightDp != mScreenHeightDp
-            || newConfig.smallestScreenWidthDp != mSmallestScreenWidthDp;
-    mDensityDpi = newConfig.densityDpi;
-    mScreenWidthDp = newConfig.screenWidthDp;
-    mScreenHeightDp = newConfig.screenHeightDp;
-    mSmallestScreenWidthDp = newConfig.smallestScreenWidthDp;
-    if (orientationChanged) {
-      var lastOrientation = mOrientation;
-      mOrientation = newConfig.orientation;
-      onOrientationChanged(lastOrientation, mOrientation);
-    } else if (sizeOrDensityChanged) {
+    final DisplayConfigurationSnapshot previousConfig = mDisplayConfig;
+    final DisplayConfigurationSnapshot nextConfig = new DisplayConfigurationSnapshot(newConfig);
+    mDisplayConfig = nextConfig;
+    if (nextConfig.orientation != previousConfig.orientation) {
+      onOrientationChanged(previousConfig.orientation, nextConfig.orientation);
+    } else if (!nextConfig.equals(previousConfig)) {
       onDisplaySizeOrDensityChanged();
     }
     DisplayMetricsDiagnostics.logImeEvent(
-        "IMS.onConfigurationChanged.after", this, newConfig, "mOrientation=" + mOrientation);
+        "IMS.onConfigurationChanged.after",
+        this,
+        newConfig,
+        "mOrientation=" + mDisplayConfig.orientation);
   }
 
   protected int getCurrentOrientation() {
-    // must use the current configuration, since mOrientation may lag a bit.
+    // must use the current configuration, since mDisplayConfig may lag a bit.
     return getResources().getConfiguration().orientation;
   }
 
@@ -551,5 +547,44 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
   public void onCancel() {
     // the user released their finger outside of any key... okay. I have nothing to do about
     // that.
+  }
+
+  /** Immutable snapshot of display configuration fields tracked for layout/cache invalidation. */
+  private static final class DisplayConfigurationSnapshot {
+    final int orientation;
+    final int densityDpi;
+    final int screenWidthDp;
+    final int screenHeightDp;
+    final int smallestScreenWidthDp;
+
+    DisplayConfigurationSnapshot(@NonNull Configuration config) {
+      this.orientation = config.orientation;
+      this.densityDpi = config.densityDpi;
+      this.screenWidthDp = config.screenWidthDp;
+      this.screenHeightDp = config.screenHeightDp;
+      this.smallestScreenWidthDp = config.smallestScreenWidthDp;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+      if (this == other) {
+        return true;
+      }
+      if (!(other instanceof DisplayConfigurationSnapshot)) {
+        return false;
+      }
+      final DisplayConfigurationSnapshot that = (DisplayConfigurationSnapshot) other;
+      return orientation == that.orientation
+          && densityDpi == that.densityDpi
+          && screenWidthDp == that.screenWidthDp
+          && screenHeightDp == that.screenHeightDp
+          && smallestScreenWidthDp == that.smallestScreenWidthDp;
+    }
+
+    @Override
+    public int hashCode() {
+      return Objects.hash(
+          orientation, densityDpi, screenWidthDp, screenHeightDp, smallestScreenWidthDp);
+    }
   }
 }
