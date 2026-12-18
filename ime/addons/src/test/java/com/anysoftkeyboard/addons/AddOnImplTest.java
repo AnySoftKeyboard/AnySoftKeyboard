@@ -267,6 +267,46 @@ public class AddOnImplTest {
     Assert.assertSame(secondChild, addOn.getPackageContext());
   }
 
+  @Test
+  public void testSetNewConfigurationSkipsRedundantContextCreationAndResetRestoresBase() {
+    final Context baseContext = Mockito.spy(getApplicationContext());
+    final Configuration baseConfig = baseContext.getResources().getConfiguration();
+
+    final Configuration overrideConfig = new Configuration(baseConfig);
+    overrideConfig.densityDpi = 480;
+    overrideConfig.screenWidthDp = 411;
+    overrideConfig.screenHeightDp = 914;
+    overrideConfig.smallestScreenWidthDp = 411;
+
+    final Context childContext =
+        Mockito.spy(getApplicationContext().createConfigurationContext(overrideConfig));
+    Mockito.doReturn(childContext).when(baseContext).createConfigurationContext(Mockito.any());
+
+    var addOn = new TestableAddOn(baseContext, baseContext, "id1", "name111", 8);
+
+    // Distinct Configuration equal to baseConfig must reuse baseContext without wrapping
+    addOn.setNewConfiguration(new Configuration(baseConfig));
+    Mockito.verify(baseContext, Mockito.never()).createConfigurationContext(Mockito.any());
+    Assert.assertSame(baseContext, addOn.getPackageContext());
+
+    // Override config creates child context once, repeating same override reuses it
+    addOn.setNewConfiguration(overrideConfig);
+    addOn.setNewConfiguration(new Configuration(overrideConfig));
+    Mockito.verify(baseContext, Mockito.times(1)).createConfigurationContext(Mockito.any());
+    Assert.assertSame(childContext, addOn.getPackageContext());
+
+    // Returning to a distinct Configuration equal to baseConfig restores baseContext
+    addOn.setNewConfiguration(new Configuration(baseConfig));
+    Mockito.verify(baseContext, Mockito.times(1)).createConfigurationContext(Mockito.any());
+    Assert.assertSame(baseContext, addOn.getPackageContext());
+
+    // resetConfiguration restores baseContext as well
+    addOn.setNewConfiguration(overrideConfig);
+    Assert.assertSame(childContext, addOn.getPackageContext());
+    addOn.resetConfiguration();
+    Assert.assertSame(baseContext, addOn.getPackageContext());
+  }
+
   private static class TestableAddOn extends AddOnImpl {
 
     TestableAddOn(

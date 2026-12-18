@@ -108,7 +108,7 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
                 && AddOnImpl.isValidDisplayMetrics(serviceMetrics)
             ? serviceConfig
             : getApplicationContext().getResources().getConfiguration();
-    ((AnyApplication) getApplication()).setNewConfigurationToAllAddOns(syncConfig);
+    ((AnyApplication) getApplication()).syncConfigurationToAllAddOns(syncConfig);
     mDisplayConfig = new DisplayConfigurationSnapshot(syncConfig);
     DisplayMetricsDiagnostics.logImeEvent(
         "IMS.onCreate", this, null, "mOrientation=" + mDisplayConfig.orientation);

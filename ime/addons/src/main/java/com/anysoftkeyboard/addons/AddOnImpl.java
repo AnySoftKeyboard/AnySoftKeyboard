@@ -192,6 +192,11 @@ public abstract class AddOnImpl implements AddOn {
         && displayMetrics.densityDpi > 0;
   }
 
+  public void resetConfiguration() {
+    mAskAppContext = mBaseAskAppContext;
+    mPackageContext.clear();
+  }
+
   public void setNewConfiguration(@NonNull Configuration newConfiguration) {
     if (!isValidConfiguration(newConfiguration)) {
       Logger.w(
@@ -204,7 +209,13 @@ public abstract class AddOnImpl implements AddOn {
           newConfiguration.densityDpi);
       return;
     }
-    mAskAppContext = mBaseAskAppContext.createConfigurationContext(newConfiguration);
+    final Configuration baseConfig = mBaseAskAppContext.getResources().getConfiguration();
+    if (newConfiguration != baseConfig && baseConfig.equals(newConfiguration)) {
+      mAskAppContext = mBaseAskAppContext;
+    } else if (mAskAppContext == mBaseAskAppContext
+        || !mAskAppContext.getResources().getConfiguration().equals(newConfiguration)) {
+      mAskAppContext = mBaseAskAppContext.createConfigurationContext(newConfiguration);
+    }
     mPackageContext.clear();
   }
 

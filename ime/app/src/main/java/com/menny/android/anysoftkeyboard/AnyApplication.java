@@ -301,27 +301,53 @@ public class AnyApplication extends Application {
   }
 
   public void setNewConfigurationToAllAddOns(@NonNull Configuration newConfiguration) {
-    if (!AddOnImpl.isValidConfiguration(newConfiguration)) {
+    updateAllAddOnsConfiguration(newConfiguration, false);
+  }
+
+  /**
+   * Synchronizes all add-on factories to {@code currentConfiguration} when needed (for example,
+   * when a new {@link android.inputmethodservice.InputMethodService} binds after a prior service
+   * ran on a different display).
+   */
+  public void syncConfigurationToAllAddOns(@NonNull Configuration currentConfiguration) {
+    updateAllAddOnsConfiguration(currentConfiguration, true);
+  }
+
+  private void updateAllAddOnsConfiguration(
+      @NonNull Configuration configuration, boolean onlyIfNeeded) {
+    if (!AddOnImpl.isValidConfiguration(configuration)) {
       Logger.w(
           TAG,
           "Ignoring degenerate configuration for add-ons: w=%d h=%d sw=%d dpi=%d",
-          newConfiguration.screenWidthDp,
-          newConfiguration.screenHeightDp,
-          newConfiguration.smallestScreenWidthDp,
-          newConfiguration.densityDpi);
+          configuration.screenWidthDp,
+          configuration.screenHeightDp,
+          configuration.smallestScreenWidthDp,
+          configuration.densityDpi);
       return;
     }
     // this may affect how add-ons are behaving
     // we'll need to recreate their Context (at the least)
-    AddOnsFactory.onConfigurationChanged(
-        newConfiguration,
-        mTopRowFactory,
-        mBottomRowFactory,
-        mExtensionKeyboardFactory,
-        mExternalDictionaryFactory,
-        mKeyboardFactory,
-        mKeyboardThemeFactory,
-        mQuickTextKeyFactory);
+    if (onlyIfNeeded) {
+      AddOnsFactory.syncConfiguration(
+          configuration,
+          mTopRowFactory,
+          mBottomRowFactory,
+          mExtensionKeyboardFactory,
+          mExternalDictionaryFactory,
+          mKeyboardFactory,
+          mKeyboardThemeFactory,
+          mQuickTextKeyFactory);
+    } else {
+      AddOnsFactory.onConfigurationChanged(
+          configuration,
+          mTopRowFactory,
+          mBottomRowFactory,
+          mExtensionKeyboardFactory,
+          mExternalDictionaryFactory,
+          mKeyboardFactory,
+          mKeyboardThemeFactory,
+          mQuickTextKeyFactory);
+    }
   }
 
   @Override

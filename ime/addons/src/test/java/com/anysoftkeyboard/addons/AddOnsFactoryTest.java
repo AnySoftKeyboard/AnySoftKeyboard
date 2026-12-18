@@ -328,6 +328,39 @@ public class AddOnsFactoryTest {
   }
 
   @Test
+  public void testSyncConfigurationNoOpsWhenUnchangedAndResetsAfterOverride() {
+    TestableSingleAddOnsFactory factory = new TestableSingleAddOnsFactory();
+    final AddOn visibleAddOn = factory.getEnabledAddOn();
+    final Context basePackageContext = visibleAddOn.getPackageContext();
+    final Configuration baseConfig =
+        new Configuration(getApplicationContext().getResources().getConfiguration());
+
+    // Initial sync with matching baseConfig must keep the original base context
+    AddOnsFactory.syncConfiguration(baseConfig, factory);
+    Assert.assertSame(basePackageContext, visibleAddOn.getPackageContext());
+
+    // Apply an override configuration (e.g. secondary display)
+    final Configuration secondaryConfig = new Configuration(baseConfig);
+    secondaryConfig.densityDpi = 480;
+    secondaryConfig.screenWidthDp = 411;
+    secondaryConfig.screenHeightDp = 914;
+    secondaryConfig.smallestScreenWidthDp = 411;
+    AddOnsFactory.syncConfiguration(secondaryConfig, factory);
+    Assert.assertNotSame(basePackageContext, visibleAddOn.getPackageContext());
+    Assert.assertEquals(
+        480, visibleAddOn.getPackageContext().getResources().getConfiguration().densityDpi);
+
+    // Repeating same override is a no-op
+    final Context overriddenContext = visibleAddOn.getPackageContext();
+    AddOnsFactory.syncConfiguration(new Configuration(secondaryConfig), factory);
+    Assert.assertSame(overriddenContext, visibleAddOn.getPackageContext());
+
+    // Syncing back to baseConfig restores basePackageContext
+    AddOnsFactory.syncConfiguration(baseConfig, factory);
+    Assert.assertSame(basePackageContext, visibleAddOn.getPackageContext());
+  }
+
+  @Test
   public void testFindsOtherInputMethodPackages() {
     final Context context = getApplicationContext();
     Assert.assertTrue(AddOnsFactory.getOtherInputMethodPackages(context).isEmpty());

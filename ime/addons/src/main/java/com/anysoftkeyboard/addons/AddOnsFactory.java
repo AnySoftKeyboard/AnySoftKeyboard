@@ -161,6 +161,20 @@ public abstract class AddOnsFactory<E extends AddOn> {
 
   public static void onConfigurationChanged(
       @NonNull Configuration newConfig, AddOnsFactory<?>... factories) {
+    updateFactoriesConfiguration(newConfig, false, factories);
+  }
+
+  /**
+   * Synchronizes all factories to {@code currentConfig} when a prior override exists or when the
+   * target configuration differs from the factory's base context configuration.
+   */
+  public static void syncConfiguration(
+      @NonNull Configuration currentConfig, AddOnsFactory<?>... factories) {
+    updateFactoriesConfiguration(currentConfig, true, factories);
+  }
+
+  private static void updateFactoriesConfiguration(
+      @NonNull Configuration newConfig, boolean onlyIfNeeded, AddOnsFactory<?>... factories) {
     if (!AddOnImpl.isValidConfiguration(newConfig)) {
       Logger.w(
           "AddOnsFactory",
@@ -173,9 +187,34 @@ public abstract class AddOnsFactory<E extends AddOn> {
     }
     for (AddOnsFactory<?> factory : factories) {
       if (factory != null) {
-        factory.applyConfiguration(newConfig);
+        if (onlyIfNeeded) {
+          factory.syncConfigurationIfNeeded(newConfig);
+        } else {
+          factory.applyConfiguration(newConfig);
+        }
       }
     }
+  }
+
+  private synchronized void syncConfigurationIfNeeded(@NonNull Configuration currentConfig) {
+    final boolean matchesBaseConfig =
+        mContext.getResources().getConfiguration().equals(currentConfig);
+    if (mLastConfiguration == null && matchesBaseConfig) {
+      return;
+    }
+    if (mLastConfiguration != null && mLastConfiguration.equals(currentConfig)) {
+      return;
+    }
+    if (matchesBaseConfig) {
+      mLastConfiguration = null;
+      for (AddOn addOn : mAddOnsById.values()) {
+        if (addOn instanceof AddOnImpl) {
+          ((AddOnImpl) addOn).resetConfiguration();
+        }
+      }
+      return;
+    }
+    applyConfiguration(currentConfig);
   }
 
   private synchronized void applyConfiguration(@NonNull Configuration newConfig) {
