@@ -270,7 +270,8 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
     mDisplayConfig = nextConfig;
     if (nextConfig.orientation != previousConfig.orientation) {
       onOrientationChanged(previousConfig.orientation, nextConfig.orientation);
-    } else if (!nextConfig.equals(previousConfig)) {
+    }
+    if (!nextConfig.hasSameSizeOrDensity(previousConfig)) {
       onDisplaySizeOrDensityChanged();
     }
     DisplayMetricsDiagnostics.logImeEvent(
@@ -565,6 +566,13 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
       this.smallestScreenWidthDp = config.smallestScreenWidthDp;
     }
 
+    boolean hasSameSizeOrDensity(@NonNull DisplayConfigurationSnapshot other) {
+      return densityDpi == other.densityDpi
+          && screenWidthDp == other.screenWidthDp
+          && screenHeightDp == other.screenHeightDp
+          && smallestScreenWidthDp == other.smallestScreenWidthDp;
+    }
+
     @Override
     public boolean equals(Object other) {
       if (this == other) {
@@ -574,11 +582,7 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
         return false;
       }
       final DisplayConfigurationSnapshot that = (DisplayConfigurationSnapshot) other;
-      return orientation == that.orientation
-          && densityDpi == that.densityDpi
-          && screenWidthDp == that.screenWidthDp
-          && screenHeightDp == that.screenHeightDp
-          && smallestScreenWidthDp == that.smallestScreenWidthDp;
+      return orientation == that.orientation && hasSameSizeOrDensity(that);
     }
 
     @Override

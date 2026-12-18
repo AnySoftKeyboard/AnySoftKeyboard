@@ -210,6 +210,8 @@ public abstract class AddOnImpl implements AddOn {
       return;
     }
     final Configuration baseConfig = mBaseAskAppContext.getResources().getConfiguration();
+    // Keep identity guard (newConfiguration != baseConfig) so callers/tests that mutate
+    // baseContext's Configuration in place still produce an updated override context.
     if (newConfiguration != baseConfig && baseConfig.equals(newConfiguration)) {
       mAskAppContext = mBaseAskAppContext;
     } else if (mAskAppContext == mBaseAskAppContext

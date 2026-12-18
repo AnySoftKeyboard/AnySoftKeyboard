@@ -327,26 +327,19 @@ public class AnyApplication extends Application {
     }
     // this may affect how add-ons are behaving
     // we'll need to recreate their Context (at the least)
+    final AddOnsFactory<?>[] factories = {
+      mTopRowFactory,
+      mBottomRowFactory,
+      mExtensionKeyboardFactory,
+      mExternalDictionaryFactory,
+      mKeyboardFactory,
+      mKeyboardThemeFactory,
+      mQuickTextKeyFactory
+    };
     if (onlyIfNeeded) {
-      AddOnsFactory.syncConfiguration(
-          configuration,
-          mTopRowFactory,
-          mBottomRowFactory,
-          mExtensionKeyboardFactory,
-          mExternalDictionaryFactory,
-          mKeyboardFactory,
-          mKeyboardThemeFactory,
-          mQuickTextKeyFactory);
+      AddOnsFactory.syncConfiguration(configuration, factories);
     } else {
-      AddOnsFactory.onConfigurationChanged(
-          configuration,
-          mTopRowFactory,
-          mBottomRowFactory,
-          mExtensionKeyboardFactory,
-          mExternalDictionaryFactory,
-          mKeyboardFactory,
-          mKeyboardThemeFactory,
-          mQuickTextKeyFactory);
+      AddOnsFactory.onConfigurationChanged(configuration, factories);
     }
   }
 

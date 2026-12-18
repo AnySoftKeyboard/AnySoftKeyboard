@@ -242,6 +242,20 @@ public class AnySoftKeyboardAndroidAutoRegressionTest extends AnySoftKeyboardBas
     mAnySoftKeyboardUnderTest.getKeyboardSwitcherForTests().verifyKeyboardsFlushed();
   }
 
+  @Test
+  public void testSimultaneousOrientationAndDensityChangeReappliesThemeAndFlushesKeyboards() {
+    Mockito.reset(mAnySoftKeyboardUnderTest.getInputView());
+    mAnySoftKeyboardUnderTest.getKeyboardSwitcherForTests().verifyKeyboardsFlushed();
+
+    final Resources svcRes = mAnySoftKeyboardUnderTest.getResources();
+    applyDisplayConfig(svcRes, 2340, 1080, 2.0f, 320, 1170, 540);
+    mAnySoftKeyboardUnderTest.onConfigurationChanged(svcRes.getConfiguration());
+
+    mAnySoftKeyboardUnderTest.getKeyboardSwitcherForTests().verifyKeyboardsFlushed();
+    Mockito.verify(mAnySoftKeyboardUnderTest.getInputView(), Mockito.atLeastOnce())
+        .setKeyboardTheme(Mockito.any());
+  }
+
   public static class DegenerateServiceResourcesTestableIme extends TestableAnySoftKeyboard {
     private Resources mDegenerateResources;
 
