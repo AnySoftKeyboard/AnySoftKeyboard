@@ -176,6 +176,137 @@ public class AddOnImplTest {
     Assert.assertNull(addOnRemote.getPackageContext());
   }
 
+  @Test
+  public void testSetNewConfigurationRejectsDegenerateConfigurationsAndAllowsPartialUndefined() {
+    var addOn = new TestableAddOn("id1", "name111", 8);
+
+    final Configuration validConfig =
+        new Configuration(getApplicationContext().getResources().getConfiguration());
+    validConfig.orientation = Configuration.ORIENTATION_LANDSCAPE;
+    validConfig.densityDpi = 480;
+    validConfig.screenWidthDp = 411;
+    validConfig.screenHeightDp = 914;
+    validConfig.smallestScreenWidthDp = 411;
+    addOn.setNewConfiguration(validConfig);
+
+    Assert.assertEquals(
+        480, addOn.getPackageContext().getResources().getConfiguration().densityDpi);
+    Assert.assertEquals(
+        411, addOn.getPackageContext().getResources().getConfiguration().screenWidthDp);
+
+    // Exact Android 17 teardown configuration: 1x1 @ 160 dpi
+    final Configuration teardownConfig = new Configuration(validConfig);
+    teardownConfig.orientation = Configuration.ORIENTATION_PORTRAIT;
+    teardownConfig.densityDpi = 160;
+    teardownConfig.screenWidthDp = 1;
+    teardownConfig.screenHeightDp = 1;
+    teardownConfig.smallestScreenWidthDp = 1;
+    addOn.setNewConfiguration(teardownConfig);
+
+    // Must remain on validConfig
+    Assert.assertEquals(
+        480, addOn.getPackageContext().getResources().getConfiguration().densityDpi);
+    Assert.assertEquals(
+        411, addOn.getPackageContext().getResources().getConfiguration().screenWidthDp);
+    Assert.assertEquals(
+        914, addOn.getPackageContext().getResources().getConfiguration().screenHeightDp);
+
+    // Single degenerate bound must also be rejected
+    final Configuration badHeight = new Configuration(validConfig);
+    badHeight.screenHeightDp = 1;
+    badHeight.densityDpi = 160;
+    addOn.setNewConfiguration(badHeight);
+    Assert.assertEquals(
+        480, addOn.getPackageContext().getResources().getConfiguration().densityDpi);
+
+    // Legitimate partial configuration with UNDEFINED (0) bounds must still be accepted
+    final Configuration partialNightModeConfig = new Configuration();
+    partialNightModeConfig.orientation = Configuration.ORIENTATION_PORTRAIT;
+    partialNightModeConfig.uiMode = Configuration.UI_MODE_NIGHT_YES;
+    addOn.setNewConfiguration(partialNightModeConfig);
+    Assert.assertEquals(
+        Configuration.ORIENTATION_PORTRAIT,
+        addOn.getPackageContext().getResources().getConfiguration().orientation);
+  }
+
+  @Test
+  public void testSetNewConfigurationDerivesFromImmutableBaseContext() {
+    final Context baseContext = Mockito.spy(getApplicationContext());
+    final Configuration baseConfig =
+        new Configuration(baseContext.getResources().getConfiguration());
+    baseConfig.densityDpi = 480;
+    baseConfig.screenWidthDp = 411;
+    baseConfig.screenHeightDp = 914;
+    baseConfig.smallestScreenWidthDp = 411;
+
+    final Context firstChild =
+        Mockito.spy(getApplicationContext().createConfigurationContext(baseConfig));
+    final Context secondChild =
+        Mockito.spy(getApplicationContext().createConfigurationContext(baseConfig));
+    Mockito.doReturn(firstChild, secondChild)
+        .when(baseContext)
+        .createConfigurationContext(Mockito.any());
+
+    var addOn = new TestableAddOn(baseContext, baseContext, "id1", "name111", 8);
+
+    final Configuration secondaryDisplayConfig = new Configuration(baseConfig);
+    secondaryDisplayConfig.densityDpi = 160;
+    secondaryDisplayConfig.screenWidthDp = 800;
+    secondaryDisplayConfig.screenHeightDp = 480;
+    secondaryDisplayConfig.smallestScreenWidthDp = 480;
+    addOn.setNewConfiguration(secondaryDisplayConfig);
+    Assert.assertSame(firstChild, addOn.getPackageContext());
+
+    // Second call must derive from baseContext again rather than chaining on firstChild
+    final Configuration restoredConfig = new Configuration(baseConfig);
+    restoredConfig.orientation = Configuration.ORIENTATION_LANDSCAPE;
+    addOn.setNewConfiguration(restoredConfig);
+
+    Mockito.verify(baseContext, Mockito.times(2)).createConfigurationContext(Mockito.any());
+    Mockito.verify(firstChild, Mockito.never()).createConfigurationContext(Mockito.any());
+    Assert.assertSame(secondChild, addOn.getPackageContext());
+  }
+
+  @Test
+  public void testSetNewConfigurationSkipsRedundantContextCreationAndResetRestoresBase() {
+    final Context baseContext = Mockito.spy(getApplicationContext());
+    final Configuration baseConfig = baseContext.getResources().getConfiguration();
+
+    final Configuration overrideConfig = new Configuration(baseConfig);
+    overrideConfig.densityDpi = 480;
+    overrideConfig.screenWidthDp = 411;
+    overrideConfig.screenHeightDp = 914;
+    overrideConfig.smallestScreenWidthDp = 411;
+
+    final Context childContext =
+        Mockito.spy(getApplicationContext().createConfigurationContext(overrideConfig));
+    Mockito.doReturn(childContext).when(baseContext).createConfigurationContext(Mockito.any());
+
+    var addOn = new TestableAddOn(baseContext, baseContext, "id1", "name111", 8);
+
+    // Distinct Configuration equal to baseConfig must reuse baseContext without wrapping
+    addOn.setNewConfiguration(new Configuration(baseConfig));
+    Mockito.verify(baseContext, Mockito.never()).createConfigurationContext(Mockito.any());
+    Assert.assertSame(baseContext, addOn.getPackageContext());
+
+    // Override config creates child context once, repeating same override reuses it
+    addOn.setNewConfiguration(overrideConfig);
+    addOn.setNewConfiguration(new Configuration(overrideConfig));
+    Mockito.verify(baseContext, Mockito.times(1)).createConfigurationContext(Mockito.any());
+    Assert.assertSame(childContext, addOn.getPackageContext());
+
+    // Returning to a distinct Configuration equal to baseConfig restores baseContext
+    addOn.setNewConfiguration(new Configuration(baseConfig));
+    Mockito.verify(baseContext, Mockito.times(1)).createConfigurationContext(Mockito.any());
+    Assert.assertSame(baseContext, addOn.getPackageContext());
+
+    // resetConfiguration restores baseContext as well
+    addOn.setNewConfiguration(overrideConfig);
+    Assert.assertSame(childContext, addOn.getPackageContext());
+    addOn.resetConfiguration();
+    Assert.assertSame(baseContext, addOn.getPackageContext());
+  }
+
   private static class TestableAddOn extends AddOnImpl {
 
     TestableAddOn(

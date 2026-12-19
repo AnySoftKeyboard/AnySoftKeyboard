@@ -134,10 +134,7 @@ public class CandidateView extends View implements ThemeableChild {
     final int[] remoteStyleableArray =
         remoteAttrs.getRemoteStyleableArrayFromLocal(
             com.anysoftkeyboard.api.R.styleable.AnyKeyboardViewTheme);
-    TypedArray a =
-        theme
-            .getPackageContext()
-            .obtainStyledAttributes(theme.getThemeResId(), remoteStyleableArray);
+    final Context themeContext = AnyKeyboardViewBase.resolveThemeContext(context, theme);
     mThemeOverlayCombiner.setThemeTextColor(
         new ColorStateList(
             new int[][] {{0}},
@@ -155,52 +152,57 @@ public class CandidateView extends View implements ThemeableChild {
     float fontSizePixel =
         context.getResources().getDimensionPixelSize(R.dimen.candidate_font_height);
 
-    final int resolvedAttrsCount = a.getIndexCount();
-    for (int attrIndex = 0; attrIndex < resolvedAttrsCount; attrIndex++) {
-      final int remoteIndex = a.getIndex(attrIndex);
-      try {
-        final int localAttrId = remoteAttrs.getLocalAttrId(remoteStyleableArray[remoteIndex]);
-        if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionNormalTextColor) {
-          mThemeOverlayCombiner.setThemeNameTextColor(
-              a.getColor(remoteIndex, ContextCompat.getColor(context, R.color.candidate_normal)));
-        } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionRecommendedTextColor) {
-          mThemeOverlayCombiner.setThemeTextColor(
-              new ColorStateList(
-                  new int[][] {{0}},
-                  new int[] {
-                    a.getColor(
-                        remoteIndex, ContextCompat.getColor(context, R.color.candidate_recommended))
-                  }));
-        } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionOthersTextColor) {
-          mThemeOverlayCombiner.setThemeHintTextColor(
-              a.getColor(remoteIndex, ContextCompat.getColor(context, R.color.candidate_other)));
-        } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionDividerImage) {
-          mDivider = a.getDrawable(remoteIndex);
-        } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionCloseImage) {
-          mCloseDrawable = a.getDrawable(remoteIndex);
-        } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionTextSize) {
-          fontSizePixel = a.getDimension(remoteIndex, fontSizePixel);
-        } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionWordXGap) {
-          mHorizontalGap = a.getDimension(remoteIndex, mHorizontalGap);
-        } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionBackgroundImage) {
-          final Drawable stripImage = a.getDrawable(remoteIndex);
-          if (stripImage != null) {
-            setBackgroundColor(Color.TRANSPARENT);
-            mThemeOverlayCombiner.setThemeKeyboardBackground(stripImage);
-            setBackgroundDrawable(
-                mThemeOverlayCombiner.getThemeResources().getKeyboardBackground());
+    if (themeContext != null) {
+      TypedArray a =
+          themeContext.obtainStyledAttributes(theme.getThemeResId(), remoteStyleableArray);
+      final int resolvedAttrsCount = a.getIndexCount();
+      for (int attrIndex = 0; attrIndex < resolvedAttrsCount; attrIndex++) {
+        final int remoteIndex = a.getIndex(attrIndex);
+        try {
+          final int localAttrId = remoteAttrs.getLocalAttrId(remoteStyleableArray[remoteIndex]);
+          if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionNormalTextColor) {
+            mThemeOverlayCombiner.setThemeNameTextColor(
+                a.getColor(remoteIndex, ContextCompat.getColor(context, R.color.candidate_normal)));
+          } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionRecommendedTextColor) {
+            mThemeOverlayCombiner.setThemeTextColor(
+                new ColorStateList(
+                    new int[][] {{0}},
+                    new int[] {
+                      a.getColor(
+                          remoteIndex,
+                          ContextCompat.getColor(context, R.color.candidate_recommended))
+                    }));
+          } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionOthersTextColor) {
+            mThemeOverlayCombiner.setThemeHintTextColor(
+                a.getColor(remoteIndex, ContextCompat.getColor(context, R.color.candidate_other)));
+          } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionDividerImage) {
+            mDivider = a.getDrawable(remoteIndex);
+          } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionCloseImage) {
+            mCloseDrawable = a.getDrawable(remoteIndex);
+          } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionTextSize) {
+            fontSizePixel = a.getDimension(remoteIndex, fontSizePixel);
+          } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionWordXGap) {
+            mHorizontalGap = a.getDimension(remoteIndex, mHorizontalGap);
+          } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionBackgroundImage) {
+            final Drawable stripImage = a.getDrawable(remoteIndex);
+            if (stripImage != null) {
+              setBackgroundColor(Color.TRANSPARENT);
+              mThemeOverlayCombiner.setThemeKeyboardBackground(stripImage);
+              setBackgroundDrawable(
+                  mThemeOverlayCombiner.getThemeResources().getKeyboardBackground());
+            }
+          } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionSelectionHighlight) {
+            mSelectionHighlight = a.getDrawable(remoteIndex);
+          } else if (localAttrId == com.anysoftkeyboard.api.R.attr.backgroundDimAmount) {
+            mBackgroundDimAmount =
+                a.getFloat(remoteIndex, AnyKeyboardViewBase.DEFAULT_BACKGROUND_DIM_AMOUNT);
           }
-        } else if (localAttrId == com.anysoftkeyboard.api.R.attr.suggestionSelectionHighlight) {
-          mSelectionHighlight = a.getDrawable(remoteIndex);
-        } else if (localAttrId == com.anysoftkeyboard.api.R.attr.backgroundDimAmount) {
-          mBackgroundDimAmount =
-              a.getFloat(remoteIndex, AnyKeyboardViewBase.DEFAULT_BACKGROUND_DIM_AMOUNT);
+        } catch (Exception e) {
+          Logger.w(TAG, "Got an exception while reading theme data", e);
         }
-      } catch (Exception e) {
-        Logger.w(TAG, "Got an exception while reading theme data", e);
       }
+      a.recycle();
     }
-    a.recycle();
 
     if (mDivider == null) {
       mDivider = ContextCompat.getDrawable(context, R.drawable.dark_suggestions_divider);
