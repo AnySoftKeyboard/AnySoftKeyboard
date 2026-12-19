@@ -20,6 +20,7 @@ import android.content.Context;
 import android.content.pm.PackageManager.NameNotFoundException;
 import android.content.res.Configuration;
 import android.text.TextUtils;
+import android.util.DisplayMetrics;
 import android.util.SparseIntArray;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -37,6 +38,7 @@ public abstract class AddOnImpl implements AddOn {
   private final CharSequence mDescription;
   private final String mPackageName;
   private final boolean mIsLocalAddOn;
+  @NonNull private final Context mBaseAskAppContext;
   private Context mAskAppContext;
   private WeakReference<Context> mPackageContext;
   private final int mSortIndex;
@@ -54,6 +56,7 @@ public abstract class AddOnImpl implements AddOn {
       boolean hidden,
       int sortIndex) {
     mId = id.toString();
+    mBaseAskAppContext = askContext;
     mAskAppContext = askContext;
     mApiVersion = apiVersion;
     mName = name.toString();
@@ -99,7 +102,7 @@ public abstract class AddOnImpl implements AddOn {
     if (c == null) {
       try {
         c =
-            mAskAppContext
+            mBaseAskAppContext
                 .createPackageContext(mPackageName, Context.CONTEXT_IGNORE_SECURITY)
                 .createConfigurationContext(mAskAppContext.getResources().getConfiguration());
         mPackageContext = new WeakReference<>(c);
@@ -150,8 +153,71 @@ public abstract class AddOnImpl implements AddOn {
     return mAddOnResourceMapping;
   }
 
+  /**
+   * Returns true if {@code configuration} has usable screen bounds and density (treating Android's
+   * {@code *_UNDEFINED} sentinel values as valid partial overrides while rejecting degenerate
+   * teardown bounds such as {@code 1x1}).
+   */
+  public static boolean isValidConfiguration(@Nullable Configuration configuration) {
+    if (configuration == null) {
+      return false;
+    }
+    if (configuration.screenWidthDp != Configuration.SCREEN_WIDTH_DP_UNDEFINED
+        && configuration.screenWidthDp <= 1) {
+      return false;
+    }
+    if (configuration.screenHeightDp != Configuration.SCREEN_HEIGHT_DP_UNDEFINED
+        && configuration.screenHeightDp <= 1) {
+      return false;
+    }
+    if (configuration.smallestScreenWidthDp != Configuration.SMALLEST_SCREEN_WIDTH_DP_UNDEFINED
+        && configuration.smallestScreenWidthDp <= 1) {
+      return false;
+    }
+    if (configuration.densityDpi != Configuration.DENSITY_DPI_UNDEFINED
+        && configuration.densityDpi <= 0) {
+      return false;
+    }
+    return true;
+  }
+
+  /** Returns true if {@code displayMetrics} has non-degenerate pixel dimensions and density. */
+  public static boolean isValidDisplayMetrics(@Nullable DisplayMetrics displayMetrics) {
+    if (displayMetrics == null) {
+      return false;
+    }
+    return displayMetrics.widthPixels > 1
+        && displayMetrics.heightPixels > 1
+        && displayMetrics.density > 0f
+        && displayMetrics.densityDpi > 0;
+  }
+
+  public void resetConfiguration() {
+    mAskAppContext = mBaseAskAppContext;
+    mPackageContext.clear();
+  }
+
   public void setNewConfiguration(@NonNull Configuration newConfiguration) {
-    mAskAppContext = mAskAppContext.createConfigurationContext(newConfiguration);
+    if (!isValidConfiguration(newConfiguration)) {
+      Logger.w(
+          TAG,
+          "Ignoring degenerate configuration for addon %s: w=%d h=%d sw=%d dpi=%d",
+          mId,
+          newConfiguration.screenWidthDp,
+          newConfiguration.screenHeightDp,
+          newConfiguration.smallestScreenWidthDp,
+          newConfiguration.densityDpi);
+      return;
+    }
+    final Configuration baseConfig = mBaseAskAppContext.getResources().getConfiguration();
+    // Keep identity guard (newConfiguration != baseConfig) so callers/tests that mutate
+    // baseContext's Configuration in place still produce an updated override context.
+    if (newConfiguration != baseConfig && baseConfig.equals(newConfiguration)) {
+      mAskAppContext = mBaseAskAppContext;
+    } else if (mAskAppContext == mBaseAskAppContext
+        || !mAskAppContext.getResources().getConfiguration().equals(newConfiguration)) {
+      mAskAppContext = mBaseAskAppContext.createConfigurationContext(newConfiguration);
+    }
     mPackageContext.clear();
   }
 

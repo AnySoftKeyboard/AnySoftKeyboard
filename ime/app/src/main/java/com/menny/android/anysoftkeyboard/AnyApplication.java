@@ -33,6 +33,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.util.Pair;
+import com.anysoftkeyboard.addons.AddOnImpl;
 import com.anysoftkeyboard.addons.AddOnsFactory;
 import com.anysoftkeyboard.android.NightMode;
 import com.anysoftkeyboard.base.utils.Logger;
@@ -45,6 +46,7 @@ import com.anysoftkeyboard.devicespecific.DeviceSpecificV26;
 import com.anysoftkeyboard.devicespecific.DeviceSpecificV28;
 import com.anysoftkeyboard.devicespecific.DeviceSpecificV29;
 import com.anysoftkeyboard.dictionaries.ExternalDictionaryFactory;
+import com.anysoftkeyboard.ime.DisplayMetricsDiagnostics;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtensionFactory;
 import com.anysoftkeyboard.keyboards.KeyboardFactory;
@@ -241,6 +243,7 @@ public class AnyApplication extends Application {
 
     mPublicNotices = new ArrayList<>(EasterEggs.create());
     mPublicNotices.addAll(Notices.create(this));
+    DisplayMetricsDiagnostics.logAppEvent("AnyApplication.onCreate", this, null);
   }
 
   @VisibleForTesting
@@ -298,17 +301,46 @@ public class AnyApplication extends Application {
   }
 
   public void setNewConfigurationToAllAddOns(@NonNull Configuration newConfiguration) {
+    updateAllAddOnsConfiguration(newConfiguration, false);
+  }
+
+  /**
+   * Synchronizes all add-on factories to {@code currentConfiguration} when needed (for example,
+   * when a new {@link android.inputmethodservice.InputMethodService} binds after a prior service
+   * ran on a different display).
+   */
+  public void syncConfigurationToAllAddOns(@NonNull Configuration currentConfiguration) {
+    updateAllAddOnsConfiguration(currentConfiguration, true);
+  }
+
+  private void updateAllAddOnsConfiguration(
+      @NonNull Configuration configuration, boolean onlyIfNeeded) {
+    if (!AddOnImpl.isValidConfiguration(configuration)) {
+      Logger.w(
+          TAG,
+          "Ignoring degenerate configuration for add-ons: w=%d h=%d sw=%d dpi=%d",
+          configuration.screenWidthDp,
+          configuration.screenHeightDp,
+          configuration.smallestScreenWidthDp,
+          configuration.densityDpi);
+      return;
+    }
     // this may affect how add-ons are behaving
     // we'll need to recreate their Context (at the least)
-    AddOnsFactory.onConfigurationChanged(
-        newConfiguration,
-        mTopRowFactory,
-        mBottomRowFactory,
-        mExtensionKeyboardFactory,
-        mExternalDictionaryFactory,
-        mKeyboardFactory,
-        mKeyboardThemeFactory,
-        mQuickTextKeyFactory);
+    final AddOnsFactory<?>[] factories = {
+      mTopRowFactory,
+      mBottomRowFactory,
+      mExtensionKeyboardFactory,
+      mExternalDictionaryFactory,
+      mKeyboardFactory,
+      mKeyboardThemeFactory,
+      mQuickTextKeyFactory
+    };
+    if (onlyIfNeeded) {
+      AddOnsFactory.syncConfiguration(configuration, factories);
+    } else {
+      AddOnsFactory.onConfigurationChanged(configuration, factories);
+    }
   }
 
   @Override
@@ -317,6 +349,7 @@ public class AnyApplication extends Application {
     mNightModeSubject.onNext(
         (newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
     setNewConfigurationToAllAddOns(newConfig);
+    DisplayMetricsDiagnostics.logAppEvent("AnyApplication.onConfigurationChanged", this, newConfig);
   }
 
   @Override

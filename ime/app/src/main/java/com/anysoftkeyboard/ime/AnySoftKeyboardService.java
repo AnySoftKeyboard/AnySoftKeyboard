@@ -24,6 +24,8 @@ public abstract class AnySoftKeyboardService extends AnySoftKeyboardBase {
     public void attachToken(IBinder token) {
       super.attachToken(token);
       mImeToken = token;
+      DisplayMetricsDiagnostics.logImeEvent(
+          "IMS.attachToken", AnySoftKeyboardService.this, null, "token=" + token);
     }
   }
 }

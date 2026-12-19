@@ -203,14 +203,17 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
 
     mExtensionKeyboardYDismissPoint = getThemedKeyboardDimens().getNormalKeyHeight();
 
-    mGestureDrawingHelper =
-        GestureTypingPathDrawHelper.create(
-            this::invalidate,
-            GestureTrailTheme.fromThemeResource(
-                getContext(),
-                theme.getPackageContext(),
-                theme.getResourceMapping(),
-                theme.getGestureTrailThemeResId()));
+    final Context themeContext = resolveThemeContext(theme);
+    if (themeContext != null) {
+      mGestureDrawingHelper =
+          GestureTypingPathDrawHelper.create(
+              this::invalidate,
+              GestureTrailTheme.fromThemeResource(
+                  getContext(),
+                  themeContext,
+                  theme.getResourceMapping(),
+                  theme.getGestureTrailThemeResId()));
+    }
   }
 
   @Override

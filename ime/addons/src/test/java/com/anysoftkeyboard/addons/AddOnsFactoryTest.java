@@ -272,6 +272,95 @@ public class AddOnsFactoryTest {
   }
 
   @Test
+  public void testSetNewConfigurationUpdatesHiddenAddOnsToo() {
+    TestableSingleAddOnsFactory factory = new TestableSingleAddOnsFactory();
+    final String hiddenId = "2774f99e-fb4a-49fa-b8d0-4083f762253c";
+    final AddOn visibleAddOn = factory.getEnabledAddOn();
+    final AddOn hiddenAddOn = factory.getAddOnById(hiddenId);
+    Assert.assertNotNull(hiddenAddOn);
+
+    final Configuration newConfig =
+        new Configuration(getApplicationContext().getResources().getConfiguration());
+    newConfig.orientation = Configuration.ORIENTATION_LANDSCAPE;
+    newConfig.densityDpi = 480;
+    newConfig.screenWidthDp = 411;
+    newConfig.screenHeightDp = 914;
+    newConfig.smallestScreenWidthDp = 411;
+
+    AddOnsFactory.onConfigurationChanged(newConfig, factory);
+
+    Assert.assertEquals(
+        480, visibleAddOn.getPackageContext().getResources().getConfiguration().densityDpi);
+    Assert.assertEquals(
+        480, hiddenAddOn.getPackageContext().getResources().getConfiguration().densityDpi);
+    Assert.assertEquals(
+        Configuration.ORIENTATION_LANDSCAPE,
+        hiddenAddOn.getPackageContext().getResources().getConfiguration().orientation);
+  }
+
+  @Test
+  public void testOnConfigurationChangedIgnoresDegenerateConfiguration() {
+    TestableSingleAddOnsFactory factory = new TestableSingleAddOnsFactory();
+    final String hiddenId = "2774f99e-fb4a-49fa-b8d0-4083f762253c";
+    final AddOn visibleAddOn = factory.getEnabledAddOn();
+    final AddOn hiddenAddOn = factory.getAddOnById(hiddenId);
+    Assert.assertNotNull(hiddenAddOn);
+
+    final Configuration healthyConfig =
+        new Configuration(getApplicationContext().getResources().getConfiguration());
+    healthyConfig.densityDpi = 480;
+    healthyConfig.screenWidthDp = 411;
+    healthyConfig.screenHeightDp = 914;
+    healthyConfig.smallestScreenWidthDp = 411;
+    AddOnsFactory.onConfigurationChanged(healthyConfig, factory);
+
+    final Configuration teardownConfig = new Configuration(healthyConfig);
+    teardownConfig.densityDpi = 160;
+    teardownConfig.screenWidthDp = 1;
+    teardownConfig.screenHeightDp = 1;
+    teardownConfig.smallestScreenWidthDp = 1;
+    AddOnsFactory.onConfigurationChanged(teardownConfig, factory);
+
+    Assert.assertEquals(
+        480, visibleAddOn.getPackageContext().getResources().getConfiguration().densityDpi);
+    Assert.assertEquals(
+        480, hiddenAddOn.getPackageContext().getResources().getConfiguration().densityDpi);
+  }
+
+  @Test
+  public void testSyncConfigurationNoOpsWhenUnchangedAndResetsAfterOverride() {
+    TestableSingleAddOnsFactory factory = new TestableSingleAddOnsFactory();
+    final AddOn visibleAddOn = factory.getEnabledAddOn();
+    final Context basePackageContext = visibleAddOn.getPackageContext();
+    final Configuration baseConfig =
+        new Configuration(getApplicationContext().getResources().getConfiguration());
+
+    // Initial sync with matching baseConfig must keep the original base context
+    AddOnsFactory.syncConfiguration(baseConfig, factory);
+    Assert.assertSame(basePackageContext, visibleAddOn.getPackageContext());
+
+    // Apply an override configuration (e.g. secondary display)
+    final Configuration secondaryConfig = new Configuration(baseConfig);
+    secondaryConfig.densityDpi = 480;
+    secondaryConfig.screenWidthDp = 411;
+    secondaryConfig.screenHeightDp = 914;
+    secondaryConfig.smallestScreenWidthDp = 411;
+    AddOnsFactory.syncConfiguration(secondaryConfig, factory);
+    Assert.assertNotSame(basePackageContext, visibleAddOn.getPackageContext());
+    Assert.assertEquals(
+        480, visibleAddOn.getPackageContext().getResources().getConfiguration().densityDpi);
+
+    // Repeating same override is a no-op
+    final Context overriddenContext = visibleAddOn.getPackageContext();
+    AddOnsFactory.syncConfiguration(new Configuration(secondaryConfig), factory);
+    Assert.assertSame(overriddenContext, visibleAddOn.getPackageContext());
+
+    // Syncing back to baseConfig restores basePackageContext
+    AddOnsFactory.syncConfiguration(baseConfig, factory);
+    Assert.assertSame(basePackageContext, visibleAddOn.getPackageContext());
+  }
+
+  @Test
   public void testFindsOtherInputMethodPackages() {
     final Context context = getApplicationContext();
     Assert.assertTrue(AddOnsFactory.getOtherInputMethodPackages(context).isEmpty());

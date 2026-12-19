@@ -21,31 +21,30 @@ import android.content.res.TypedArray;
 import android.graphics.drawable.Drawable;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import com.anysoftkeyboard.theme.KeyboardTheme;
 
 public class DrawableBuilder {
   private final int mDrawableResourceId;
-  private final KeyboardTheme mTheme;
+  @Nullable private final Context mThemeContext;
   @Nullable private Drawable mDrawable;
 
-  private DrawableBuilder(KeyboardTheme theme, int drawableResId) {
-    mTheme = theme;
+  private DrawableBuilder(@Nullable Context themeContext, int drawableResId) {
+    mThemeContext = themeContext;
     mDrawableResourceId = drawableResId;
   }
 
   @Nullable
   public Drawable buildDrawable() {
     if (mDrawable != null) return mDrawable;
-    final Context packageContext = mTheme.getPackageContext();
-    if (packageContext == null) return null;
-    mDrawable = ContextCompat.getDrawable(packageContext, mDrawableResourceId);
+    if (mThemeContext == null) return null;
+    mDrawable = ContextCompat.getDrawable(mThemeContext, mDrawableResourceId);
     return mDrawable;
   }
 
-  public static DrawableBuilder build(KeyboardTheme theme, TypedArray a, final int index) {
+  public static DrawableBuilder build(
+      @Nullable Context themeContext, TypedArray a, final int index) {
     int resId = a.getResourceId(index, 0);
     if (resId == 0)
       throw new IllegalArgumentException("No resource ID was found at index " + index);
-    return new DrawableBuilder(theme, resId);
+    return new DrawableBuilder(themeContext, resId);
   }
 }
