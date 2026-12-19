@@ -20,17 +20,13 @@ import android.Manifest;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
-import android.view.ViewGroup;
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.fragment.app.Fragment;
-import androidx.fragment.app.FragmentManager;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
@@ -61,20 +57,6 @@ public class MainSettingsActivity extends AppCompatActivity {
   protected void onCreate(Bundle icicle) {
     super.onCreate(icicle);
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-
-    getSupportFragmentManager()
-        .registerFragmentLifecycleCallbacks(
-            new FragmentManager.FragmentLifecycleCallbacks() {
-              @Override
-              public void onFragmentViewCreated(
-                  @NonNull FragmentManager fm,
-                  @NonNull Fragment f,
-                  @NonNull View v,
-                  @Nullable Bundle savedInstanceState) {
-                disableFitsSystemWindows(v);
-              }
-            },
-            true);
 
     setContentView(R.layout.main_ui);
 
@@ -194,17 +176,6 @@ public class MainSettingsActivity extends AppCompatActivity {
     mTitle = title;
     if (getSupportActionBar() != null) {
       getSupportActionBar().setTitle(mTitle);
-    }
-  }
-
-  private static void disableFitsSystemWindows(View view) {
-    if (view == null) return;
-    view.setFitsSystemWindows(false);
-    if (view instanceof ViewGroup) {
-      ViewGroup group = (ViewGroup) view;
-      for (int i = 0; i < group.getChildCount(); i++) {
-        disableFitsSystemWindows(group.getChildAt(i));
-      }
     }
   }
 }

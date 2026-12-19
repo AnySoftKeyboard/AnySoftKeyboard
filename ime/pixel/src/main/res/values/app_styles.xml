@@ -14,7 +14,6 @@
         <item name="android:textAppearance">@style/Ask.Text.Normal</item>
         <item name="android:textAppearanceSmall">@style/Ask.Text.Small</item>
         <item name="android:textAppearanceLarge">@style/Ask.Text.Large</item>
-        <item name="android:fitsSystemWindows">true</item>
     </style>
     <!--This theme is used to override stuff in higher API levels-->
     <style name="Theme.AskApp" parent="Theme.AskAppBase"/>

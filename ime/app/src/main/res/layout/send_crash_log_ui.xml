@@ -6,6 +6,7 @@
     android:layout_height="match_parent"
     android:layout_margin="8dp"
     android:animateLayoutChanges="true"
+    android:fitsSystemWindows="true"
     android:orientation="vertical"
     android:weightSum="1"
     tools:ignore="UnusedAttribute">
