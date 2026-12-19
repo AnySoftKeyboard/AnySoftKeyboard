@@ -110,8 +110,6 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
             : getApplicationContext().getResources().getConfiguration();
     ((AnyApplication) getApplication()).syncConfigurationToAllAddOns(syncConfig);
     mDisplayConfig = new DisplayConfigurationSnapshot(syncConfig);
-    DisplayMetricsDiagnostics.logImeEvent(
-        "IMS.onCreate", this, null, "mOrientation=" + mDisplayConfig.orientation);
     if (!BuildConfig.DEBUG && DeveloperUtils.hasTracingRequested(getApplicationContext())) {
       try {
         DeveloperUtils.startTracing();
@@ -215,8 +213,6 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
     }
     mInputViewContainer.setOnKeyboardActionListener(this);
     setupInputViewWatermark();
-    DisplayMetricsDiagnostics.logImeEvent(
-        "IMS.onCreateInputView", this, null, "inputView=" + System.identityHashCode(mInputView));
 
     return mInputViewContainer;
   }
@@ -234,18 +230,7 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
   }
 
   @Override
-  public void onInitializeInterface() {
-    super.onInitializeInterface();
-    DisplayMetricsDiagnostics.logImeEvent("IMS.onInitializeInterface", this, null, null);
-  }
-
-  @Override
   public void onConfigurationChanged(Configuration newConfig) {
-    DisplayMetricsDiagnostics.logImeEvent(
-        "IMS.onConfigurationChanged.before",
-        this,
-        newConfig,
-        "mOrientation=" + mDisplayConfig.orientation);
     if (!AddOnImpl.isValidConfiguration(newConfig)
         || !AddOnImpl.isValidDisplayMetrics(getResources().getDisplayMetrics())) {
       Logger.w(
@@ -256,11 +241,6 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
           newConfig != null ? newConfig.smallestScreenWidthDp : -1,
           newConfig != null ? newConfig.densityDpi : -1);
       super.onConfigurationChanged(newConfig);
-      DisplayMetricsDiagnostics.logImeEvent(
-          "IMS.onConfigurationChanged.ignored",
-          this,
-          newConfig,
-          "mOrientation=" + mDisplayConfig.orientation);
       return;
     }
     ((AnyApplication) getApplication()).setNewConfigurationToAllAddOns(newConfig);
@@ -274,11 +254,6 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
     if (!nextConfig.hasSameSizeOrDensity(previousConfig)) {
       onDisplaySizeOrDensityChanged();
     }
-    DisplayMetricsDiagnostics.logImeEvent(
-        "IMS.onConfigurationChanged.after",
-        this,
-        newConfig,
-        "mOrientation=" + mDisplayConfig.orientation);
   }
 
   protected int getCurrentOrientation() {
@@ -421,7 +396,6 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
 
   @Override
   public void onDestroy() {
-    DisplayMetricsDiagnostics.logImeEvent("IMS.onDestroy", this, null, null);
     if (mBackCallbackToken != null) {
       AnyApplication.getDeviceSpecific()
           .unregisterBackGestureHandler(getWindow(), mBackCallbackToken);
@@ -470,11 +444,6 @@ public abstract class AnySoftKeyboardBase extends InputMethodService
   public void onStartInputView(android.view.inputmethod.EditorInfo info, boolean restarting) {
     super.onStartInputView(info, restarting);
     updateBackCallbackState();
-    DisplayMetricsDiagnostics.logImeEvent(
-        "IMS.onStartInputView",
-        this,
-        null,
-        "restarting=" + restarting + " pkg=" + (info != null ? info.packageName : "null"));
   }
 
   @Override
