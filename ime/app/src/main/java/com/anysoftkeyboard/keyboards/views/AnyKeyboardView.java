@@ -441,7 +441,7 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
       }
     }
 
-    final Keyboard.Key lastKey = newKeyboard.getKeys().get(newKeyboard.getKeys().size() - 1);
+    final Keyboard.Key lastKey = keys.get(keys.size() - 1);
     mWatermarkEdgeX = Keyboard.Key.getEndX(lastKey);
     updateDismissYValue(newKeyboard);
     // Rebind to `this` on keyboard attach so spied views in tests do not dispatch to an unattached

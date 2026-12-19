@@ -8,8 +8,8 @@ import androidx.annotation.NonNull;
  *
  * <p>Each tap updates the four control points around it, in proportion to their bilinear weights.
  * The update is normalized by the sum of the squared weights. Thus, the offset at the tap position
- * moves by {@code learningRate} of the remaining error in all regions of the keyboard (before decay
- * and clamping).
+ * moves by {@code learningRate} of the remaining error in all regions of the keyboard (after decay,
+ * before clamping).
  *
  * <p>Each update decays <b>all</b> control points on the updated axes toward zero before computing
  * the remaining error (clamped to the offset limit). Thus, offsets in regions which are no longer
