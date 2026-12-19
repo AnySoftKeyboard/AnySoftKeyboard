@@ -630,10 +630,14 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
     }
     setPadding(padding[0], padding[1], padding[2], padding[3]);
 
-    final Resources res = getResources();
-    final int viewWidth = (getWidth() > 0) ? getWidth() : res.getDisplayMetrics().widthPixels;
+    final int viewWidth = getThemeKeyboardWidth();
     mKeyboardDimens.setKeyboardMaxWidth(viewWidth - padding[0] - padding[2]);
     mPaint.setTextSize(mKeyTextSize);
+  }
+
+  /** The width, including padding, to lay out the keyboard for when a theme is set. */
+  protected int getThemeKeyboardWidth() {
+    return (getWidth() > 0) ? getWidth() : getResources().getDisplayMetrics().widthPixels;
   }
 
   @Override
