@@ -446,6 +446,70 @@ public class AnyKeyboardViewTouchOffsetTest {
   }
 
   @Test
+  public void testCommitTouchOffsetWordOnlyPersistsWhenStateChanges() {
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_touch_offset_calibration, true);
+    TestRxSchedulers.drainAllTasks();
+    final TouchOffsetStorage storage = new TouchOffsetStorage(getApplicationContext());
+
+    // Committing without buffered taps returns false and does not mark storage dirty.
+    mViewUnderTest.commitTouchOffsetWord("a", "a");
+    mViewUnderTest.flushTouchOffsetProfiles();
+    TestRxSchedulers.drainAllTasks();
+    Assert.assertTrue(storage.load().isEmpty());
+
+    // Committing a valid tap returns true, marks dirty, and persists on flush.
+    tapKey('a', 5, 0, 100L, 40L);
+    mViewUnderTest.commitTouchOffsetWord("a", "a");
+    mViewUnderTest.flushTouchOffsetProfiles();
+    TestRxSchedulers.drainAllTasks();
+    final String profileKey =
+        AnyKeyboardView.buildTouchOffsetProfileKey(mViewUnderTest.getResources(), mEnglishKeyboard);
+    Assert.assertTrue(storage.load().containsKey(profileKey));
+  }
+
+  @Test
+  public void testFindKeyInfoPreservesFirstMatchForDuplicatePrimaryCodes() {
+    SharedPrefsHelper.setPrefsValue(R.string.settings_key_touch_offset_calibration, true);
+    final AnyKeyboard.AnyKey firstAKey = findKey('a');
+    final AnyKeyboard.AnyKey sKey = findKey('s');
+    final int sCenterX = Keyboard.Key.getCenterX(sKey);
+    final int firstACenterX = Keyboard.Key.getCenterX(firstAKey);
+
+    // Append a duplicate uppercase 'A' key far to the right of 's'. First match ('a') must win.
+    final AnyKeyboard.AnyKey duplicateAKey =
+        Mockito.spy(
+            new AnyKeyboard.AnyKey(
+                new Keyboard.Row(mEnglishKeyboard), mViewUnderTest.getThemedKeyboardDimens()));
+    Mockito.doReturn((int) 'A').when(duplicateAKey).getPrimaryCode();
+    duplicateAKey.x = sCenterX + 40;
+    duplicateAKey.y = firstAKey.y;
+    duplicateAKey.width = firstAKey.width;
+    duplicateAKey.height = firstAKey.height;
+    final java.util.List<Keyboard.Key> keysWithDuplicate =
+        new java.util.ArrayList<>(mEnglishKeyboard.getKeys());
+    keysWithDuplicate.add(duplicateAKey);
+
+    final AnyKeyboard spyKeyboard = Mockito.spy(mEnglishKeyboard);
+    Mockito.doReturn(keysWithDuplicate).when(spyKeyboard).getKeys();
+    mViewUnderTest.setKeyboard(spyKeyboard, 0);
+
+    final TouchOffsetCalibrator calibrator = mViewUnderTest.getTouchOffsetCalibrator();
+    calibrator.configureProfile(
+        AnyKeyboardView.buildTouchOffsetProfileKey(mViewUnderTest.getResources(), spyKeyboard),
+        spyKeyboard.getMinWidth(),
+        spyKeyboard.getHeight(),
+        25f,
+        Math.abs(sCenterX - firstACenterX) + 50f);
+
+    // Tap 's' corrected to 'A': first key ('a', left of 's') yields negative X offset.
+    tapKey('s', 0, 0, 100L, 40L);
+    mViewUnderTest.commitTouchOffsetWord("s", "A");
+    final float[] offset = new float[2];
+    calibrator.getOffset(sCenterX, Keyboard.Key.getCenterY(sKey), offset);
+    Assert.assertTrue("Expected negative X offset toward first matching 'a' key", offset[0] < 0f);
+  }
+
+  @Test
   public void testCondenseTypesYieldDistinctProfileKeysAndIsolateOffsets() {
     SharedPrefsHelper.setPrefsValue(R.string.settings_key_touch_offset_calibration, true);
     final TouchOffsetCalibrator calibrator = mViewUnderTest.getTouchOffsetCalibrator();

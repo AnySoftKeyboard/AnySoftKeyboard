@@ -11,8 +11,11 @@ import androidx.annotation.NonNull;
  * moves by {@code learningRate} of the remaining error in all regions of the keyboard (before decay
  * and clamping).
  *
- * <p>Each update also decays <b>all</b> control points toward zero. Thus, offsets in regions which
- * are no longer typed (for example, after a change of grip) do not stay forever.
+ * <p>Each update decays <b>all</b> control points on the updated axes toward zero before computing
+ * the remaining error (clamped to the offset limit). Thus, offsets in regions which are no longer
+ * typed (for example, after a change of grip) do not stay forever, active regions avoid
+ * steady-state under-shoot bias, and a single noisy tap cannot swing the field sharply. When {@code
+ * learnHorizontal} is {@code false}, horizontal control points are neither decayed nor nudged.
  */
 public final class BilinearOffsetModel implements TouchOffsetModel {
 
@@ -96,20 +99,32 @@ public final class BilinearOffsetModel implements TouchOffsetModel {
     final float w11 = tx * ty;
     final float step = mLearningRate / (w00 * w00 + w10 * w10 + w01 * w01 + w11 * w11);
 
-    // the errors are relative to the state before this tap
-    final float errorX =
-        learnHorizontal ? targetOffsetX - interpolate(mOffsetsX, topLeft, tx, ty) : 0f;
-    final float errorY = targetOffsetY - interpolate(mOffsetsY, topLeft, tx, ty);
-
-    for (int index = 0; index < mOffsetsX.length; index++) {
-      mOffsetsX[index] *= 1f - mDecay;
-      mOffsetsY[index] *= 1f - mDecay;
+    if (mDecay > 0f) {
+      final float keep = 1f - mDecay;
+      if (learnHorizontal) {
+        for (int index = 0; index < mOffsetsX.length; index++) {
+          mOffsetsX[index] *= keep;
+        }
+      }
+      for (int index = 0; index < mOffsetsY.length; index++) {
+        mOffsetsY[index] *= keep;
+      }
     }
 
-    nudge(topLeft, step * w00, errorX, errorY);
-    nudge(topLeft + 1, step * w10, errorX, errorY);
-    nudge(bottomLeft, step * w01, errorX, errorY);
-    nudge(bottomLeft + 1, step * w11, errorX, errorY);
+    // Compute errors after decay to avoid steady-state under-shoot bias on active regions, and
+    // clamp each residual to maxOffset so a single noisy tap cannot swing the field sharply.
+    final float errorY = clamp(targetOffsetY - interpolate(mOffsetsY, topLeft, tx, ty));
+    if (learnHorizontal) {
+      final float errorX = clamp(targetOffsetX - interpolate(mOffsetsX, topLeft, tx, ty));
+      nudge(mOffsetsX, topLeft, step * w00, errorX);
+      nudge(mOffsetsX, topLeft + 1, step * w10, errorX);
+      nudge(mOffsetsX, bottomLeft, step * w01, errorX);
+      nudge(mOffsetsX, bottomLeft + 1, step * w11, errorX);
+    }
+    nudge(mOffsetsY, topLeft, step * w00, errorY);
+    nudge(mOffsetsY, topLeft + 1, step * w10, errorY);
+    nudge(mOffsetsY, bottomLeft, step * w01, errorY);
+    nudge(mOffsetsY, bottomLeft + 1, step * w11, errorY);
   }
 
   @Override
@@ -155,9 +170,8 @@ public final class BilinearOffsetModel implements TouchOffsetModel {
     return true;
   }
 
-  private void nudge(int index, float gain, float errorX, float errorY) {
-    mOffsetsX[index] = clamp(mOffsetsX[index] + gain * errorX);
-    mOffsetsY[index] = clamp(mOffsetsY[index] + gain * errorY);
+  private void nudge(float[] points, int index, float gain, float error) {
+    points[index] = clamp(points[index] + gain * error);
   }
 
   private float clamp(float value) {
