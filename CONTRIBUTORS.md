@@ -2,8 +2,8 @@
 
 Thank you for the fine contributors:
 
-1. [menny](https://github.com/menny) (7.3k)
-1. [anysoftkeyboard-bot](https://github.com/anysoftkeyboard-bot) (0.7k) 🤖
+1. [menny](https://github.com/menny) (7.4k)
+1. [anysoftkeyboard-bot](https://github.com/anysoftkeyboard-bot) (0.8k) 🤖
 1. [herrlado](https://github.com/herrlado) (127)
 1. [ArenaL5](https://github.com/ArenaL5) (76)
 1. [martholomew](https://github.com/martholomew) (74)
