@@ -55,6 +55,15 @@ public class DemoAnyKeyboardView extends AnyKeyboardView {
     // CHECKSTYLE:ON: RawGetKeyboardTheme
   }
 
+  /**
+   * Always the screen width, since {@link #onMeasure} and {@link #onDraw} scale the keyboard down
+   * to the view. The current width of a reused view would shrink the keys but not the text.
+   */
+  @Override
+  protected int getThemeKeyboardWidth() {
+    return getResources().getDisplayMetrics().widthPixels;
+  }
+
   @Override
   protected boolean shouldResizeKeyboardOnSizeChanged() {
     return false;
