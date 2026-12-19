@@ -74,7 +74,7 @@ public class TouchOffsetPersistenceTest {
         };
     for (int i = 0; i < 15; i++) {
       calibrator.recordTap(106f, 196f, keyA);
-      calibrator.commitWord("a", "a", codePoint -> keyA);
+      Assert.assertTrue(calibrator.commitWord("a", "a", codePoint -> keyA));
     }
   }
 
@@ -237,7 +237,7 @@ public class TouchOffsetPersistenceTest {
         };
     for (int i = 0; i < 15; i++) {
       diskSeed.recordTap(94f, 200f, keyA); // error +6 -> positive X offset on disk
-      diskSeed.commitWord("a", "a", codePoint -> keyA);
+      Assert.assertTrue(diskSeed.commitWord("a", "a", codePoint -> keyA));
     }
     trainLetterA(diskSeed, "landscape"); // negative X offset for landscape
     storage.save(

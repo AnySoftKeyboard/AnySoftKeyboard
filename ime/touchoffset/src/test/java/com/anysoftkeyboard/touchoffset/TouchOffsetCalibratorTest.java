@@ -419,6 +419,83 @@ public class TouchOffsetCalibratorTest {
   }
 
   @Test
+  public void testCommitWordReturnsTrueOnlyWhenModelIsUpdated() {
+    final var unconfigured = new TouchOffsetCalibrator();
+    assertFalse(unconfigured.commitWord("a", "a", mLookup));
+
+    assertFalse(mUnderTest.commitWord("a", "a", mLookup)); // empty buffer
+
+    tap("a", 10f, 0f);
+    assertTrue(mUnderTest.commitWord("a", "a", mLookup));
+    assertFalse(mUnderTest.commitWord("a", "a", mLookup)); // buffer cleared
+
+    tap("a", MAX_OUTLIER + 1f, 0f);
+    assertFalse(mUnderTest.commitWord("a", "a", mLookup)); // outlier rejected
+
+    mUnderTest.recordTap(50f, 50f, new FakeKey(50f, 50f, KEY_WIDTH, '1'));
+    assertFalse(mUnderTest.commitWord("1", "1", mLookup)); // non-letter only
+
+    tap("teh", 10f, 0f);
+    assertFalse(mUnderTest.commitWord("teh", "the", mLookup)); // unsafe transposition
+
+    tap("a", 10f, 0f);
+    mUnderTest.setEnabled(false);
+    assertFalse(mUnderTest.commitWord("a", "a", mLookup)); // disabled
+    mUnderTest.setEnabled(true);
+
+    // Valid autocorrect substitution within circular radius returns true.
+    final FakeKey tapped = key('a');
+    mUnderTest.recordTap(95f, tapped.getCenterY(), tapped);
+    assertTrue(mUnderTest.commitWord("a", "s", mLookup));
+  }
+
+  @Test
+  public void testSubstitutedTapUsesCircularOutlierCheck() {
+    // Each axis (60) is within MAX_OUTLIER (75), but Euclidean distance (~84.85) exceeds 75.
+    final FakeKey tapped = key('a');
+    final FakeKey diagonalOutside = new FakeKey(110f, 110f, KEY_WIDTH, 'x');
+    mUnderTest.recordTap(50f, 50f, tapped);
+    assertFalse(mUnderTest.commitWord("a", "x", codePoint -> diagonalOutside));
+    assertNothingLearned();
+
+    // Euclidean distance sqrt(45^2 + 60^2) == 75 == MAX_OUTLIER is accepted.
+    final FakeKey diagonalBoundary = new FakeKey(95f, 110f, KEY_WIDTH, 'x');
+    mUnderTest.recordTap(50f, 50f, tapped);
+    assertTrue(mUnderTest.commitWord("a", "x", codePoint -> diagonalBoundary));
+    assertTrue(offsetAt(50f, 50f)[0] > 0f);
+    assertTrue(offsetAt(50f, 50f)[1] > 0f);
+  }
+
+  @Test
+  public void testSingleNoisyTapNearMaxOutlierBoundsFieldSwing() {
+    final float maxOffset = 6f;
+    final float maxOutlier = 25f;
+    mUnderTest.configureProfile("capped", WIDTH, HEIGHT, maxOffset, maxOutlier);
+    final FakeKey keyG = key('g');
+    mUnderTest.recordTap(keyG.getCenterX() + maxOutlier, keyG.getCenterY(), keyG);
+    assertTrue(mUnderTest.commitWord("g", "g", mLookup));
+    final float[] offset = offsetAt(keyG.getCenterX() + maxOutlier, keyG.getCenterY());
+    assertTrue(Math.abs(offset[0]) <= maxOffset * 0.5f);
+    for (float value : mUnderTest.exportProfile("capped")) {
+      assertTrue(Math.abs(value) <= maxOffset * 0.5f);
+    }
+  }
+
+  @Test
+  public void testCommitWordDoesNotAllocate() {
+    final FakeKey key = key('g');
+    final Runnable commits =
+        () -> {
+          for (int i = 0; i < 100_000; i++) {
+            mUnderTest.recordTap(450f, 150f, key);
+            mUnderTest.commitWord("g", "g", mLookup);
+          }
+        };
+    commits.run(); // warm-up
+    assertTrue(AllocationMeter.allocatedBytes(commits) < 50_000);
+  }
+
+  @Test
   public void testTouchPathDoesNotAllocate() {
     final FakeKey key = key('g');
     final Runnable touches =

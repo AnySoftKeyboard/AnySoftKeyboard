@@ -96,11 +96,59 @@ public class BilinearOffsetModelTest {
   }
 
   @Test
+  public void testHorizontalExclusionDoesNotDecayOrNudgeHorizontalOffsets() {
+    final var model = new BilinearOffsetModel(3, 2, 0.5f, 0.1f);
+    assertTrue(model.restoreState(STATE));
+    model.learn(0.5f, 0.5f, 10f, 10f, false);
+    final float[] state = model.exportState();
+    for (int i = 0; i < 6; i++) {
+      assertEquals("x control point " + i, STATE[i], state[i], 0f);
+    }
+    // vertical center started at -3.5, decayed by 0.1 to -3.15, error = 13.15, +0.5 * 13.15 = 3.425
+    assertOffset(model, 0.5f, 0.5f, 3.5f, 3.425f);
+  }
+
+  @Test
   public void testDecayAppliesToUntouchedPoints() {
     final var model = new BilinearOffsetModel(3, 2, 0.5f, 0.1f);
     assertTrue(model.restoreState(STATE));
     model.learn(0f, 0f, 1f, -1f, true);
     assertOffset(model, 1f, 1f, 5.4f, -5.4f);
+  }
+
+  @Test
+  public void testErrorIsComputedAfterDecay() {
+    final var model = new BilinearOffsetModel(3, 2, 0.5f, 0.1f);
+    assertTrue(model.restoreState(STATE));
+    // At (0, 0), state starts at (1, -1). After decay: (0.9, -0.9).
+    // Error relative to decayed state is (0.1, -0.1), so nudge moves it to (0.95, -0.95).
+    model.learn(0f, 0f, 1f, -1f, true);
+    assertOffset(model, 0f, 0f, 0.95f, -0.95f);
+  }
+
+  @Test
+  public void testSingleNoisyTapSwingIsBounded() {
+    final float maxOffset = 6f;
+    final var fromZero = new BilinearOffsetModel();
+    fromZero.setMaxOffset(maxOffset);
+    fromZero.learn(0.5f, 0.5f, 25f, -25f, true);
+    fromZero.getOffset(0.5f, 0.5f, mOut);
+    assertTrue("x swing from zero: " + mOut[0], Math.abs(mOut[0]) <= maxOffset * 0.5f);
+    assertTrue("y swing from zero: " + mOut[1], Math.abs(mOut[1]) <= maxOffset * 0.5f);
+
+    // Worst-case interior point starting from the opposite cap.
+    final var fromOppositeCap = new BilinearOffsetModel();
+    fromOppositeCap.setMaxOffset(maxOffset);
+    assertTrue(
+        fromOppositeCap.restoreState(
+            new float[] {-6f, -6f, -6f, -6f, -6f, -6f, 6f, 6f, 6f, 6f, 6f, 6f}));
+    fromOppositeCap.learn(0.1464f, 0.2929f, 25f, -25f, true);
+    final float[] updated = fromOppositeCap.exportState();
+    for (int i = 0; i < 6; i++) {
+      assertTrue("x control point swing at " + i, Math.abs(updated[i] + 6f) <= maxOffset * 0.5f);
+      assertTrue(
+          "y control point swing at " + i, Math.abs(updated[i + 6] - 6f) <= maxOffset * 0.5f);
+    }
   }
 
   @Test

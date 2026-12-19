@@ -24,6 +24,7 @@ import android.graphics.Point;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.util.AttributeSet;
+import android.util.SparseArray;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.animation.Animation;
@@ -52,9 +53,9 @@ import com.anysoftkeyboard.touchoffset.TouchOffsetCalibrator;
 import com.anysoftkeyboard.touchoffset.TouchOffsetProvider;
 import com.anysoftkeyboard.touchoffset.android.TouchOffsetPersistence;
 import com.menny.android.anysoftkeyboard.AnyApplication;
+import com.menny.android.anysoftkeyboard.BuildConfig;
 import com.menny.android.anysoftkeyboard.R;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import net.evendanan.pixel.MainChild;
 
@@ -70,6 +71,7 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
   @Nullable private final TouchOffsetPersistence mTouchOffsetPersistence;
   private final MutableKeyInfo mReusableTapKeyInfo = new MutableKeyInfo();
   private final MutableKeyInfo mReusableLookupKeyInfo = new MutableKeyInfo();
+  private final SparseArray<Keyboard.Key> mKeysByNormalizedCode = new SparseArray<>();
   private KeyCenterLookup mKeyCenterLookup = this::findKeyInfo;
   private PointerTracker.TapListener mTapListener = this::onRawTap;
   private boolean mTouchOffsetCalibrationEnabled;
@@ -268,55 +270,58 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
     final AnyKeyboard keyboard = getKeyboard();
     final boolean innerWordLetter = keyboard != null && keyboard.isInnerWordLetter(codePoint);
     if (!innerWordLetter) {
-      Logger.d(
-          TAG,
-          "TouchOffset: onRawTap ignored (hasKeyboard=%s innerWord=%s)",
-          keyboard != null,
-          false);
+      if (BuildConfig.DEBUG) {
+        Logger.d(
+            TAG,
+            "TouchOffset: onRawTap ignored (hasKeyboard=%s innerWord=%s)",
+            keyboard != null,
+            false);
+      }
       return;
     }
     final float centerX = key.x + (key.width / 2f);
     final float centerY = key.y + (key.height / 2f);
     mReusableTapKeyInfo.set(centerX, centerY, key.width, codePoint);
     mTouchOffsetCalibrator.recordTap(rawContentX, rawContentY, mReusableTapKeyInfo);
-    Logger.d(
-        TAG,
-        "TouchOffset: onRawTap raw=(%d,%d) center=(%.1f,%.1f) err=(%.1f,%.1f)",
-        rawContentX,
-        rawContentY,
-        centerX,
-        centerY,
-        centerX - rawContentX,
-        centerY - rawContentY);
+    if (BuildConfig.DEBUG) {
+      Logger.d(
+          TAG,
+          "TouchOffset: onRawTap raw=(%d,%d) center=(%.1f,%.1f) err=(%.1f,%.1f)",
+          rawContentX,
+          rawContentY,
+          centerX,
+          centerY,
+          centerX - rawContentX,
+          centerY - rawContentY);
+    }
   }
 
   @Override
   public void commitTouchOffsetWord(
       @NonNull CharSequence typedWord, @NonNull CharSequence committedWord) {
     if (!mTouchOffsetCalibrationEnabled || getKeyboard() == null) {
-      Logger.d(
-          TAG,
-          "TouchOffset: commitTouchOffsetWord skipped enabled=%s hasKeyboard=%s",
-          mTouchOffsetCalibrationEnabled,
-          getKeyboard() != null);
+      if (BuildConfig.DEBUG) {
+        Logger.d(
+            TAG,
+            "TouchOffset: commitTouchOffsetWord skipped enabled=%s hasKeyboard=%s",
+            mTouchOffsetCalibrationEnabled,
+            getKeyboard() != null);
+      }
       mTouchOffsetCalibrator.invalidateWord();
       return;
     }
-    final String activeProfileKey = mActiveTouchOffsetProfileKey;
-    final float[] beforeState =
-        activeProfileKey != null ? mTouchOffsetCalibrator.exportProfile(activeProfileKey) : null;
-    mTouchOffsetCalibrator.commitWord(typedWord, committedWord, mKeyCenterLookup);
-    final float[] afterState =
-        activeProfileKey != null ? mTouchOffsetCalibrator.exportProfile(activeProfileKey) : null;
-    final boolean stateChanged = !Arrays.equals(beforeState, afterState);
-    Logger.d(
-        TAG,
-        "TouchOffset: commitTouchOffsetWord profile=%s typedLen=%d committedLen=%d"
-            + " stateChanged=%s",
-        activeProfileKey,
-        typedWord.length(),
-        committedWord.length(),
-        stateChanged);
+    final boolean stateChanged =
+        mTouchOffsetCalibrator.commitWord(typedWord, committedWord, mKeyCenterLookup);
+    if (BuildConfig.DEBUG) {
+      Logger.d(
+          TAG,
+          "TouchOffset: commitTouchOffsetWord profile=%s typedLen=%d committedLen=%d"
+              + " stateChanged=%s",
+          mActiveTouchOffsetProfileKey,
+          typedWord.length(),
+          committedWord.length(),
+          stateChanged);
+    }
     if (mTouchOffsetPersistence != null && stateChanged) {
       mTouchOffsetPersistence.markDirty();
     }
@@ -343,21 +348,12 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
 
   @Nullable
   private KeyInfo findKeyInfo(int codePoint) {
-    final AnyKeyboard keyboard = getKeyboard();
-    if (keyboard == null) return null;
-    final int normalizedTarget = normalizeLetterCodePoint(codePoint);
-    final List<Keyboard.Key> keys = keyboard.getKeys();
-    for (int i = 0, count = keys.size(); i < count; i++) {
-      final Keyboard.Key key = keys.get(i);
-      final int primaryCode = key.getPrimaryCode();
-      if (primaryCode <= 0) continue;
-      if (primaryCode == codePoint || normalizeLetterCodePoint(primaryCode) == normalizedTarget) {
-        mReusableLookupKeyInfo.set(
-            key.x + (key.width / 2f), key.y + (key.height / 2f), key.width, primaryCode);
-        return mReusableLookupKeyInfo;
-      }
-    }
-    return null;
+    if (getKeyboard() == null) return null;
+    final Keyboard.Key key = mKeysByNormalizedCode.get(normalizeLetterCodePoint(codePoint));
+    if (key == null) return null;
+    mReusableLookupKeyInfo.set(
+        key.x + (key.width / 2f), key.y + (key.height / 2f), key.width, key.getPrimaryCode());
+    return mReusableLookupKeyInfo;
   }
 
   private static int normalizeLetterCodePoint(int codePoint) {
@@ -426,17 +422,26 @@ public class AnyKeyboardView extends AnyKeyboardViewWithExtraDraw
     super.setKeyboard(newKeyboard, verticalCorrection);
     setProximityCorrectionEnabled(true);
 
-    // looking for the space-bar, so I'll be able to detect swipes starting
-    // at it
+    // Index keys by normalized primary code for fast lookup and locate the space-bar in one pass.
+    // First matching key wins when duplicate primary codes exist.
+    final List<Keyboard.Key> keys = newKeyboard.getKeys();
+    mKeysByNormalizedCode.clear();
     mSpaceBarKey = null;
-    for (Keyboard.Key aKey : newKeyboard.getKeys()) {
-      if (aKey.getPrimaryCode() == KeyCodes.SPACE) {
+    for (int i = 0, count = keys.size(); i < count; i++) {
+      final Keyboard.Key aKey = keys.get(i);
+      final int primaryCode = aKey.getPrimaryCode();
+      if (mSpaceBarKey == null && primaryCode == KeyCodes.SPACE) {
         mSpaceBarKey = aKey;
-        break;
+      }
+      if (primaryCode > 0) {
+        final int normalizedCode = normalizeLetterCodePoint(primaryCode);
+        if (mKeysByNormalizedCode.indexOfKey(normalizedCode) < 0) {
+          mKeysByNormalizedCode.put(normalizedCode, aKey);
+        }
       }
     }
 
-    final Keyboard.Key lastKey = newKeyboard.getKeys().get(newKeyboard.getKeys().size() - 1);
+    final Keyboard.Key lastKey = keys.get(keys.size() - 1);
     mWatermarkEdgeX = Keyboard.Key.getEndX(lastKey);
     updateDismissYValue(newKeyboard);
     // Rebind to `this` on keyboard attach so spied views in tests do not dispatch to an unattached

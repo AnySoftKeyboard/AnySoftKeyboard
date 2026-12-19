@@ -50,7 +50,8 @@ public final class TouchOffsetCalibrator implements TouchOffsetProvider {
   @Nullable private String mActiveProfileKey;
   @Nullable private TouchOffsetModel mActiveModel;
   private float mKeyboardWidth;
-  private float mKeyboardHeight;
+  private float mInvKeyboardWidth;
+  private float mInvKeyboardHeight;
   private float mMaxOutlier;
   private boolean mEnabled = true;
 
@@ -96,7 +97,8 @@ public final class TouchOffsetCalibrator implements TouchOffsetProvider {
    *
    * @param profileKey identifies the orientation and the keyboard mode.
    * @param maxOffsetPx maximum magnitude of a learned offset, on each axis.
-   * @param maxOutlierPx a tap farther than this from the key center, on either axis, is ignored.
+   * @param maxOutlierPx a tap farther than this from the key center (per axis for matching taps, or
+   *     Euclidean distance for substituted taps) is ignored.
    */
   public void configureProfile(
       @NonNull String profileKey,
@@ -118,7 +120,8 @@ public final class TouchOffsetCalibrator implements TouchOffsetProvider {
       return;
     }
     mKeyboardWidth = keyboardWidthPx;
-    mKeyboardHeight = keyboardHeightPx;
+    mInvKeyboardWidth = 1f / keyboardWidthPx;
+    mInvKeyboardHeight = 1f / keyboardHeightPx;
     mMaxOutlier = maxOutlierPx;
     mActiveProfileKey = profileKey;
     mActiveModel = mProfiles.computeIfAbsent(profileKey, key -> mModelFactory.get());
@@ -137,7 +140,7 @@ public final class TouchOffsetCalibrator implements TouchOffsetProvider {
       outOffset[1] = 0f;
       return;
     }
-    model.getOffset(rawX / mKeyboardWidth, rawY / mKeyboardHeight, outOffset);
+    model.getOffset(rawX * mInvKeyboardWidth, rawY * mInvKeyboardHeight, outOffset);
   }
 
   /**
@@ -179,16 +182,22 @@ public final class TouchOffsetCalibrator implements TouchOffsetProvider {
    * </ul>
    *
    * <p>Differences of letter case only are not substitutions.
+   *
+   * @return {@code true} if at least one tap updated the active model, {@code false} otherwise.
    */
-  public void commitWord(
+  public boolean commitWord(
       @NonNull CharSequence typedWord,
       @NonNull CharSequence committedWord,
       @NonNull KeyCenterLookup keyCenterLookup) {
     final TouchOffsetModel model = mActiveModel;
-    if (mEnabled && model != null && !mWordOverflow && matchesTaps(typedWord)) {
-      learnWord(model, typedWord, committedWord, keyCenterLookup);
-    }
+    final boolean updated =
+        mEnabled
+            && model != null
+            && !mWordOverflow
+            && matchesTaps(typedWord)
+            && learnWord(model, typedWord, committedWord, keyCenterLookup);
     invalidateWord();
+    return updated;
   }
 
   /** Forgets what was learned for one profile. */
@@ -248,7 +257,7 @@ public final class TouchOffsetCalibrator implements TouchOffsetProvider {
     return charIndex == typedWord.length() && tapIndex == mTapsCount;
   }
 
-  private void learnWord(
+  private boolean learnWord(
       TouchOffsetModel model,
       CharSequence typedWord,
       CharSequence committedWord,
@@ -259,63 +268,72 @@ public final class TouchOffsetCalibrator implements TouchOffsetProvider {
     int typedIndex = 0;
     int committedIndex = 0;
     for (int tap = 0; tap < mTapsCount; tap++) {
-      if (committedIndex >= committedWord.length()) return; // shorter
+      if (committedIndex >= committedWord.length()) return false; // shorter
       final int typed = Character.codePointAt(typedWord, typedIndex);
       final int committed = Character.codePointAt(committedWord, committedIndex);
       typedIndex += Character.charCount(typed);
       committedIndex += Character.charCount(committed);
       if (!sameLetter(typed, committed)) {
-        if (substitutedTap >= 0) return; // more than one edit
+        if (substitutedTap >= 0) return false; // more than one edit
         substitutedTap = tap;
         intendedCodePoint = committed;
       }
     }
-    if (committedIndex != committedWord.length()) return; // longer
+    if (committedIndex != committedWord.length()) return false; // longer
 
     float intendedX = 0f;
     float intendedY = 0f;
     float intendedWidth = 0f;
     if (substitutedTap >= 0) {
-      if (!Character.isLetter(intendedCodePoint)) return;
+      if (!Character.isLetter(intendedCodePoint)) return false;
       final KeyInfo intended = keyCenterLookup.findKey(intendedCodePoint);
-      if (intended == null) return;
+      if (intended == null) return false;
       intendedX = intended.getCenterX();
       intendedY = intended.getCenterY();
       intendedWidth = intended.getWidth();
-      // both axes, even for wide keys: a distant key is not a touch error
-      if (!isInlier(intendedX - mTapX[substitutedTap])
-          || !isInlier(intendedY - mTapY[substitutedTap])) {
-        return;
+      // circular check, even for wide keys: a distant diagonal key is not a touch error
+      final float dx = intendedX - mTapX[substitutedTap];
+      final float dy = intendedY - mTapY[substitutedTap];
+      if (!isWithinOutlierRadius(dx, dy)) {
+        return false;
       }
     }
 
+    boolean updated = false;
     for (int tap = 0; tap < mTapsCount; tap++) {
       if (tap == substitutedTap) {
-        learnTap(model, tap, intendedX, intendedY, intendedWidth);
+        updated |= learnTap(model, tap, intendedX, intendedY, intendedWidth);
       } else if (Character.isLetter(mCodePoints[tap])) {
-        learnTap(model, tap, mCenterX[tap], mCenterY[tap], mKeyWidth[tap]);
+        updated |= learnTap(model, tap, mCenterX[tap], mCenterY[tap], mKeyWidth[tap]);
       }
     }
+    return updated;
   }
 
-  private void learnTap(
+  private boolean learnTap(
       TouchOffsetModel model, int tap, float centerX, float centerY, float keyWidth) {
     final boolean learnHorizontal = keyWidth <= mWideKeyWidthRatio * mKeyboardWidth;
     final float offsetX = centerX - mTapX[tap];
     final float offsetY = centerY - mTapY[tap];
-    if ((learnHorizontal && !isInlier(offsetX)) || !isInlier(offsetY)) return;
+    if ((learnHorizontal && !isInlier(offsetX)) || !isInlier(offsetY)) return false;
 
     model.learn(
-        mTapX[tap] / mKeyboardWidth,
-        mTapY[tap] / mKeyboardHeight,
+        mTapX[tap] * mInvKeyboardWidth,
+        mTapY[tap] * mInvKeyboardHeight,
         offsetX,
         offsetY,
         learnHorizontal);
+    return true;
   }
 
   /** False also for NaN. */
   private boolean isInlier(float error) {
     return Math.abs(error) <= mMaxOutlier;
+  }
+
+  /** False also for NaN. */
+  private boolean isWithinOutlierRadius(float dx, float dy) {
+    return dx * dx + dy * dy <= mMaxOutlier * mMaxOutlier;
   }
 
   private static boolean sameLetter(int first, int second) {
