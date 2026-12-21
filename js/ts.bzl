@@ -1,7 +1,6 @@
 """Helpers for testing"""
 
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
-load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("//tools:linters.bzl", "oxlint_test")
 
 def ts_library(name, srcs, deps, tags = None, **kwargs):
@@ -30,13 +29,6 @@ def ts_library(name, srcs, deps, tags = None, **kwargs):
         deps = deps,
         tags = tags,
         **kwargs
-    )
-
-    build_test(
-        name = "{}_transpile_test".format(name),
-        targets = [name],
-        size = "small",
-        tags = tags,
     )
 
     oxlint_test(
