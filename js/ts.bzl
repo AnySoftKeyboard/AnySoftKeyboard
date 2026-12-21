@@ -4,7 +4,7 @@ load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("//tools:linters.bzl", "oxlint_test")
 
-def ts_library(name, srcs, deps, **kwargs):
+def ts_library(name, srcs, deps, tags = None, **kwargs):
     """
     A macro to create a ts_project target.
 
@@ -12,16 +12,11 @@ def ts_library(name, srcs, deps, **kwargs):
         name: The name of the target to create.
         srcs: The set of sources.
         deps: The needed dependencies.
+        tags: Optional list of Bazel tags for test filtering (defaults to ["ci:premerge", "ci:merge_queue"]).
         **kwargs: To pass to ts_project.
     """
-    raw_tags = list(kwargs.pop("tags", []))
-    if "manual" in raw_tags:
-        ci_tags = raw_tags
-    else:
-        ci_tags = list(raw_tags)
-        for tag in ("ci:premerge", "ci:merge_queue"):
-            if tag not in ci_tags:
-                ci_tags.append(tag)
+    if tags == None:
+        tags = ["ci:premerge", "ci:merge_queue"]
 
     # https://github.com/aspect-build/rules_ts/blob/main/docs/rules.md#ts_project
     ts_project(
@@ -33,7 +28,7 @@ def ts_library(name, srcs, deps, **kwargs):
         tsc = "//js:tsc_or_bun_check",
         tsconfig = "//:tsconfig",
         deps = deps,
-        tags = ci_tags,
+        tags = tags,
         **kwargs
     )
 
@@ -41,7 +36,7 @@ def ts_library(name, srcs, deps, **kwargs):
         name = "{}_transpile_test".format(name),
         targets = [name],
         size = "small",
-        tags = ci_tags,
+        tags = tags,
     )
 
     oxlint_test(
