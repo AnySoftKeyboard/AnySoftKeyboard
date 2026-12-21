@@ -11,6 +11,7 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
+    "types": ["node"],
 
     "noFallthroughCasesInSwitch": true,
     "noImplicitAny": true,
