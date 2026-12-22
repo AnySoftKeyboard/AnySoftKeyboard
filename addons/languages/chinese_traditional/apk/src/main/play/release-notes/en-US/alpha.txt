@@ -1,1 +1,1 @@
-Initial release of Boshiamy input for AnySoftKeyboard.
+* Initial release: Boshiamy, Cangjie and Zhuyin layouts.

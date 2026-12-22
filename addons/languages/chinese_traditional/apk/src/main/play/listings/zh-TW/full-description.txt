@@ -1,0 +1,4 @@
+AnySoftKeyboard 的繁體中文鍵盤擴充包，包含嘸蝦米、倉頡五代和注音三種鍵盤。嘸蝦米支援繁體中文、簡體中文、台灣簡體和日文字根輸入。
+
+這是 AnySoftKeyboard 的鍵盤擴充包。
+請先安裝 AnySoftKeyboard，再到 AnySoftKeyboard 的 Settings->Keyboards 選單選擇要使用的鍵盤。
