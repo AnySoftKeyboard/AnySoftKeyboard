@@ -3,7 +3,7 @@
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
 load("//tools:linters.bzl", "oxlint_test")
 
-def ts_library(name, srcs, deps, **kwargs):
+def ts_library(name, srcs, deps, tags = None, **kwargs):
     """
     A macro to create a ts_project target.
 
@@ -11,8 +11,11 @@ def ts_library(name, srcs, deps, **kwargs):
         name: The name of the target to create.
         srcs: The set of sources.
         deps: The needed dependencies.
+        tags: Optional list of Bazel tags for test filtering (defaults to ["ci:premerge", "ci:merge_queue"]).
         **kwargs: To pass to ts_project.
     """
+    if tags == None:
+        tags = ["ci:premerge", "ci:merge_queue"]
 
     # https://github.com/aspect-build/rules_ts/blob/main/docs/rules.md#ts_project
     ts_project(
@@ -20,8 +23,11 @@ def ts_library(name, srcs, deps, **kwargs):
         srcs = srcs,
         transpiler = "tsc",
         declaration = True,
+        isolated_typecheck = True,
+        tsc = "//js:tsc_or_bun_check",
         tsconfig = "//:tsconfig",
         deps = deps,
+        tags = tags,
         **kwargs
     )
 

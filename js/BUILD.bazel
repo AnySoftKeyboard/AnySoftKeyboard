@@ -1,5 +1,13 @@
+load("//js:tsc_or_bun_check.bzl", "tsc_or_bun_check")
 load("//tools:linters.bzl", "buildifier_package_test")
 
 package(default_visibility = ["//:__subpackages__"])
+
+exports_files(["tsc_or_bun_check.sh.tpl"])
+
+tsc_or_bun_check(
+    name = "tsc_or_bun_check",
+    visibility = ["//js:__subpackages__"],
+)
 
 buildifier_package_test()

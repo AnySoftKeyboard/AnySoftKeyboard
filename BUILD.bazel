@@ -9,6 +9,7 @@ package(default_visibility = ["//visibility:public"])
 ts_config(
     name = "tsconfig",
     src = "tsconfig.json",
+    deps = ["//:node_modules/@types/node"],
 )
 
 copy_to_bin(
