@@ -7,8 +7,7 @@ exports_files(["tsc_or_bun_check.sh.tpl"])
 
 tsc_or_bun_check(
     name = "tsc_or_bun_check",
-    bun = "@multitool//tools/bun",
-    tsc = "@npm_typescript//:tsc",
+    visibility = ["//js:__subpackages__"],
 )
 
 buildifier_package_test()

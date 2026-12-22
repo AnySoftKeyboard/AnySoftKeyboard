@@ -7,23 +7,23 @@ def _tsc_or_bun_check_impl(ctx):
         output = out,
         substitutions = {
             "@@BUN_RLOCATION@@": ctx.expand_location(
-                "$(rlocationpath {})".format(ctx.attr.bun.label),
-                targets = [ctx.attr.bun],
+                "$(rlocationpath {})".format(ctx.attr._bun.label),
+                targets = [ctx.attr._bun],
             ),
             "@@TSC_RLOCATION@@": ctx.expand_location(
-                "$(rlocationpath {})".format(ctx.attr.tsc.label),
-                targets = [ctx.attr.tsc],
+                "$(rlocationpath {})".format(ctx.attr._tsc.label),
+                targets = [ctx.attr._tsc],
             ),
         },
         is_executable = True,
     )
 
     runfiles = ctx.runfiles(
-        files = [ctx.executable.bun, ctx.executable.tsc],
+        files = [ctx.executable._bun, ctx.executable._tsc],
     ).merge(
-        ctx.attr.bun[DefaultInfo].default_runfiles,
+        ctx.attr._bun[DefaultInfo].default_runfiles,
     ).merge(
-        ctx.attr.tsc[DefaultInfo].default_runfiles,
+        ctx.attr._tsc[DefaultInfo].default_runfiles,
     )
 
     return [
@@ -37,19 +37,19 @@ tsc_or_bun_check = rule(
     implementation = _tsc_or_bun_check_impl,
     executable = True,
     attrs = {
-        "bun": attr.label(
-            mandatory = True,
-            executable = True,
-            cfg = "exec",
-        ),
-        "tsc": attr.label(
-            mandatory = True,
+        "_bun": attr.label(
+            default = Label("@multitool//tools/bun"),
             executable = True,
             cfg = "exec",
         ),
         "_template": attr.label(
             default = "//js:tsc_or_bun_check.sh.tpl",
             allow_single_file = True,
+        ),
+        "_tsc": attr.label(
+            default = Label("@npm_typescript//:tsc"),
+            executable = True,
+            cfg = "exec",
         ),
     },
     doc = "Dispatches tsc emit actions to tsc and isolated --noEmit type-checking to bun check.",
