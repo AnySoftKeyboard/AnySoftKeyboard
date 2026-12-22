@@ -7,22 +7,34 @@ ts_library(
     name = "contributors_lib",
     srcs = [
         "contributors.ts",
-        "index.ts",
     ],
     visibility = ["//visibility:private"],
     deps = [
-        "//:node_modules/@actions/core",
         "//:node_modules/@actions/github",
         "//:node_modules/@types/node",
-        "//:node_modules/commander",
         "//:node_modules/undici",
+    ],
+)
+
+ts_library(
+    name = "cli",
+    srcs = ["index.ts"],
+    visibility = ["//visibility:private"],
+    deps = [
+        ":contributors_lib",
+        "//:node_modules/@actions/core",
+        "//:node_modules/@types/node",
+        "//:node_modules/commander",
     ],
 )
 
 js_binary(
     name = "contributors",
-    data = [":contributors_lib"],
-    entry_point = "index.js",
+    data = [
+        ":cli",
+        ":contributors_lib",
+    ],
+    entry_point = ":cli",
 )
 
 ts_test(

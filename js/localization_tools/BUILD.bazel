@@ -117,7 +117,7 @@ ts_library(
 js_binary(
     name = "localization_tools",
     data = [":cli"],
-    entry_point = "index.js",
+    entry_point = ":cli",
 )
 
 ts_test(

@@ -6,10 +6,19 @@ ts_library(
     name = "update_aosp_dictionaries_lib",
     srcs = [
         "differ.ts",
-        "index.ts",
     ],
     visibility = ["//visibility:private"],
     deps = [
+        "//:node_modules/@types/node",
+    ],
+)
+
+ts_library(
+    name = "cli",
+    srcs = ["index.ts"],
+    visibility = ["//visibility:private"],
+    deps = [
+        ":update_aosp_dictionaries_lib",
         "//:node_modules/@actions/core",
         "//:node_modules/@types/follow-redirects",
         "//:node_modules/@types/js-yaml",
@@ -23,8 +32,11 @@ ts_library(
 
 js_binary(
     name = "update_aosp_dictionaries",
-    data = [":update_aosp_dictionaries_lib"],
-    entry_point = "index.js",
+    data = [
+        ":cli",
+        ":update_aosp_dictionaries_lib",
+    ],
+    entry_point = ":cli",
 )
 
 buildifier_package_test()

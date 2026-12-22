@@ -1,0 +1,14 @@
+{
+  "$schema": "https://swc.rs/schema.json",
+  "jsc": {
+    "parser": {
+      "syntax": "typescript"
+    },
+    "target": "es2023"
+  },
+  "module": {
+    "type": "es6"
+  },
+  "sourceMaps": "inline",
+  "inlineSourcesContent": true
+}
