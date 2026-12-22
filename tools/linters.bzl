@@ -14,15 +14,15 @@ buildifier_test = lint_test(aspect = buildifier)
 oxlint = lint_oxlint_aspect(
     args = ["--deny-warnings"],
     binary = "@multitool//tools/oxlint",
-    config = "@@//:.oxlintrc.json",
+    config = Label("//:.oxlintrc.json"),
 )
 
 oxlint_test = lint_test(aspect = oxlint)
 
 checkstyle = lint_checkstyle_aspect(
-    binary = "@@//tools:checkstyle",
-    config = "@@//config/checkstyle:checkstyle.xml",
-    data = ["@@//config/checkstyle:suppressions.xml"],
+    binary = Label("//tools:checkstyle"),
+    config = Label("//config/checkstyle:checkstyle.xml"),
+    data = [Label("//config/checkstyle:suppressions.xml")],
     rule_kinds = ["filegroup", "java_binary", "java_library"],
 )
 

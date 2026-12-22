@@ -4,33 +4,33 @@
     "binaries": [
       {
         "kind": "archive",
-        "url": "https://github.com/google/yamlfmt/releases/download/v0.14.0/yamlfmt_0.14.0_Linux_arm64.tar.gz",
+        "url": "https://github.com/google/yamlfmt/releases/download/v0.21.0/yamlfmt_0.21.0_Linux_arm64.tar.gz",
         "file": "yamlfmt",
-        "sha256": "5412d6633d11a6df08db919007fbe69feeaa06a3927ffa73eae2ed51726ccb5e",
+        "sha256": "5b2689c963b177271330c5ce8ca7396751107e5a826be46f03d2cb9b6f0c7784",
         "os": "linux",
         "cpu": "arm64"
       },
       {
         "kind": "archive",
-        "url": "https://github.com/google/yamlfmt/releases/download/v0.14.0/yamlfmt_0.14.0_Linux_x86_64.tar.gz",
+        "url": "https://github.com/google/yamlfmt/releases/download/v0.21.0/yamlfmt_0.21.0_Linux_x86_64.tar.gz",
         "file": "yamlfmt",
-        "sha256": "9bef16ce258a6d7e9ad93bb373d85af19624339308e24d3e491305bd95529ff8",
+        "sha256": "1f300d9257b232bb3b541d7fb1b0e6b3c121bcbab381c86cd38cb8722be8a566",
         "os": "linux",
         "cpu": "x86_64"
       },
       {
         "kind": "archive",
-        "url": "https://github.com/google/yamlfmt/releases/download/v0.14.0/yamlfmt_0.14.0_Darwin_arm64.tar.gz",
+        "url": "https://github.com/google/yamlfmt/releases/download/v0.21.0/yamlfmt_0.21.0_Darwin_arm64.tar.gz",
         "file": "yamlfmt",
-        "sha256": "3ba8e7b3311bed78c18db75449a861bd32e5ff002c1e839e861ac5a025909434",
+        "sha256": "4b417ecb94339d57e4c122ecc948c1a00fe328b5853266de9806e652a92858fa",
         "os": "macos",
         "cpu": "arm64"
       },
       {
         "kind": "archive",
-        "url": "https://github.com/google/yamlfmt/releases/download/v0.14.0/yamlfmt_0.14.0_Darwin_x86_64.tar.gz",
+        "url": "https://github.com/google/yamlfmt/releases/download/v0.21.0/yamlfmt_0.21.0_Darwin_x86_64.tar.gz",
         "file": "yamlfmt",
-        "sha256": "55584952ebf88406ebfe6e47e9df270209b68e77dcd1ff16932f6a097239f200",
+        "sha256": "060e943bcb8583c456810eb1ff4721b4f46c4a0c1a4432449d5dc3bbfe29a22b",
         "os": "macos",
         "cpu": "x86_64"
       }
@@ -76,33 +76,33 @@
     "binaries": [
       {
         "kind": "archive",
-        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.linux.aarch64.tar.xz",
-        "file": "shellcheck-v0.10.0/shellcheck",
-        "sha256": "324a7e89de8fa2aed0d0c28f3dab59cf84c6d74264022c00c22af665ed1a09bb",
+        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.aarch64.tar.xz",
+        "file": "shellcheck-v0.12.0/shellcheck",
+        "sha256": "ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491",
         "os": "linux",
         "cpu": "arm64"
       },
       {
         "kind": "archive",
-        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.linux.x86_64.tar.xz",
-        "file": "shellcheck-v0.10.0/shellcheck",
-        "sha256": "6c881ab0698e4e6ea235245f22832860544f17ba386442fe7e9d629f8cbedf87",
+        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz",
+        "file": "shellcheck-v0.12.0/shellcheck",
+        "sha256": "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754",
         "os": "linux",
         "cpu": "x86_64"
       },
       {
         "kind": "archive",
-        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.darwin.aarch64.tar.xz",
-        "file": "shellcheck-v0.10.0/shellcheck",
-        "sha256": "bbd2f14826328eee7679da7221f2bc3afb011f6a928b848c80c321f6046ddf81",
+        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.aarch64.tar.xz",
+        "file": "shellcheck-v0.12.0/shellcheck",
+        "sha256": "4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c11a",
         "os": "macos",
         "cpu": "arm64"
       },
       {
         "kind": "archive",
-        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.darwin.x86_64.tar.xz",
-        "file": "shellcheck-v0.10.0/shellcheck",
-        "sha256": "ef27684f23279d112d8ad84e0823642e43f838993bbb8c0963db9b58a90464c2",
+        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.x86_64.tar.xz",
+        "file": "shellcheck-v0.12.0/shellcheck",
+        "sha256": "31b90f7479ff233e612e5a30b8120bd16194bc7453e9dfdbec40328ad791850a",
         "os": "macos",
         "cpu": "x86_64"
       }
@@ -140,33 +140,33 @@
     "binaries": [
       {
         "kind": "archive",
-        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.98.0/oxlint-aarch64-unknown-linux-musl.tar.gz",
+        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.99.0/oxlint-aarch64-unknown-linux-musl.tar.gz",
         "file": "oxlint-aarch64-unknown-linux-musl",
-        "sha256": "a7244cd7780cf00454a1c5e6760f3b11cf9f0b007e06398ff24402f1ba456dba",
+        "sha256": "4e7c9fbd66b627adab7bcf86919e09806b47edc269d6328d2cd79405689803bf",
         "os": "linux",
         "cpu": "arm64"
       },
       {
         "kind": "archive",
-        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.98.0/oxlint-x86_64-unknown-linux-musl.tar.gz",
+        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.99.0/oxlint-x86_64-unknown-linux-musl.tar.gz",
         "file": "oxlint-x86_64-unknown-linux-musl",
-        "sha256": "72eb71df0560331f1277b1158beabe2dc3b807001acd4d33d7f4c1c5bdea4c05",
+        "sha256": "420cbad7bd54dd4842565ea9987ca87a8c990f5215d91cf69678d54aaafa730c",
         "os": "linux",
         "cpu": "x86_64"
       },
       {
         "kind": "archive",
-        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.98.0/oxlint-aarch64-apple-darwin.tar.gz",
+        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.99.0/oxlint-aarch64-apple-darwin.tar.gz",
         "file": "oxlint-aarch64-apple-darwin",
-        "sha256": "4502b0981bdcb2baf3742da4a360dd27698e203b71efc40356967bbb5e9297e4",
+        "sha256": "5ea3bf0f98759de4304e4e2b755a8a9dc841124e96464681c21782625ddb3435",
         "os": "macos",
         "cpu": "arm64"
       },
       {
         "kind": "archive",
-        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.98.0/oxlint-x86_64-apple-darwin.tar.gz",
+        "url": "https://github.com/oxc-project/oxc/releases/download/oxlint_v1.99.0/oxlint-x86_64-apple-darwin.tar.gz",
         "file": "oxlint-x86_64-apple-darwin",
-        "sha256": "43033b146465082790cefc6cd865242f4409e1b3bcd73fb72223fea3e91a7d4e",
+        "sha256": "302b0444e95fd0b615d0fb5281dc5558e0e6afc6d193602cf7423d24d560e002",
         "os": "macos",
         "cpu": "x86_64"
       }

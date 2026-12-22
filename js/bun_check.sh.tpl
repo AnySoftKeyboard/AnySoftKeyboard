@@ -15,6 +15,6 @@ case "${RF}" in
   *) RF="$(pwd)/${RF}" ;;
 esac
 
-BUN_BIN="${RF}/@@BUN_RLOCATION@@"
+BUN_BIN="${RF}/%BUN_RLOCATION%"
 cd "${BAZEL_BINDIR:-.}"
 exec "${BUN_BIN}" check "$@"

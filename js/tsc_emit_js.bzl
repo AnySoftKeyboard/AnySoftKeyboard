@@ -94,5 +94,5 @@ def tsc_emit_js(name, srcs, **kwargs):
         name = name,
         srcs = srcs,
         outs = outs,
-        **kwargs
+        **kwargs,
     )
