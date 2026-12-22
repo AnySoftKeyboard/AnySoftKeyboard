@@ -31,7 +31,7 @@ def ts_library(name, srcs, deps, tags = None, **kwargs):
         tsconfig = "//:tsconfig",
         deps = deps,
         tags = tags,
-        **kwargs
+        **kwargs,
     )
 
     oxlint_test(

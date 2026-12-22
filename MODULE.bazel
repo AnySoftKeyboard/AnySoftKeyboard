@@ -5,13 +5,13 @@
 # the code will use the same version of all of these tools and libraries listed.
 # For bzlmod dependencies, this implements the "single version policy".
 
-bazel_dep(name = "bazel_lib", version = "3.5.0")
-bazel_dep(name = "rules_nodejs", version = "6.7.4")
+bazel_dep(name = "bazel_lib", version = "3.9.0")
+bazel_dep(name = "rules_nodejs", version = "6.7.7")
 bazel_dep(name = "aspect_rules_js", version = "3.0.3")
 bazel_dep(name = "aspect_rules_ts", version = "3.10.1")
-bazel_dep(name = "bazel_skylib", version = "1.9.0")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "aspect_rules_esbuild", version = "0.26.0")
-bazel_dep(name = "rules_multitool", version = "1.3.0")
+bazel_dep(name = "rules_multitool", version = "1.11.1")
 bazel_dep(name = "rules_java", version = "9.3.0")
 bazel_dep(name = "rules_android", version = "0.7.3")
 bazel_dep(name = "contrib_rules_jvm", version = "0.32.0")
@@ -69,7 +69,7 @@ typescript.deps(
 use_repo(typescript, "npm_typescript")
 
 bazel_dep(name = "aspect_rules_lint", version = "2.9.1")
-bazel_dep(name = "buildifier_prebuilt", version = "8.2.1.2")
+bazel_dep(name = "buildifier_prebuilt", version = "10.3.0.2")
 bazel_dep(name = "ape", version = "1.1.0")
 # This is for formatting and linting
 # bazel_dep(name = "toolchains_llvm", version = "1.1.2")

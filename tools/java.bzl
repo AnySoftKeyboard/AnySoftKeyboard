@@ -10,5 +10,5 @@ def java_junit5_test(name, size = "small", tags = None, **kwargs):
         name = name,
         size = size,
         tags = tags,
-        **kwargs
+        **kwargs,
     )

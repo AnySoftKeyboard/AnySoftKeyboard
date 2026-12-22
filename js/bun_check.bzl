@@ -6,7 +6,7 @@ def _bun_check_impl(ctx):
         template = ctx.file._template,
         output = out,
         substitutions = {
-            "@@BUN_RLOCATION@@": ctx.expand_location(
+            "%BUN_RLOCATION%": ctx.expand_location(
                 "$(rlocationpath {})".format(ctx.attr._bun.label),
                 targets = [ctx.attr._bun],
             ),
