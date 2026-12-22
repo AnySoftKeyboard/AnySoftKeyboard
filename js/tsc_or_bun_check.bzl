@@ -1,18 +1,19 @@
 """Rule that dispatches tsc emit actions to tsc and --noEmit checks to bun check."""
 
-def _rlocation_path(ctx, file):
-    if file.short_path.startswith("../"):
-        return file.short_path[3:]
-    return "{}/{}".format(ctx.workspace_name, file.short_path)
-
 def _tsc_or_bun_check_impl(ctx):
     out = ctx.actions.declare_file(ctx.label.name + ".sh")
     ctx.actions.expand_template(
         template = ctx.file._template,
         output = out,
         substitutions = {
-            "@@BUN_RLOCATION@@": _rlocation_path(ctx, ctx.executable.bun),
-            "@@TSC_RLOCATION@@": _rlocation_path(ctx, ctx.executable.tsc),
+            "@@BUN_RLOCATION@@": ctx.expand_location(
+                "$(rlocationpath {})".format(ctx.attr.bun.label),
+                targets = [ctx.attr.bun],
+            ),
+            "@@TSC_RLOCATION@@": ctx.expand_location(
+                "$(rlocationpath {})".format(ctx.attr.tsc.label),
+                targets = [ctx.attr.tsc],
+            ),
         },
         is_executable = True,
     )
