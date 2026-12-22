@@ -24,7 +24,8 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ClipboardV11 implements Clipboard {
+// Unsupported API level
+public abstract class ClipboardV11 implements Clipboard {
   private static final int MAX_ENTRIES_INDEX = 15;
 
   protected final List<CharSequence> mEntries = new ArrayList<>(16);

@@ -8,12 +8,10 @@
     <string name="unicode_people_quick_text_key_name">Люди</string>
     <string name="unicode_gestures_quick_text_key_name">Жесты</string>
     <string name="unicode_accessories_quick_text_key_name">Аксессуары</string>
-    <string name="unicode_animals_quick_text_key_name">Животные</string>
     <string name="unicode_food_quick_text_key_name">Питание</string>
     <string name="unicode_nature_quick_text_key_name">Природа</string>
     <string name="unicode_transport_quick_text_key_name">Транспорт</string>
     <string name="unicode_signs_quick_text_key_name">Знаки</string>
-    <string name="unicode_city_quick_text_key_name">Город</string>
     <string name="unicode_scape_quick_text_key_name">Ландшафт</string>
     <string name="unicode_activity_quick_text_key_name">Деятельность</string>
     <string name="unicode_office_quick_text_key_name">Офис</string>

@@ -20,8 +20,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.os.Build;
-import androidx.annotation.RequiresApi;
 import androidx.core.util.Consumer;
 import com.anysoftkeyboard.base.utils.Logger;
 
@@ -41,7 +39,6 @@ public class UserUnlockedReceiver extends BroadcastReceiver {
     }
   }
 
-  @RequiresApi(api = Build.VERSION_CODES.N)
   public static IntentFilter createIntentFilter() {
     return new IntentFilter(Intent.ACTION_USER_UNLOCKED);
   }

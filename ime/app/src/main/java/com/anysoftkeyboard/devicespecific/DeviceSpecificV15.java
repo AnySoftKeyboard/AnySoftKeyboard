@@ -17,11 +17,8 @@
 package com.anysoftkeyboard.devicespecific;
 
 import android.app.Dialog;
-import android.content.Context;
 import android.os.IBinder;
-import android.os.Vibrator;
 import android.text.TextUtils;
-import android.view.GestureDetector;
 import android.view.inputmethod.CorrectionInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
@@ -33,15 +30,11 @@ import com.anysoftkeyboard.keyboards.KeyboardAddOnAndBuilder;
 import java.util.ArrayList;
 import java.util.List;
 
-public class DeviceSpecificV15 implements DeviceSpecific {
+// Unsupported API level
+public abstract class DeviceSpecificV15 implements DeviceSpecific {
   @Override
   public String getApiLevel() {
     return "DeviceSpecificV15";
-  }
-
-  @Override
-  public GestureDetector createGestureDetector(Context appContext, AskOnGestureListener listener) {
-    return new AskV8GestureDetector(appContext, listener);
   }
 
   @Override
@@ -90,18 +83,8 @@ public class DeviceSpecificV15 implements DeviceSpecific {
           token, imeId, createSubtype(keyboardLocale, keyboardId));
   }
 
-  @Override
-  public Clipboard createClipboard(@NonNull Context applicationContext) {
-    return new ClipboardV11(applicationContext);
-  }
-
   protected InputMethodSubtype createSubtype(String locale, CharSequence keyboardId) {
     return new InputMethodSubtype(0, 0, locale, "", keyboardId.toString(), false, false);
-  }
-
-  @Override
-  public PressVibrator createPressVibrator(@NonNull Vibrator vibe) {
-    return new PressVibratorV1(vibe);
   }
 
   @Override

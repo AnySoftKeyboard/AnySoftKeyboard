@@ -16,10 +16,10 @@
 
 package com.anysoftkeyboard.devicespecific;
 
-import android.annotation.TargetApi;
 import android.content.Context;
+import androidx.annotation.RequiresApi;
 
-@TargetApi(28)
+@RequiresApi(28)
 public class ClipboardV28 extends ClipboardV16 {
 
   ClipboardV28(Context context) {

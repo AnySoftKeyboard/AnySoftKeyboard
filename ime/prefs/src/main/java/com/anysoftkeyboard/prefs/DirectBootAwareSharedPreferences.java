@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
@@ -57,55 +56,49 @@ public class DirectBootAwareSharedPreferences implements SharedPreferences {
   }
 
   private void obtainSharedPreferences() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-      Logger.i("DirectBootAwareSharedPreferences", "obtainSharedPreferences: new device");
-      if (UserManagerCompat.isUserUnlocked(mContext)) {
-        final List<OnSharedPreferenceChangeListener> listeners;
-        if (mActual instanceof NoOpSharedPreferences) {
-          listeners = ((NoOpSharedPreferences) mActual).mListeners;
-        } else {
-          listeners = Collections.emptyList();
-        }
-
-        Logger.i(
-            "DirectBootAwareSharedPreferences",
-            "obtainSharedPreferences: trying to create a SharedPreferences");
-        mActual = mSharedPreferencesFactory.create(mContext);
-        Logger.i("DirectBootAwareSharedPreferences", "obtainSharedPreferences: Success!");
-        for (OnSharedPreferenceChangeListener listener : listeners) {
-          mActual.registerOnSharedPreferenceChangeListener(listener);
-          // notify about changes
-          for (String key : mActual.getAll().keySet()) {
-            listener.onSharedPreferenceChanged(this, key);
-          }
-        }
-        mOnReadyListener.accept(this);
+    Logger.i("DirectBootAwareSharedPreferences", "obtainSharedPreferences: new device");
+    if (UserManagerCompat.isUserUnlocked(mContext)) {
+      final List<OnSharedPreferenceChangeListener> listeners;
+      if (mActual instanceof NoOpSharedPreferences) {
+        listeners = ((NoOpSharedPreferences) mActual).mListeners;
       } else {
-        Logger.w("DirectBootAwareSharedPreferences", "Device locked! Will fake Shared-Preferences");
-        mActual = new NoOpSharedPreferences();
-        Logger.i("DirectBootAwareSharedPreferences", "obtainSharedPreferences: registerReceiver");
-        ContextCompat.registerReceiver(
-            mContext,
-            new BroadcastReceiver() {
-              @Override
-              public void onReceive(Context context, Intent intent) {
-                Logger.i(
-                    "DirectBootAwareSharedPreferences",
-                    "mBootLockEndedReceiver: received '%s'",
-                    intent);
-                if (intent != null && Intent.ACTION_USER_UNLOCKED.equals(intent.getAction())) {
-                  context.unregisterReceiver(this);
-                  obtainSharedPreferences();
-                }
-              }
-            },
-            new IntentFilter(Intent.ACTION_USER_UNLOCKED),
-            ContextCompat.RECEIVER_EXPORTED);
+        listeners = Collections.emptyList();
       }
-    } else {
-      Logger.i("DirectBootAwareSharedPreferences", "obtainSharedPreferences: old device");
+
+      Logger.i(
+          "DirectBootAwareSharedPreferences",
+          "obtainSharedPreferences: trying to create a SharedPreferences");
       mActual = mSharedPreferencesFactory.create(mContext);
+      Logger.i("DirectBootAwareSharedPreferences", "obtainSharedPreferences: Success!");
+      for (OnSharedPreferenceChangeListener listener : listeners) {
+        mActual.registerOnSharedPreferenceChangeListener(listener);
+        // notify about changes
+        for (String key : mActual.getAll().keySet()) {
+          listener.onSharedPreferenceChanged(this, key);
+        }
+      }
       mOnReadyListener.accept(this);
+    } else {
+      Logger.w("DirectBootAwareSharedPreferences", "Device locked! Will fake Shared-Preferences");
+      mActual = new NoOpSharedPreferences();
+      Logger.i("DirectBootAwareSharedPreferences", "obtainSharedPreferences: registerReceiver");
+      ContextCompat.registerReceiver(
+          mContext,
+          new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+              Logger.i(
+                  "DirectBootAwareSharedPreferences",
+                  "mBootLockEndedReceiver: received '%s'",
+                  intent);
+              if (intent != null && Intent.ACTION_USER_UNLOCKED.equals(intent.getAction())) {
+                context.unregisterReceiver(this);
+                obtainSharedPreferences();
+              }
+            }
+          },
+          new IntentFilter(Intent.ACTION_USER_UNLOCKED),
+          ContextCompat.RECEIVER_EXPORTED);
     }
   }
 
