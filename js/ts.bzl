@@ -3,7 +3,7 @@
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
 load("//tools:linters.bzl", "oxlint_test")
 load(":oxc_emitter.bzl", "oxc_emit_dts")
-load(":tsc_emit_js.bzl", "tsc_emit_js")
+load(":swc_emit_js.bzl", "swc_emit_js")
 
 def ts_library(name, srcs, deps, tags = None, **kwargs):
     """
@@ -23,7 +23,7 @@ def ts_library(name, srcs, deps, tags = None, **kwargs):
     ts_project(
         name = name,
         srcs = srcs,
-        transpiler = tsc_emit_js,
+        transpiler = swc_emit_js,
         declaration = True,
         declaration_transpiler = oxc_emit_dts,
         isolated_typecheck = True,

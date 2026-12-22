@@ -7,21 +7,33 @@ ts_library(
     name = "checkers_lib",
     srcs = [
         "checker.ts",
-        "index.ts",
         "unique_addon_id.ts",
     ],
     visibility = ["//visibility:private"],
     deps = [
         "//:node_modules/@types/node",
-        "//:node_modules/commander",
         "//:node_modules/fast-xml-parser",
+    ],
+)
+
+ts_library(
+    name = "cli",
+    srcs = ["index.ts"],
+    visibility = ["//visibility:private"],
+    deps = [
+        ":checkers_lib",
+        "//:node_modules/@types/node",
+        "//:node_modules/commander",
     ],
 )
 
 js_binary(
     name = "checkers",
-    data = [":checkers_lib"],
-    entry_point = "index.js",
+    data = [
+        ":checkers_lib",
+        ":cli",
+    ],
+    entry_point = ":cli",
 )
 
 ts_test(

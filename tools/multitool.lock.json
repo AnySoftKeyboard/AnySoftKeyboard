@@ -207,5 +207,37 @@
         "cpu": "x86_64"
       }
     ]
+  },
+  "swc": {
+    "binaries": [
+      {
+        "kind": "file",
+        "url": "https://github.com/swc-project/swc/releases/download/v1.16.32/swc-linux-arm64-musl",
+        "sha256": "76878c369b4bf4dc65e60b62838c21ee66cde0aa62ae411404205f51ec00122f",
+        "os": "linux",
+        "cpu": "arm64"
+      },
+      {
+        "kind": "file",
+        "url": "https://github.com/swc-project/swc/releases/download/v1.16.32/swc-linux-x64-musl",
+        "sha256": "5dc5f6ce9c9ed2c0a792ade09e4f32b337abbd63837c911f07f478904d75149c",
+        "os": "linux",
+        "cpu": "x86_64"
+      },
+      {
+        "kind": "file",
+        "url": "https://github.com/swc-project/swc/releases/download/v1.16.32/swc-darwin-arm64",
+        "sha256": "351828d5d4ae60cdee983f99a168b8b2ce911b31d1ecf9bf1cde2ef49e3078c4",
+        "os": "macos",
+        "cpu": "arm64"
+      },
+      {
+        "kind": "file",
+        "url": "https://github.com/swc-project/swc/releases/download/v1.16.32/swc-darwin-x64",
+        "sha256": "82b6fd928635c1a1d581930538a2d78a692841eb5ab2cc2697ea68a24923eb05",
+        "os": "macos",
+        "cpu": "x86_64"
+      }
+    ]
   }
 }
