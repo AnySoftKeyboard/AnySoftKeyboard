@@ -1,4 +1,5 @@
 Personalized touch offset calibration with a details screen to inspect learned tap drift and reset profiles.
+Minimum Android version N (7.0, API level 24).
 Codebase modularization and build improvements.
 
 More: https://github.com/AnySoftKeyboard/AnySoftKeyboard/milestone/97

@@ -42,7 +42,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.shadows.ShadowDialog;
 
-@Config(sdk = Build.VERSION_CODES.M /*we are testing permissions here*/)
+@Config(sdk = Build.VERSION_CODES.N /*we are testing permissions here*/)
 public class MainFragmentTest extends RobolectricFragmentTestCase<MainFragment> {
 
   @Override

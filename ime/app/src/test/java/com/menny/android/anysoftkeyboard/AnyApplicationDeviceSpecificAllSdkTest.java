@@ -1,7 +1,6 @@
 package com.menny.android.anysoftkeyboard;
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
-import static org.robolectric.annotation.Config.OLDEST_SDK;
 
 import android.app.Application;
 import android.os.Build;
@@ -227,15 +226,6 @@ public abstract class AnyApplicationDeviceSpecificAllSdkTest {
     Assert.assertNotNull(pressVibrator);
     Assert.assertSame(
         mExpectedPressVibratorClass.get(Build.VERSION.SDK_INT), pressVibrator.getClass());
-  }
-
-  public static class AnyApplicationDeviceSpecificAllSdkShard1Test
-      extends AnyApplicationDeviceSpecificAllSdkTest {
-    @Test
-    @Config(minSdk = OLDEST_SDK, maxSdk = 23)
-    public void testCreateDeviceSpecificImplementation() {
-      testCreateDeviceSpecificImplementationImpl();
-    }
   }
 
   public static class AnyApplicationDeviceSpecificAllSdkShard2Test

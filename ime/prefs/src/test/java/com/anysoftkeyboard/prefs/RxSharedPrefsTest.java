@@ -532,7 +532,7 @@ public class RxSharedPrefsTest {
   }
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M /*first version to require runtime permissions*/)
+  @Config(sdk = Build.VERSION_CODES.N /*runtime permissions required on API 23+*/)
   public void testDoesNotAutoApplyPrefFileIfNoPermission() throws Exception {
     final Application context = getApplicationContext();
     final File autoApplyFile =
@@ -558,7 +558,7 @@ public class RxSharedPrefsTest {
   }
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M /*first version to require runtime permissions*/)
+  @Config(sdk = Build.VERSION_CODES.N /*runtime permissions required on API 23+*/)
   public void testDoesNotAutoApplyPrefFileIfNoApplyFile() throws Exception {
     final Application context = getApplicationContext();
     final File autoApplyFile =
@@ -580,7 +580,7 @@ public class RxSharedPrefsTest {
   }
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M /*first version to require runtime permissions*/)
+  @Config(sdk = Build.VERSION_CODES.N /*runtime permissions required on API 23+*/)
   public void testDoesNotCrashOnException() throws Exception {
     final Application context = getApplicationContext();
     final File autoApplyFile =
@@ -608,7 +608,7 @@ public class RxSharedPrefsTest {
   }
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M /*first version to require runtime permissions*/)
+  @Config(sdk = Build.VERSION_CODES.N /*runtime permissions required on API 23+*/)
   public void testHappyPathAppliesIfWritePermissionAndHasFile() throws Exception {
     final Application context = getApplicationContext();
     final File autoApplyFile =

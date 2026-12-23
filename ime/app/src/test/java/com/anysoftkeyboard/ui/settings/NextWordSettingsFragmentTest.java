@@ -12,7 +12,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
 
 @RunWith(AnySoftKeyboardRobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.M)
+@Config(sdk = Build.VERSION_CODES.N)
 public class NextWordSettingsFragmentTest
     extends RobolectricFragmentTestCase<NextWordSettingsFragment> {
   @Override

@@ -18,8 +18,8 @@ public class WizardPagesAdapterTest {
       new ActivityScenarioRule<>(MainSettingsActivity.class);
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M)
-  public void testHasPermissionsPageForAndroidM() {
+  @Config(sdk = Build.VERSION_CODES.N)
+  public void testHasPermissionsPageForAndroidN() {
     mRule
         .getScenario()
         .onActivity(

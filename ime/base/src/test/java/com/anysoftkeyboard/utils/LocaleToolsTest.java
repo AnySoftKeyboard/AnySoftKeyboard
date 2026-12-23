@@ -31,30 +31,6 @@ public class LocaleToolsTest {
     Locale.setDefault(Locale.US);
   }
 
-  @Test
-  @Config(sdk = Build.VERSION_CODES.M)
-  public void testSetAndResetValueAPI23() {
-    Assert.assertEquals(
-        "English (United States)",
-        mContext.getResources().getConfiguration().locale.getDisplayName());
-
-    LocaleTools.applyLocaleToContext(mContext, "ru");
-
-    Assert.assertEquals("ru", mContext.getResources().getConfiguration().locale.getLanguage());
-    Assert.assertEquals(
-        "Russian", mContext.getResources().getConfiguration().locale.getDisplayName());
-
-    LocaleTools.applyLocaleToContext(mContext, "");
-
-    Assert.assertEquals(
-        Locale.getDefault().getLanguage(),
-        mContext.getResources().getConfiguration().locale.getLanguage());
-
-    LocaleTools.applyLocaleToContext(mContext, "NONE_EXISTING");
-    // in this API level, Android is more strict, we can not set invalid values.
-    Assert.assertEquals("en", mContext.getResources().getConfiguration().locale.getLanguage());
-  }
-
   @SuppressLint("UseSdkSuppress")
   @RequiresApi(api = Build.VERSION_CODES.N)
   @Test

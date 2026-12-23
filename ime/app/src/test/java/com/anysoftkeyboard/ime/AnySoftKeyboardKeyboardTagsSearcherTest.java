@@ -20,7 +20,7 @@ import org.junit.Test;
 import org.mockito.Mockito;
 import org.robolectric.annotation.Config;
 
-@Config(sdk = Build.VERSION_CODES.M /* testing with minimum Robolectric 4.16 supported API */)
+@Config(sdk = Build.VERSION_CODES.N /* testing with minimum supported API 24 */)
 public class AnySoftKeyboardKeyboardTagsSearcherTest extends AnySoftKeyboardBaseTest {
 
   @Before
@@ -71,7 +71,7 @@ public class AnySoftKeyboardKeyboardTagsSearcherTest extends AnySoftKeyboardBase
         QuickKeyHistoryRecords.DEFAULT_EMOJI);
     mAnySoftKeyboardUnderTest.simulateTextTyping("fa");
     List suggestions = verifyAndCaptureSuggestion(true);
-    Assert.assertEquals(113, suggestions.size());
+    Assert.assertEquals(119, suggestions.size());
     Assert.assertEquals(
         AnySoftKeyboardKeyboardTagsSearcher.MAGNIFYING_GLASS_CHARACTER + "fa", suggestions.get(0));
 
@@ -95,32 +95,32 @@ public class AnySoftKeyboardKeyboardTagsSearcherTest extends AnySoftKeyboardBase
         QuickKeyHistoryRecords.DEFAULT_EMOJI);
     mAnySoftKeyboardUnderTest.simulateTextTyping("fa");
     List suggestions = verifyAndCaptureSuggestion(true);
-    Assert.assertEquals(113, suggestions.size());
+    Assert.assertEquals(119, suggestions.size());
     Assert.assertEquals(
         AnySoftKeyboardKeyboardTagsSearcher.MAGNIFYING_GLASS_CHARACTER + "fa", suggestions.get(0));
-    Assert.assertEquals("⏩", suggestions.get(1));
+    Assert.assertEquals("⏪", suggestions.get(1));
 
     mAnySoftKeyboardUnderTest.simulateKeyPress('c');
     suggestions = verifyAndCaptureSuggestion(true);
-    Assert.assertEquals(110, suggestions.size());
+    Assert.assertEquals(118, suggestions.size());
     Assert.assertEquals(
         AnySoftKeyboardKeyboardTagsSearcher.MAGNIFYING_GLASS_CHARACTER + "fac", suggestions.get(0));
-    Assert.assertEquals("☠", suggestions.get(1));
+    Assert.assertEquals("☹️", suggestions.get(1));
 
     mAnySoftKeyboardUnderTest.simulateKeyPress(KeyCodes.DELETE);
 
     suggestions = verifyAndCaptureSuggestion(true);
-    Assert.assertEquals(113, suggestions.size());
+    Assert.assertEquals(119, suggestions.size());
     Assert.assertEquals(
         AnySoftKeyboardKeyboardTagsSearcher.MAGNIFYING_GLASS_CHARACTER + "fa", suggestions.get(0));
-    Assert.assertEquals("⏩", suggestions.get(1));
+    Assert.assertEquals("⏪", suggestions.get(1));
 
     mAnySoftKeyboardUnderTest.simulateKeyPress('c');
     suggestions = verifyAndCaptureSuggestion(true);
-    Assert.assertEquals(110, suggestions.size());
+    Assert.assertEquals(118, suggestions.size());
     Assert.assertEquals(
         AnySoftKeyboardKeyboardTagsSearcher.MAGNIFYING_GLASS_CHARACTER + "fac", suggestions.get(0));
-    Assert.assertEquals("☠", suggestions.get(1));
+    Assert.assertEquals("☹️", suggestions.get(1));
   }
 
   @Test
@@ -134,11 +134,11 @@ public class AnySoftKeyboardKeyboardTagsSearcherTest extends AnySoftKeyboardBase
     mAnySoftKeyboardUnderTest.simulateTextTyping("face");
     List suggestions = verifyAndCaptureSuggestion(true);
     Assert.assertNotNull(suggestions);
-    Assert.assertEquals(110, suggestions.size());
+    Assert.assertEquals(112, suggestions.size());
     Assert.assertEquals(
         AnySoftKeyboardKeyboardTagsSearcher.MAGNIFYING_GLASS_CHARACTER + "face",
         suggestions.get(0));
-    Assert.assertEquals("☠", suggestions.get(1));
+    Assert.assertEquals("☹️", suggestions.get(1));
   }
 
   @Test
@@ -157,21 +157,21 @@ public class AnySoftKeyboardKeyboardTagsSearcherTest extends AnySoftKeyboardBase
     mAnySoftKeyboardUnderTest.simulateTextTyping(":face");
     List suggestions = verifyAndCaptureSuggestion(true);
     Assert.assertNotNull(suggestions);
-    Assert.assertEquals(110, suggestions.size());
+    Assert.assertEquals(112, suggestions.size());
 
     mAnySoftKeyboardUnderTest.simulateKeyPress(' ');
 
     mAnySoftKeyboardUnderTest.simulateTextTyping(":face");
     suggestions = verifyAndCaptureSuggestion(true);
     Assert.assertNotNull(suggestions);
-    Assert.assertEquals(110, suggestions.size());
+    Assert.assertEquals(112, suggestions.size());
 
     mAnySoftKeyboardUnderTest.pickSuggestionManually(1, "\uD83D\uDE00");
 
     mAnySoftKeyboardUnderTest.simulateTextTyping(":face");
     suggestions = verifyAndCaptureSuggestion(true);
     Assert.assertNotNull(suggestions);
-    Assert.assertEquals(110, suggestions.size());
+    Assert.assertEquals(112, suggestions.size());
   }
 
   @Test

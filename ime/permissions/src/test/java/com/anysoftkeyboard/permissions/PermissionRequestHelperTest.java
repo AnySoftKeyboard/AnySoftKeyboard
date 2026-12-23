@@ -57,8 +57,8 @@ public class PermissionRequestHelperTest {
   }
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M)
-  public void testCheckAlreadyHasPermissionsWithM() {
+  @Config(sdk = Build.VERSION_CODES.N)
+  public void testCheckAlreadyHasPermissionsWithN() {
     var appShadow = Shadows.shadowOf(RuntimeEnvironment.getApplication());
     appShadow.grantPermissions(
         Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_CONTACTS);

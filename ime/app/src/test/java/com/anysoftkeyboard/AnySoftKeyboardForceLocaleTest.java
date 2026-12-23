@@ -29,38 +29,6 @@ public class AnySoftKeyboardForceLocaleTest extends AnySoftKeyboardBaseTest {
     Locale.setDefault(Locale.US);
   }
 
-  @Test
-  @Config(sdk = Build.VERSION_CODES.M)
-  public void testSetAndResetValueAPI21() {
-    Assert.assertEquals(
-        "System",
-        getApplicationContext().getString(R.string.settings_default_force_locale_setting));
-    Assert.assertEquals(
-        "English (United States)",
-        mAnySoftKeyboardUnderTest.getResources().getConfiguration().locale.getDisplayName());
-
-    SharedPrefsHelper.setPrefsValue(R.string.settings_key_force_locale, "ru");
-
-    Assert.assertEquals(
-        "ru", mAnySoftKeyboardUnderTest.getResources().getConfiguration().locale.getLanguage());
-    Assert.assertEquals(
-        "Russian",
-        mAnySoftKeyboardUnderTest.getResources().getConfiguration().locale.getDisplayName());
-
-    SharedPrefsHelper.setPrefsValue(
-        R.string.settings_key_force_locale,
-        getApplicationContext().getString(R.string.settings_default_force_locale_setting));
-
-    Assert.assertEquals(
-        Locale.getDefault().getLanguage(),
-        mAnySoftKeyboardUnderTest.getResources().getConfiguration().locale.getLanguage());
-
-    SharedPrefsHelper.setPrefsValue(R.string.settings_key_force_locale, "NONE_EXISTING");
-    // in this API level, Android is more strict, we can not set invalid values.
-    Assert.assertEquals(
-        "en", mAnySoftKeyboardUnderTest.getResources().getConfiguration().locale.getLanguage());
-  }
-
   @RequiresApi(api = Build.VERSION_CODES.N)
   @Test
   @Config(sdk = Build.VERSION_CODES.N)

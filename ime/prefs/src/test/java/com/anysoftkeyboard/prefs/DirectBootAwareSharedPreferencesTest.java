@@ -110,20 +110,6 @@ public class DirectBootAwareSharedPreferencesTest {
   }
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M)
-  public void testDoesNotCreateReceiverIfOldVersion() {
-    DirectBootAwareSharedPreferences underTest =
-        new DirectBootAwareSharedPreferences(
-            ApplicationProvider.getApplicationContext(), sp -> {}, mFactory);
-    Assert.assertNotNull(underTest);
-    ShadowApplication shadowApplication =
-        Shadows.shadowOf((Application) ApplicationProvider.getApplicationContext());
-    Assert.assertFalse(
-        shadowApplication.getRegisteredReceivers().stream()
-            .anyMatch(w -> w.intentFilter.hasAction(Intent.ACTION_USER_UNLOCKED)));
-  }
-
-  @Test
   public void testDoesNotCreateReceiverIfNoNeed() {
     mFactory.setInDirectBoot(false);
     DirectBootAwareSharedPreferences underTest =
@@ -168,17 +154,6 @@ public class DirectBootAwareSharedPreferencesTest {
     Assert.assertFalse(
         shadowApplication.getRegisteredReceivers().stream()
             .anyMatch(w -> w.intentFilter.hasAction(Intent.ACTION_USER_UNLOCKED)));
-  }
-
-  @Test
-  @Config(sdk = Build.VERSION_CODES.M)
-  public void testCallsOnReadyAfterCreateOnOldDevices() {
-    final AtomicReference<SharedPreferences> called = new AtomicReference<>(null);
-    DirectBootAwareSharedPreferences underTest =
-        new DirectBootAwareSharedPreferences(
-            ApplicationProvider.getApplicationContext(), called::set, mFactory);
-    Assert.assertNotNull(underTest);
-    Assert.assertSame(underTest, called.get());
   }
 
   @Test

@@ -1,7 +1,5 @@
 package com.anysoftkeyboard;
 
-import static org.robolectric.annotation.Config.OLDEST_SDK;
-
 import android.os.Build;
 import com.anysoftkeyboard.test.TestUtils;
 import org.junit.Assert;
@@ -40,15 +38,6 @@ public abstract class AnySoftKeyboardStartUpAllSdkTest extends AnySoftKeyboardBa
     simulateFinishInputFlow();
 
     simulateOnStartInputFlow();
-  }
-
-  public static class AnySoftKeyboardStartUpAllSdkShard1Test
-      extends AnySoftKeyboardStartUpAllSdkTest {
-    @Test
-    @Config(minSdk = OLDEST_SDK, maxSdk = 23)
-    public void testBasicWorks() {
-      testBasicWorks_impl();
-    }
   }
 
   public static class AnySoftKeyboardStartUpAllSdkShard2Test
