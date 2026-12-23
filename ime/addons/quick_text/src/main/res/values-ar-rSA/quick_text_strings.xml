@@ -8,12 +8,10 @@
     <string name="unicode_people_quick_text_key_name">الناس</string>
     <string name="unicode_gestures_quick_text_key_name">الحركات</string>
     <string name="unicode_accessories_quick_text_key_name">الأدوات و اللوازم</string>
-    <string name="unicode_animals_quick_text_key_name">الحيوانات</string>
     <string name="unicode_food_quick_text_key_name">الأكل و الغذاء</string>
     <string name="unicode_nature_quick_text_key_name">الطبيعة</string>
     <string name="unicode_transport_quick_text_key_name">النقل</string>
     <string name="unicode_signs_quick_text_key_name">العلامات</string>
-    <string name="unicode_city_quick_text_key_name">المدينة</string>
     <string name="unicode_activity_quick_text_key_name">الأنشطة</string>
     <string name="unicode_office_quick_text_key_name">المكتب</string>
     <string name="unicode_occasions_quick_text_key_name">المناسبات</string>

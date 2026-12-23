@@ -20,7 +20,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
-import android.os.Build;
 import android.os.IBinder;
 import android.text.TextUtils;
 import android.util.Log;
@@ -222,14 +221,12 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
         PackagesChangedReceiver.createIntentFilter(),
         ContextCompat.RECEIVER_EXPORTED);
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-      mUserUnlockedReceiver = new UserUnlockedReceiver(this::onUserUnlocked);
-      ContextCompat.registerReceiver(
-          this,
-          mUserUnlockedReceiver,
-          UserUnlockedReceiver.createIntentFilter(),
-          ContextCompat.RECEIVER_EXPORTED);
-    }
+    mUserUnlockedReceiver = new UserUnlockedReceiver(this::onUserUnlocked);
+    ContextCompat.registerReceiver(
+        this,
+        mUserUnlockedReceiver,
+        UserUnlockedReceiver.createIntentFilter(),
+        ContextCompat.RECEIVER_EXPORTED);
 
     addDisposable(
         prefs()

@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config;
 public class EmojiUtilsRobolectricTest {
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M)
+  @Config(sdk = Build.VERSION_CODES.N)
   public void testIsRenderable() {
     Paint paint = Mockito.mock(Paint.class);
 

@@ -8,14 +8,11 @@
     <string name="quick_text_short_smiley_key_output">:)\u0020</string>
     <string name="quick_text_smiley_key_unicode_output">😃</string>
     <string name="quick_text_smiley_key_unicode_people_output">👶</string>
-    <string name="quick_text_smiley_key_unicode_gestures_output">💋</string>
     <string name="quick_text_smiley_key_unicode_accessories_output">💄</string>
-    <string name="quick_text_smiley_key_unicode_animals_output">🐕</string>
     <string name="quick_text_smiley_key_unicode_food_output">🍕</string>
     <string name="quick_text_smiley_key_unicode_nature_output">🌻</string>
     <string name="quick_text_smiley_key_unicode_transport_output">🚗</string>
     <string name="quick_text_smiley_key_unicode_signs_output">♈</string>
-    <string name="quick_text_smiley_key_unicode_city_output">🏠</string>
     <string name="quick_text_smiley_key_unicode_scape_output">⛰</string>
     <string name="quick_text_smiley_key_unicode_activity_output">🏀</string>
     <string name="quick_text_smiley_key_unicode_office_output">📊</string>

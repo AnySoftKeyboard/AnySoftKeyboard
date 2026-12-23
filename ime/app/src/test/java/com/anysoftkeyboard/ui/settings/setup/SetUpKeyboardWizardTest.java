@@ -1,6 +1,5 @@
 package com.anysoftkeyboard.ui.settings.setup;
 
-import android.annotation.TargetApi;
 import android.database.ContentObserver;
 import android.os.Build;
 import android.provider.Settings;
@@ -33,9 +32,8 @@ public class SetUpKeyboardWizardTest {
     InputMethodManagerShadow.setKeyboardEnabled(RuntimeEnvironment.getApplication(), false);
   }
 
-  @TargetApi(Build.VERSION_CODES.M)
   @Test
-  @Config(sdk = Build.VERSION_CODES.M)
+  @Config(sdk = Build.VERSION_CODES.N)
   public void testHasPermissionsPage() {
     mActivityScenarioRule.getScenario().moveToState(Lifecycle.State.STARTED);
     mActivityScenarioRule

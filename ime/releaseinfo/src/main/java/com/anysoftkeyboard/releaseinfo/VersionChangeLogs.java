@@ -18,6 +18,7 @@ public class VersionChangeLogs {
             Uri.parse("https://github.com/AnySoftKeyboard/AnySoftKeyboard/milestone/97"),
             "Personalized touch offset calibration adapts key touch detection to your tap drift,"
                 + " with a settings screen to inspect and reset profiles.",
+            "Minimum Android version N (7.0, API level 24).",
             "Continued codebase modularization (:ime:keyboards) and stability improvements.",
             "YABTU."));
 

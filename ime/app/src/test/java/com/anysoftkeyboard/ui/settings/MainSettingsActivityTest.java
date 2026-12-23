@@ -173,7 +173,7 @@ public class MainSettingsActivityTest {
   }
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M)
+  @Config(sdk = Build.VERSION_CODES.N)
   public void testContactsPermissionRequestedWhenNotGranted() {
     Shadows.shadowOf((Application) ApplicationProvider.getApplicationContext())
         .denyPermissions(Manifest.permission.READ_CONTACTS);
@@ -195,7 +195,7 @@ public class MainSettingsActivityTest {
   }
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M)
+  @Config(sdk = Build.VERSION_CODES.N)
   public void testContactsPermissionRevokedFromNotification() {
     SharedPrefsHelper.setPrefsValue(R.string.settings_key_use_contacts_dictionary, true);
     Shadows.shadowOf((Application) ApplicationProvider.getApplicationContext())
@@ -216,7 +216,7 @@ public class MainSettingsActivityTest {
   }
 
   @Test(expected = IllegalArgumentException.class)
-  @Config(sdk = Build.VERSION_CODES.M)
+  @Config(sdk = Build.VERSION_CODES.N)
   public void testFailsIfUnknownPermission() {
     Intent requestIntent = getContactsIntent();
     requestIntent.putExtra(

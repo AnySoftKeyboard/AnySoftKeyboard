@@ -19,7 +19,8 @@ package com.anysoftkeyboard.devicespecific;
 import android.content.Context;
 import androidx.annotation.NonNull;
 
-public class DeviceSpecificV16 extends DeviceSpecificV15 {
+// Unsupported API level
+public abstract class DeviceSpecificV16 extends DeviceSpecificV15 {
   @Override
   public String getApiLevel() {
     return "DeviceSpecificV16";

@@ -23,7 +23,7 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ContentProviderController;
 import org.robolectric.annotation.Config;
 
-@Config(sdk = Build.VERSION_CODES.M)
+@Config(sdk = Build.VERSION_CODES.N)
 public class UserDictionaryEditorFragmentTest
     extends RobolectricFragmentTestCase<UserDictionaryEditorFragment> {
 

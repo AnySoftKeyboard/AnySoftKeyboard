@@ -16,7 +16,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 @RunWith(AnySoftKeyboardRobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.M) /*this view has no usage before API 30*/
+@Config(sdk = Build.VERSION_CODES.N) /*this view has no usage before API 30*/
 public class ScrollViewAsMainChildTest {
 
   private ScrollViewAsMainChild buildViewUnderTest() {

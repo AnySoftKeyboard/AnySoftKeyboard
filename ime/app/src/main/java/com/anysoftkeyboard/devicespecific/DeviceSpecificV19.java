@@ -20,7 +20,8 @@ import android.content.Context;
 import android.view.GestureDetector;
 import android.view.inputmethod.InputMethodSubtype;
 
-public class DeviceSpecificV19 extends DeviceSpecificV16 {
+// Unsupported API level
+public abstract class DeviceSpecificV19 extends DeviceSpecificV16 {
   @Override
   public String getApiLevel() {
     return "DeviceSpecificV19";

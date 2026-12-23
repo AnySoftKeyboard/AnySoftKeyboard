@@ -45,20 +45,6 @@ public class QuickTextSettingsFragmentTest
     Assert.assertFalse(preference.isEnabled());
   }
 
-  @Test
-  @Config(sdk = Build.VERSION_CODES.M)
-  public void testInvisibleBeforeN() {
-    Preference preference = startFragment().findPreference("settings_key_default_emoji_skin_tone");
-    Assert.assertNotNull(preference);
-    Assert.assertFalse(preference.isVisible());
-    Assert.assertFalse(preference.isEnabled());
-
-    preference = startFragment().findPreference("settings_key_default_emoji_gender");
-    Assert.assertNotNull(preference);
-    Assert.assertFalse(preference.isVisible());
-    Assert.assertFalse(preference.isEnabled());
-  }
-
   @Override
   protected int getStartFragmentNavigationId() {
     return R.id.quickTextSettingsFragment;

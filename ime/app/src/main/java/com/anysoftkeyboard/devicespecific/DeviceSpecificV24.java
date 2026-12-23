@@ -16,10 +16,10 @@
 
 package com.anysoftkeyboard.devicespecific;
 
-import android.annotation.TargetApi;
+import android.os.Vibrator;
 import android.view.inputmethod.InputMethodSubtype;
+import androidx.annotation.NonNull;
 
-@TargetApi(24)
 public class DeviceSpecificV24 extends DeviceSpecificV19 {
   @Override
   public String getApiLevel() {
@@ -31,5 +31,10 @@ public class DeviceSpecificV24 extends DeviceSpecificV19 {
       String locale, CharSequence keyboardId) {
     // adding languageTag
     return super.buildAndFillSubtypeBuilder(locale, keyboardId).setLanguageTag(locale);
+  }
+
+  @Override
+  public PressVibrator createPressVibrator(@NonNull Vibrator vibe) {
+    return new PressVibratorV1(vibe);
   }
 }

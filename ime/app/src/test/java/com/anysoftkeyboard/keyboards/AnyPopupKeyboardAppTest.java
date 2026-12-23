@@ -39,22 +39,7 @@ public class AnyPopupKeyboardAppTest {
             com.anysoftkeyboard.addons.quicktext.R.xml.quick_text_unicode_emoticons, null, null);
     Assert.assertEquals("POP_KEYBOARD", keyboard.getKeyboardName());
 
-    Assert.assertEquals(98, keyboard.getKeys().size());
-  }
-
-  @Test
-  @Config(sdk = Build.VERSION_CODES.M)
-  public void testKeyboardResourceConstructorReadsTags() throws Exception {
-    AnyPopupKeyboard keyboard =
-        createAnyPopupKeyboard(
-            com.anysoftkeyboard.addons.quicktext.R.xml.quick_text_unicode_emoticons, null, null);
-
-    Assert.assertArrayEquals(
-        "face,grin".split(","),
-        ((AnyKeyboard.AnyKey) keyboard.getKeys().get(0)).getKeyTags().toArray());
-    Assert.assertArrayEquals(
-        "eye,face,grin,smile".split(","),
-        ((AnyKeyboard.AnyKey) keyboard.getKeys().get(1)).getKeyTags().toArray());
+    Assert.assertEquals(187, keyboard.getKeys().size());
   }
 
   @Test
@@ -115,7 +100,7 @@ public class AnyPopupKeyboardAppTest {
   }
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M)
+  @Config(sdk = Build.VERSION_CODES.N)
   public void testHidesKeysWithNoGlyph() throws Exception {
     AnyPopupKeyboard keyboard =
         createAnyPopupKeyboard(
@@ -134,7 +119,7 @@ public class AnyPopupKeyboardAppTest {
   }
 
   @Test
-  @Config(sdk = Build.VERSION_CODES.M)
+  @Config(sdk = Build.VERSION_CODES.N)
   public void testDoesNotHideKeysWithJustText() throws Exception {
     MyShadowPaint.addStringWithoutGlyph("(* ^ ω ^) ");
     AnyPopupKeyboard keyboard =

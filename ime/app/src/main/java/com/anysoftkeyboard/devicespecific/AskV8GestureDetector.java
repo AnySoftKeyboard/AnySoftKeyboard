@@ -22,7 +22,7 @@ import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import androidx.annotation.NonNull;
 
-public class AskV8GestureDetector extends GestureDetector {
+public abstract class AskV8GestureDetector extends GestureDetector {
   private static final int NOT_A_POINTER_ID = -1;
 
   protected final ScaleGestureDetector mScaleGestureDetector;
