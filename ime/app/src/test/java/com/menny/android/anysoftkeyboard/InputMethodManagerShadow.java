@@ -7,6 +7,7 @@ import android.os.IBinder;
 import android.provider.Settings;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.view.inputmethod.InputMethodSubtype;
 import com.google.common.collect.ImmutableList;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +24,10 @@ public class InputMethodManagerShadow extends org.robolectric.shadows.ShadowInpu
   private int mLastStatusIconId;
   private IBinder mLastStatusIconImeToken;
   private InputMethodInfo mCurrentInputMethodInfo;
+  private String mLastAdditionalSubtypesImeId;
+  private InputMethodSubtype[] mLastAdditionalSubtypes;
+  private String mLastExplicitlyEnabledImeId;
+  private int[] mLastExplicitlyEnabledSubtypeHashCodes;
 
   public InputMethodManagerShadow() {
     // adding three IMEs, ASK, Google, and AOSP (disabled)
@@ -138,5 +143,33 @@ public class InputMethodManagerShadow extends org.robolectric.shadows.ShadowInpu
 
   public IBinder getLastStatusIconImeToken() {
     return mLastStatusIconImeToken;
+  }
+
+  @Implementation
+  public void setAdditionalInputMethodSubtypes(String id, InputMethodSubtype[] subtypes) {
+    mLastAdditionalSubtypesImeId = id;
+    mLastAdditionalSubtypes = subtypes;
+  }
+
+  @Implementation
+  public void setExplicitlyEnabledInputMethodSubtypes(String id, int[] subtypeHashCodes) {
+    mLastExplicitlyEnabledImeId = id;
+    mLastExplicitlyEnabledSubtypeHashCodes = subtypeHashCodes;
+  }
+
+  public String getLastAdditionalSubtypesImeId() {
+    return mLastAdditionalSubtypesImeId;
+  }
+
+  public InputMethodSubtype[] getLastAdditionalSubtypes() {
+    return mLastAdditionalSubtypes;
+  }
+
+  public String getLastExplicitlyEnabledImeId() {
+    return mLastExplicitlyEnabledImeId;
+  }
+
+  public int[] getLastExplicitlyEnabledSubtypeHashCodes() {
+    return mLastExplicitlyEnabledSubtypeHashCodes;
   }
 }

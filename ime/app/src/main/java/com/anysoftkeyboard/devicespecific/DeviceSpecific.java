@@ -18,6 +18,7 @@ package com.anysoftkeyboard.devicespecific;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.inputmethodservice.InputMethodService;
 import android.os.IBinder;
 import android.os.Vibrator;
 import android.view.GestureDetector;
@@ -42,12 +43,14 @@ public interface DeviceSpecific {
       @NonNull String imeId,
       @NonNull List<KeyboardAddOnAndBuilder> builders);
 
-  void reportCurrentInputMethodSubtypes(
+  boolean reportCurrentInputMethodSubtypes(
+      @NonNull InputMethodService inputMethodService,
       @NonNull InputMethodManager inputMethodManager,
       @NonNull String imeId,
-      @NonNull IBinder token,
+      @Nullable IBinder token,
       @Nullable String keyboardLocale,
-      @NonNull CharSequence keyboardId);
+      @NonNull CharSequence keyboardId,
+      @Nullable CharSequence keyboardName);
 
   Clipboard createClipboard(@NonNull Context applicationContext);
 

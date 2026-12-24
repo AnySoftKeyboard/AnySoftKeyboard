@@ -18,7 +18,12 @@ package com.anysoftkeyboard.devicespecific;
 
 import android.annotation.TargetApi;
 import android.content.Context;
+import android.inputmethodservice.InputMethodService;
+import android.os.IBinder;
+import android.text.TextUtils;
+import android.view.inputmethod.InputMethodManager;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 @TargetApi(28)
 public class DeviceSpecificV28 extends DeviceSpecificV26 {
@@ -30,5 +35,22 @@ public class DeviceSpecificV28 extends DeviceSpecificV26 {
   @Override
   public Clipboard createClipboard(@NonNull Context applicationContext) {
     return new ClipboardV28(applicationContext);
+  }
+
+  @Override
+  public boolean reportCurrentInputMethodSubtypes(
+      @NonNull InputMethodService inputMethodService,
+      @NonNull InputMethodManager inputMethodManager,
+      @NonNull String imeId,
+      @Nullable IBinder token,
+      @Nullable String keyboardLocale,
+      @NonNull CharSequence keyboardId,
+      @Nullable CharSequence keyboardName) {
+    if (!TextUtils.isEmpty(keyboardLocale)) {
+      inputMethodService.switchInputMethod(
+          imeId, createSubtype(keyboardLocale, keyboardId, keyboardName));
+      return true;
+    }
+    return false;
   }
 }

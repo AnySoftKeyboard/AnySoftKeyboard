@@ -44,6 +44,9 @@ import com.anysoftkeyboard.devicespecific.DeviceSpecificV24;
 import com.anysoftkeyboard.devicespecific.DeviceSpecificV26;
 import com.anysoftkeyboard.devicespecific.DeviceSpecificV28;
 import com.anysoftkeyboard.devicespecific.DeviceSpecificV29;
+import com.anysoftkeyboard.devicespecific.DeviceSpecificV33;
+import com.anysoftkeyboard.devicespecific.DeviceSpecificV34;
+import com.anysoftkeyboard.devicespecific.DeviceSpecificV37;
 import com.anysoftkeyboard.dictionaries.ExternalDictionaryFactory;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtension;
 import com.anysoftkeyboard.keyboardextensions.KeyboardExtensionFactory;
@@ -172,7 +175,9 @@ public class AnyApplication extends Application {
     if (Build.VERSION.SDK_INT < 28) return new DeviceSpecificV26();
     if (Build.VERSION.SDK_INT < 29) return new DeviceSpecificV28();
     if (Build.VERSION.SDK_INT < 33) return new DeviceSpecificV29();
-    return new com.anysoftkeyboard.devicespecific.DeviceSpecificV33();
+    if (Build.VERSION.SDK_INT < 34) return new DeviceSpecificV33();
+    if (Build.VERSION.SDK_INT < 37) return new DeviceSpecificV34();
+    return new DeviceSpecificV37();
   }
 
   @Override
