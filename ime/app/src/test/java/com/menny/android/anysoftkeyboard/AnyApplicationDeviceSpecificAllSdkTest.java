@@ -23,6 +23,7 @@ import com.anysoftkeyboard.devicespecific.DeviceSpecificV26;
 import com.anysoftkeyboard.devicespecific.DeviceSpecificV28;
 import com.anysoftkeyboard.devicespecific.DeviceSpecificV29;
 import com.anysoftkeyboard.devicespecific.DeviceSpecificV33;
+import com.anysoftkeyboard.devicespecific.DeviceSpecificV34;
 import com.anysoftkeyboard.devicespecific.PressVibrator;
 import com.anysoftkeyboard.devicespecific.PressVibratorV1;
 import com.anysoftkeyboard.devicespecific.PressVibratorV26;
@@ -75,9 +76,9 @@ public abstract class AnyApplicationDeviceSpecificAllSdkTest {
           DeviceSpecificV29.class,
           DeviceSpecificV29.class,
           DeviceSpecificV33.class,
-          DeviceSpecificV33.class,
-          DeviceSpecificV33.class,
-          DeviceSpecificV33.class);
+          DeviceSpecificV34.class,
+          DeviceSpecificV34.class,
+          DeviceSpecificV34.class);
 
   private final List<Class<? extends Clipboard>> mExpectedClipboardClass =
       Arrays.asList(

@@ -16,8 +16,10 @@
 
 package com.anysoftkeyboard.ime;
 
+import android.os.IBinder;
 import android.text.TextUtils;
 import android.view.View;
+import android.view.Window;
 import android.view.inputmethod.InputMethodSubtype;
 import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
@@ -40,6 +42,7 @@ public abstract class AnySoftKeyboardKeyboardSwitchedListener extends AnySoftKey
   private boolean mInAlphabetKeyboardMode = true;
 
   @Nullable private CharSequence mExpectedSubtypeChangeKeyboardId;
+  @Nullable private CharSequence mLastReportedSubtypeKeyboardId;
 
   private int mLastPrimaryInNonAlphabetKeyboard = 0;
 
@@ -84,6 +87,8 @@ public abstract class AnySoftKeyboardKeyboardSwitchedListener extends AnySoftKey
   public void onAddOnsCriticalChange() {
     mKeyboardSwitcher.flushKeyboardsCache();
     super.onAddOnsCriticalChange();
+    onAvailableKeyboardsChanged(
+        AnyApplication.getKeyboardFactory(getApplicationContext()).getEnabledAddOns());
   }
 
   @Override
@@ -91,15 +96,25 @@ public abstract class AnySoftKeyboardKeyboardSwitchedListener extends AnySoftKey
     mCurrentAlphabetKeyboard = keyboard;
 
     mInAlphabetKeyboardMode = true;
-    // about to report, so setting what is the expected keyboard ID (to discard the event
-    mExpectedSubtypeChangeKeyboardId = mCurrentAlphabetKeyboard.getKeyboardId();
+    final String keyboardLocale = keyboard.getDefaultDictionaryLocale();
+    // about to report, so setting what is the expected keyboard ID (to discard the event)
+    if (TextUtils.isEmpty(keyboardLocale)) {
+      mExpectedSubtypeChangeKeyboardId = null;
+    } else if (!TextUtils.equals(mLastReportedSubtypeKeyboardId, keyboard.getKeyboardId())) {
+      mExpectedSubtypeChangeKeyboardId = keyboard.getKeyboardId();
+      mLastReportedSubtypeKeyboardId = keyboard.getKeyboardId();
+    }
+    final Window window = getWindow() != null ? getWindow().getWindow() : null;
+    final IBinder token = window != null ? window.getAttributes().token : null;
     AnyApplication.getDeviceSpecific()
         .reportCurrentInputMethodSubtypes(
+            this,
             getInputMethodManager(),
             getSettingsInputMethodId(),
-            getWindow().getWindow().getAttributes().token,
-            keyboard.getLocale().toString(),
-            keyboard.getKeyboardId());
+            token,
+            keyboardLocale,
+            keyboard.getKeyboardId(),
+            keyboard.getKeyboardName());
 
     setKeyboardForView(keyboard);
   }
@@ -169,6 +184,9 @@ public abstract class AnySoftKeyboardKeyboardSwitchedListener extends AnySoftKey
 
     if (shouldConsumeSubtypeChangedEvent(newSubtypeExtraValue)) {
       mKeyboardSwitcher.nextAlphabetKeyboard(getCurrentInputEditorInfo(), newSubtypeExtraValue);
+      if (TextUtils.equals(mExpectedSubtypeChangeKeyboardId, newSubtypeExtraValue)) {
+        mExpectedSubtypeChangeKeyboardId = null;
+      }
     }
   }
 

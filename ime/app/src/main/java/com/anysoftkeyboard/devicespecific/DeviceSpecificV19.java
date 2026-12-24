@@ -19,6 +19,8 @@ package com.anysoftkeyboard.devicespecific;
 import android.content.Context;
 import android.view.GestureDetector;
 import android.view.inputmethod.InputMethodSubtype;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 // Unsupported API level
 public abstract class DeviceSpecificV19 extends DeviceSpecificV16 {
@@ -33,12 +35,17 @@ public abstract class DeviceSpecificV19 extends DeviceSpecificV16 {
   }
 
   @Override
-  protected InputMethodSubtype createSubtype(String locale, CharSequence keyboardId) {
-    return buildAndFillSubtypeBuilder(locale, keyboardId).build();
+  protected InputMethodSubtype createSubtype(
+      @NonNull String locale,
+      @NonNull CharSequence keyboardId,
+      @Nullable CharSequence keyboardName) {
+    return buildAndFillSubtypeBuilder(locale, keyboardId, keyboardName).build();
   }
 
   protected InputMethodSubtype.InputMethodSubtypeBuilder buildAndFillSubtypeBuilder(
-      String locale, CharSequence keyboardId) {
+      @NonNull String locale,
+      @NonNull CharSequence keyboardId,
+      @Nullable CharSequence keyboardName) {
     return new InputMethodSubtype.InputMethodSubtypeBuilder()
         .setSubtypeNameResId(0)
         .setSubtypeId(calculateSubtypeIdFromKeyboardId(keyboardId))
@@ -54,6 +61,7 @@ public abstract class DeviceSpecificV19 extends DeviceSpecificV16 {
       hash = hash * 31L + keyboardId.charAt(i);
     }
 
-    return (int) (hash ^ (hash >>> 32));
+    int subtypeId = (int) (hash ^ (hash >>> 32));
+    return subtypeId != 0 ? subtypeId : 1;
   }
 }

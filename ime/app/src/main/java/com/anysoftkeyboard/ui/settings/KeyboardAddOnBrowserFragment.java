@@ -16,6 +16,9 @@
 
 package com.anysoftkeyboard.ui.settings;
 
+import android.content.ComponentName;
+import android.content.Context;
+import android.view.inputmethod.InputMethodManager;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.ItemTouchHelper;
@@ -26,6 +29,7 @@ import com.anysoftkeyboard.keyboards.KeyboardAddOnAndBuilder;
 import com.anysoftkeyboard.keyboards.views.DemoAnyKeyboardView;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
+import com.menny.android.anysoftkeyboard.SoftKeyboard;
 
 public class KeyboardAddOnBrowserFragment
     extends AbstractAddOnsBrowserFragment<KeyboardAddOnAndBuilder> {
@@ -55,6 +59,21 @@ public class KeyboardAddOnBrowserFragment
   @Override
   protected int getMarketSearchTitle() {
     return R.string.search_market_for_keyboard_addons;
+  }
+
+  @Override
+  protected void onEnabledAddOnsChanged() {
+    super.onEnabledAddOnsChanged();
+    final Context appContext = requireContext().getApplicationContext();
+    final InputMethodManager imm =
+        (InputMethodManager) appContext.getSystemService(Context.INPUT_METHOD_SERVICE);
+    if (imm != null) {
+      AnyApplication.getDeviceSpecific()
+          .reportInputMethodSubtypes(
+              imm,
+              new ComponentName(appContext, SoftKeyboard.class).flattenToShortString(),
+              AnyApplication.getKeyboardFactory(appContext).getEnabledAddOns());
+    }
   }
 
   @Override

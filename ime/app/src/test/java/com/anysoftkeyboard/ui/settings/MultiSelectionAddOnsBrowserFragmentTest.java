@@ -1,17 +1,23 @@
 package com.anysoftkeyboard.ui.settings;
 
 import android.annotation.TargetApi;
+import android.content.ComponentName;
+import android.content.Context;
 import android.os.Build;
 import android.view.Menu;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.RecyclerView;
 import com.anysoftkeyboard.RobolectricFragmentTestCase;
+import com.menny.android.anysoftkeyboard.InputMethodManagerShadow;
 import com.menny.android.anysoftkeyboard.R;
+import com.menny.android.anysoftkeyboard.SoftKeyboard;
 import org.junit.Assert;
 import org.junit.Test;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadow.api.Shadow;
 
 @TargetApi(Build.VERSION_CODES.JELLY_BEAN)
 public class MultiSelectionAddOnsBrowserFragmentTest
@@ -80,5 +86,34 @@ public class MultiSelectionAddOnsBrowserFragmentTest
     Assert.assertNotNull(menu);
     Assert.assertNotNull(menu.findItem(R.id.add_on_market_search_menu_option));
     Assert.assertTrue(menu.findItem(R.id.add_on_market_search_menu_option).isVisible());
+  }
+
+  @Test
+  @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+  public void testTogglingKeyboardReportsUpdatedSubtypesOnApi34() {
+    KeyboardAddOnBrowserFragment fragment = startFragment();
+    final Context appContext = fragment.requireContext().getApplicationContext();
+    final InputMethodManager imm =
+        (InputMethodManager) appContext.getSystemService(Context.INPUT_METHOD_SERVICE);
+    final InputMethodManagerShadow immShadow = Shadow.extract(imm);
+    final RecyclerView recyclerView = (RecyclerView) fragment.getView();
+    Assert.assertNotNull(recyclerView);
+    recyclerView.measure(
+        View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+    recyclerView.layout(0, 0, 1080, 1920);
+    final RecyclerView.ViewHolder secondItem = recyclerView.findViewHolderForAdapterPosition(1);
+    Assert.assertNotNull(secondItem);
+
+    secondItem.itemView.performClick();
+
+    final String expectedImeId =
+        new ComponentName(appContext, SoftKeyboard.class).flattenToShortString();
+    Assert.assertEquals(expectedImeId, immShadow.getLastAdditionalSubtypesImeId());
+    Assert.assertNotNull(immShadow.getLastAdditionalSubtypes());
+    Assert.assertEquals(2, immShadow.getLastAdditionalSubtypes().length);
+    Assert.assertEquals(expectedImeId, immShadow.getLastExplicitlyEnabledImeId());
+    Assert.assertNotNull(immShadow.getLastExplicitlyEnabledSubtypeHashCodes());
+    Assert.assertEquals(2, immShadow.getLastExplicitlyEnabledSubtypeHashCodes().length);
   }
 }

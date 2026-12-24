@@ -142,6 +142,7 @@ public abstract class AbstractAddOnsBrowserFragment<E extends AddOn> extends Fra
         if (!mIsSingleSelection) {
           ((AddOnsFactory.MultipleAddOnsFactory<E>) mFactory).setAddOnsOrder(mAllAddOns);
         }
+        onEnabledAddOnsChanged();
 
         return true;
       }
@@ -277,6 +278,8 @@ public abstract class AbstractAddOnsBrowserFragment<E extends AddOn> extends Fra
     return manager;
   }
 
+  protected void onEnabledAddOnsChanged() {}
+
   protected abstract void applyAddOnToDemoKeyboardView(
       @NonNull final E addOn, @NonNull final DemoAnyKeyboardView demoKeyboardView);
 
@@ -330,6 +333,7 @@ public abstract class AbstractAddOnsBrowserFragment<E extends AddOn> extends Fra
           applyAddOnToDemoKeyboardView(mAddOn, mSelectedKeyboardView);
         }
         mRecyclerView.getAdapter().notifyItemChanged(previouslyEnabledIndex);
+        onEnabledAddOnsChanged();
       } else {
         // clicking in multi-selection means flip
         if (isEnabled) {
@@ -339,6 +343,7 @@ public abstract class AbstractAddOnsBrowserFragment<E extends AddOn> extends Fra
           mEnabledAddOnsIds.add(mAddOn.getId());
           mFactory.setAddOnEnabled(mAddOn.getId(), true);
         }
+        onEnabledAddOnsChanged();
       }
 
       mRecyclerView.getAdapter().notifyItemChanged(getBindingAdapterPosition());
