@@ -91,6 +91,8 @@ if [[ "${DEPLOYMENT_TASK}" == "deploy" ]]; then
     addOns*)
       DEPLOY_ARGS+=( "--track" "${DEPLOY_CHANNEL}" )
       DEPLOY_TASKS+=( "assembleRelease" "bundleRelease" "publishReleaseBundle" "-x" "ime:app:assembleRelease" "-x" "ime:app:bundleRelease" "-x" "ime:app:publishReleaseBundle" )
+      # This library uses resources from ime:app, so it cannot be verified on its own. Add-ons do not need it.
+      DEPLOY_TASKS+=( "-x" "ime:addons:keyboard_themes:assembleRelease" )
       ;;
 
     *)
