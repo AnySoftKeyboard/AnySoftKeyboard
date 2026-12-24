@@ -7,10 +7,10 @@
 
 bazel_dep(name = "bazel_lib", version = "3.9.0")
 bazel_dep(name = "rules_nodejs", version = "6.7.7")
-bazel_dep(name = "aspect_rules_js", version = "3.0.3")
+bazel_dep(name = "aspect_rules_js", version = "3.6.1")
 bazel_dep(name = "aspect_rules_ts", version = "3.10.1")
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
-bazel_dep(name = "rules_shell", version = "0.6.1")
+bazel_dep(name = "rules_shell", version = "0.10.0")
 bazel_dep(name = "aspect_rules_esbuild", version = "0.26.0")
 bazel_dep(name = "rules_multitool", version = "1.11.1")
 bazel_dep(name = "rules_java", version = "9.3.0")
@@ -48,8 +48,7 @@ pnpm = use_extension("@aspect_rules_js//npm:extensions.bzl", "pnpm")
 
 # Allows developers to get a local node_modules tree, using
 # bazel run -- @pnpm//:pnpm --dir $PWD install
-# Keep in sync with `packageManager` in package.json (//tools:pnpm_version_sync_test).
-pnpm.pnpm(pnpm_version = "10.34.5")
+pnpm.pnpm(pnpm_version_from = "//:package.json")
 use_repo(pnpm, "pnpm")
 
 npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm")
