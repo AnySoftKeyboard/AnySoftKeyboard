@@ -1,7 +1,6 @@
 package com.anysoftkeyboard.ui.settings;
 
 import android.annotation.TargetApi;
-import android.content.ComponentName;
 import android.content.Context;
 import android.os.Build;
 import android.view.Menu;
@@ -109,8 +108,7 @@ public class MultiSelectionAddOnsBrowserFragmentTest
 
     secondItem.itemView.performClick();
 
-    final String expectedImeId =
-        new ComponentName(appContext, SoftKeyboard.class).flattenToShortString();
+    final String expectedImeId = SoftKeyboard.getInputMethodId(appContext);
     Assert.assertEquals(expectedImeId, immShadow.getLastAdditionalSubtypesImeId());
     Assert.assertNotNull(immShadow.getLastAdditionalSubtypes());
     Assert.assertEquals(2, immShadow.getLastAdditionalSubtypes().length);

@@ -344,7 +344,6 @@ public abstract class AbstractAddOnsBrowserFragment<E extends AddOn> extends Fra
           applyAddOnToDemoKeyboardView(mAddOn, mSelectedKeyboardView);
         }
         mRecyclerView.getAdapter().notifyItemChanged(previouslyEnabledIndex);
-        onEnabledAddOnsChanged();
       } else {
         // clicking in multi-selection means flip
         if (isEnabled) {
@@ -354,9 +353,9 @@ public abstract class AbstractAddOnsBrowserFragment<E extends AddOn> extends Fra
           mEnabledAddOnsIds.add(mAddOn.getId());
           mFactory.setAddOnEnabled(mAddOn.getId(), true);
         }
-        onEnabledAddOnsChanged();
       }
 
+      onEnabledAddOnsChanged();
       mRecyclerView.getAdapter().notifyItemChanged(getBindingAdapterPosition());
     }
   }
