@@ -42,11 +42,15 @@ public abstract class DeviceSpecificV19 extends DeviceSpecificV16 {
     return buildAndFillSubtypeBuilder(locale, keyboardId, keyboardName).build();
   }
 
+  protected InputMethodSubtype.InputMethodSubtypeBuilder createSubtypeBuilder() {
+    return new InputMethodSubtype.InputMethodSubtypeBuilder();
+  }
+
   protected InputMethodSubtype.InputMethodSubtypeBuilder buildAndFillSubtypeBuilder(
       @NonNull String locale,
       @NonNull CharSequence keyboardId,
       @Nullable CharSequence keyboardName) {
-    return new InputMethodSubtype.InputMethodSubtypeBuilder()
+    return createSubtypeBuilder()
         .setSubtypeNameResId(0)
         .setSubtypeId(calculateSubtypeIdFromKeyboardId(keyboardId))
         .setIsAsciiCapable(true)
