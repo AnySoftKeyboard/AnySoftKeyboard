@@ -8,6 +8,7 @@ import android.view.Menu;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
 import com.anysoftkeyboard.RobolectricFragmentTestCase;
 import com.menny.android.anysoftkeyboard.InputMethodManagerShadow;
@@ -18,6 +19,7 @@ import org.junit.Test;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadow.api.Shadow;
+import org.robolectric.util.ReflectionHelpers;
 
 @TargetApi(Build.VERSION_CODES.JELLY_BEAN)
 public class MultiSelectionAddOnsBrowserFragmentTest
@@ -113,6 +115,45 @@ public class MultiSelectionAddOnsBrowserFragmentTest
     Assert.assertNotNull(immShadow.getLastAdditionalSubtypes());
     Assert.assertEquals(2, immShadow.getLastAdditionalSubtypes().length);
     Assert.assertEquals(expectedImeId, immShadow.getLastExplicitlyEnabledImeId());
+    Assert.assertNotNull(immShadow.getLastExplicitlyEnabledSubtypeHashCodes());
+    Assert.assertEquals(2, immShadow.getLastExplicitlyEnabledSubtypeHashCodes().length);
+  }
+
+  @Test
+  @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+  public void testDragReorderReportsSubtypesOnceWhenDragEndsOnApi34() {
+    KeyboardAddOnBrowserFragment fragment = startFragment();
+    final Context appContext = fragment.requireContext().getApplicationContext();
+
+    final RecyclerView recyclerView = (RecyclerView) fragment.getView();
+    Assert.assertNotNull(recyclerView);
+    recyclerView.measure(
+        View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+    recyclerView.layout(0, 0, 1080, 1920);
+    final RecyclerView.ViewHolder firstItem = recyclerView.findViewHolderForAdapterPosition(0);
+    final RecyclerView.ViewHolder secondItem = recyclerView.findViewHolderForAdapterPosition(1);
+    Assert.assertNotNull(firstItem);
+    Assert.assertNotNull(secondItem);
+
+    final ItemTouchHelper itemTouchHelper =
+        ReflectionHelpers.getField(fragment, "mRecyclerViewItemTouchHelper");
+    final ItemTouchHelper.SimpleCallback callback =
+        ReflectionHelpers.getField(itemTouchHelper, "mCallback");
+
+    final InputMethodManagerShadow immShadow =
+        Shadow.extract(appContext.getSystemService(Context.INPUT_METHOD_SERVICE));
+    Assert.assertNull(immShadow.getLastExplicitlyEnabledSubtypeHashCodes());
+
+    // Multiple swaps during drag must not trigger subtype reporting mid-drag.
+    Assert.assertTrue(callback.onMove(recyclerView, firstItem, secondItem));
+    Assert.assertTrue(callback.onMove(recyclerView, secondItem, firstItem));
+    Assert.assertNull(immShadow.getLastExplicitlyEnabledSubtypeHashCodes());
+
+    // Dropping the dragged item calls clearView once and updates subtypes.
+    callback.clearView(recyclerView, firstItem);
+    Assert.assertEquals(
+        SoftKeyboard.getInputMethodId(appContext), immShadow.getLastExplicitlyEnabledImeId());
     Assert.assertNotNull(immShadow.getLastExplicitlyEnabledSubtypeHashCodes());
     Assert.assertEquals(2, immShadow.getLastExplicitlyEnabledSubtypeHashCodes().length);
   }

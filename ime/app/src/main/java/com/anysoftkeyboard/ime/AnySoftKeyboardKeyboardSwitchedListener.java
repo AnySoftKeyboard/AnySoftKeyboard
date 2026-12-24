@@ -96,6 +96,7 @@ public abstract class AnySoftKeyboardKeyboardSwitchedListener extends AnySoftKey
 
     mInAlphabetKeyboardMode = true;
     final String keyboardLocale = keyboard.getDefaultDictionaryLocale();
+    final CharSequence previousLastReported = mLastReportedSubtypeKeyboardId;
     // about to report, so setting what is the expected keyboard ID (to discard the event)
     if (TextUtils.isEmpty(keyboardLocale)) {
       mExpectedSubtypeChangeKeyboardId = null;
@@ -105,7 +106,7 @@ public abstract class AnySoftKeyboardKeyboardSwitchedListener extends AnySoftKey
     }
     final Window window = getWindow() != null ? getWindow().getWindow() : null;
     final IBinder token = window != null ? window.getAttributes().token : null;
-    AnyApplication.getDeviceSpecific()
+    if (!AnyApplication.getDeviceSpecific()
         .reportCurrentInputMethodSubtypes(
             this,
             getInputMethodManager(),
@@ -113,7 +114,10 @@ public abstract class AnySoftKeyboardKeyboardSwitchedListener extends AnySoftKey
             token,
             keyboardLocale,
             keyboard.getKeyboardId(),
-            keyboard.getKeyboardName());
+            keyboard.getKeyboardName())) {
+      mExpectedSubtypeChangeKeyboardId = null;
+      mLastReportedSubtypeKeyboardId = previousLastReported;
+    }
 
     setKeyboardForView(keyboard);
   }

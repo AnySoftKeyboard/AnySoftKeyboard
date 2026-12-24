@@ -16,7 +16,6 @@
 
 package com.anysoftkeyboard.ui.settings;
 
-import android.content.ComponentName;
 import android.content.Context;
 import android.view.inputmethod.InputMethodManager;
 import androidx.annotation.NonNull;
@@ -71,7 +70,7 @@ public class KeyboardAddOnBrowserFragment
       AnyApplication.getDeviceSpecific()
           .reportInputMethodSubtypes(
               imm,
-              new ComponentName(appContext, SoftKeyboard.class).flattenToShortString(),
+              SoftKeyboard.getInputMethodId(appContext),
               AnyApplication.getKeyboardFactory(appContext).getEnabledAddOns());
     }
   }

@@ -43,7 +43,7 @@ public interface DeviceSpecific {
       @NonNull String imeId,
       @NonNull List<KeyboardAddOnAndBuilder> builders);
 
-  void reportCurrentInputMethodSubtypes(
+  boolean reportCurrentInputMethodSubtypes(
       @NonNull InputMethodService inputMethodService,
       @NonNull InputMethodManager inputMethodManager,
       @NonNull String imeId,

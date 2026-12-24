@@ -80,7 +80,7 @@ public abstract class DeviceSpecificV15 implements DeviceSpecific {
   }
 
   @Override
-  public void reportCurrentInputMethodSubtypes(
+  public boolean reportCurrentInputMethodSubtypes(
       @NonNull InputMethodService inputMethodService,
       @NonNull InputMethodManager inputMethodManager,
       @NonNull String imeId,
@@ -91,7 +91,9 @@ public abstract class DeviceSpecificV15 implements DeviceSpecific {
     if (!TextUtils.isEmpty(keyboardLocale) && token != null) {
       inputMethodManager.setInputMethodAndSubtype(
           token, imeId, createSubtype(keyboardLocale, keyboardId, keyboardName));
+      return true;
     }
+    return false;
   }
 
   protected InputMethodSubtype createSubtype(

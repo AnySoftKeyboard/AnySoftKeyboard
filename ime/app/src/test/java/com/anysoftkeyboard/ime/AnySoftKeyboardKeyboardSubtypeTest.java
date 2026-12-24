@@ -601,6 +601,46 @@ public class AnySoftKeyboardKeyboardSubtypeTest extends AnySoftKeyboardBaseTest 
     Assert.assertEquals("Zero Hash Layout", subtypes[0].getNameOverride().toString());
   }
 
+  @Test
+  public void testNullTokenRollsBackExpectedSubtypeStateOnApi24() {
+    for (int i = 0;
+        i < AnyApplication.getKeyboardFactory(getApplicationContext()).getAllAddOns().size();
+        i++) {
+      AddOnTestUtils.ensureKeyboardAtIndexEnabled(i, true);
+    }
+    simulateOnStartInputFlow();
+
+    final List<KeyboardAddOnAndBuilder> enabled =
+        AnyApplication.getKeyboardFactory(getApplicationContext()).getEnabledAddOns();
+    final KeyboardAddOnAndBuilder second = enabled.get(1);
+    final KeyboardAddOnAndBuilder third = enabled.get(2);
+
+    final IBinder originalToken =
+        mAnySoftKeyboardUnderTest.getWindow().getWindow().getAttributes().token;
+    mAnySoftKeyboardUnderTest.getWindow().getWindow().getAttributes().token = null;
+    Mockito.reset(mAnySoftKeyboardUnderTest.getInputMethodManager());
+
+    // Switching while token == null skips setInputMethodAndSubtype and must not leave
+    // mExpectedSubtypeChangeKeyboardId stuck waiting for an OS callback.
+    mAnySoftKeyboardUnderTest.simulateKeyPress(KeyCodes.MODE_ALPHABET);
+    Assert.assertEquals(
+        second.getId(), mAnySoftKeyboardUnderTest.getCurrentKeyboardForTests().getKeyboardId());
+    Mockito.verify(mAnySoftKeyboardUnderTest.getInputMethodManager(), Mockito.never())
+        .setInputMethodAndSubtype(Mockito.any(), Mockito.any(), Mockito.any());
+
+    // Restore token and verify a subsequent OS subtype change is still consumed.
+    mAnySoftKeyboardUnderTest.getWindow().getWindow().getAttributes().token = originalToken;
+    mAnySoftKeyboardUnderTest.simulateCurrentSubtypeChanged(
+        new InputMethodSubtype.InputMethodSubtypeBuilder()
+            .setSubtypeExtraValue(third.getId())
+            .setSubtypeLocale(third.getKeyboardLocale())
+            .build());
+    Assert.assertEquals(
+        third.getId(), mAnySoftKeyboardUnderTest.getCurrentKeyboardForTests().getKeyboardId());
+    Mockito.verify(mAnySoftKeyboardUnderTest.getInputMethodManager())
+        .setInputMethodAndSubtype(Mockito.eq(originalToken), Mockito.anyString(), Mockito.any());
+  }
+
   @Implements(className = "android.window.WindowContextController")
   public static class ShadowWindowContextController {
     @Implementation

@@ -17,8 +17,10 @@
 package com.menny.android.anysoftkeyboard;
 
 import android.content.ComponentName;
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import androidx.annotation.NonNull;
 import com.anysoftkeyboard.saywhat.PublicNotices;
 
 /*
@@ -64,8 +66,13 @@ public class SoftKeyboard extends PublicNotices {
     }
   }
 
+  @NonNull
+  public static String getInputMethodId(@NonNull Context context) {
+    return new ComponentName(context, SoftKeyboard.class).flattenToShortString();
+  }
+
   @Override
   protected String getSettingsInputMethodId() {
-    return new ComponentName(getApplication(), SoftKeyboard.class).flattenToShortString();
+    return getInputMethodId(getApplication());
   }
 }

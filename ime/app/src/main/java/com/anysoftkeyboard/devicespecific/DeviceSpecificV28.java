@@ -38,7 +38,7 @@ public class DeviceSpecificV28 extends DeviceSpecificV26 {
   }
 
   @Override
-  public void reportCurrentInputMethodSubtypes(
+  public boolean reportCurrentInputMethodSubtypes(
       @NonNull InputMethodService inputMethodService,
       @NonNull InputMethodManager inputMethodManager,
       @NonNull String imeId,
@@ -49,6 +49,8 @@ public class DeviceSpecificV28 extends DeviceSpecificV26 {
     if (!TextUtils.isEmpty(keyboardLocale)) {
       inputMethodService.switchInputMethod(
           imeId, createSubtype(keyboardLocale, keyboardId, keyboardName));
+      return true;
     }
+    return false;
   }
 }
