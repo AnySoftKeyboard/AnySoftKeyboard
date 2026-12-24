@@ -63,7 +63,9 @@ public class KeyboardAddOnBrowserFragment
   @Override
   protected void onEnabledAddOnsChanged() {
     super.onEnabledAddOnsChanged();
-    final Context appContext = requireContext().getApplicationContext();
+    final Context context = getContext();
+    if (context == null) return;
+    final Context appContext = context.getApplicationContext();
     final InputMethodManager imm =
         (InputMethodManager) appContext.getSystemService(Context.INPUT_METHOD_SERVICE);
     if (imm != null) {

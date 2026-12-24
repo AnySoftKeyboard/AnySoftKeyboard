@@ -7,17 +7,21 @@ import org.mockito.Mockito;
 
 public class DeviceSpecificV37Test {
 
+  private static DeviceSpecificV37 createDeviceSpecific(
+      InputMethodSubtype.InputMethodSubtypeBuilder mockBuilder) {
+    return new DeviceSpecificV37() {
+      @Override
+      protected InputMethodSubtype.InputMethodSubtypeBuilder createSubtypeBuilder() {
+        return mockBuilder;
+      }
+    };
+  }
+
   @Test
   public void testSetsSubtypeShortLabelWhenLocaleNotEmpty() {
     final InputMethodSubtype.InputMethodSubtypeBuilder mockBuilder =
         Mockito.mock(InputMethodSubtype.InputMethodSubtypeBuilder.class, Mockito.RETURNS_SELF);
-    final DeviceSpecificV37 deviceSpecific =
-        new DeviceSpecificV37() {
-          @Override
-          protected InputMethodSubtype.InputMethodSubtypeBuilder createSubtypeBuilder() {
-            return mockBuilder;
-          }
-        };
+    final DeviceSpecificV37 deviceSpecific = createDeviceSpecific(mockBuilder);
 
     Assert.assertEquals("DeviceSpecificV37", deviceSpecific.getApiLevel());
 
@@ -26,16 +30,13 @@ public class DeviceSpecificV37Test {
     Mockito.verify(mockBuilder).setLanguageTag("en");
     Mockito.verify(mockBuilder).setSubtypeNameOverride("English");
     Mockito.verify(mockBuilder).setSubtypeShortLabel("en");
+  }
 
-    Mockito.reset(mockBuilder);
-    Mockito.doReturn(mockBuilder).when(mockBuilder).setSubtypeNameResId(Mockito.anyInt());
-    Mockito.doReturn(mockBuilder).when(mockBuilder).setSubtypeId(Mockito.anyInt());
-    Mockito.doReturn(mockBuilder).when(mockBuilder).setIsAsciiCapable(Mockito.anyBoolean());
-    Mockito.doReturn(mockBuilder).when(mockBuilder).setSubtypeLocale(Mockito.any());
-    Mockito.doReturn(mockBuilder).when(mockBuilder).setSubtypeMode(Mockito.any());
-    Mockito.doReturn(mockBuilder).when(mockBuilder).setSubtypeExtraValue(Mockito.any());
-    Mockito.doReturn(mockBuilder).when(mockBuilder).setLanguageTag(Mockito.any());
-    Mockito.doReturn(mockBuilder).when(mockBuilder).setSubtypeNameOverride(Mockito.any());
+  @Test
+  public void testDoesNotSetSubtypeShortLabelWhenLocaleEmpty() {
+    final InputMethodSubtype.InputMethodSubtypeBuilder mockBuilder =
+        Mockito.mock(InputMethodSubtype.InputMethodSubtypeBuilder.class, Mockito.RETURNS_SELF);
+    final DeviceSpecificV37 deviceSpecific = createDeviceSpecific(mockBuilder);
 
     deviceSpecific.buildAndFillSubtypeBuilder("", "id-empty", "Empty");
     Mockito.verify(mockBuilder, Mockito.never()).setSubtypeShortLabel(Mockito.any());
