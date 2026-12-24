@@ -31,7 +31,6 @@ exports_files(
     [
         ".clang-tidy",
         ".nvmrc",
-        "MODULE.bazel",
         "package.json",
         ".oxlintrc.json",
         ".swcrc",

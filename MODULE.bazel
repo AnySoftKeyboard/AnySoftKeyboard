@@ -35,11 +35,9 @@ register_toolchains("@multitool//toolchains:all")
 # across a workspace.
 
 node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
-
-# Keep in sync with .nvmrc and package.json (//tools:nodejs_version_sync_test).
 node.toolchain(
     name = "nodejs",
-    node_version = "26.15.1",
+    node_version_from_nvmrc = "//:.nvmrc",
 )
 use_repo(
     node,
@@ -50,8 +48,7 @@ pnpm = use_extension("@aspect_rules_js//npm:extensions.bzl", "pnpm")
 
 # Allows developers to get a local node_modules tree, using
 # bazel run -- @pnpm//:pnpm --dir $PWD install
-# Keep in sync with `packageManager` in package.json (//tools:pnpm_version_sync_test).
-pnpm.pnpm(pnpm_version = "12.30.1")
+pnpm.pnpm(pnpm_version_from = "//:package.json")
 use_repo(pnpm, "pnpm")
 
 npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm")

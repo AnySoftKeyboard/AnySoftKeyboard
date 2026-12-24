@@ -104,34 +104,15 @@ config_setting(
 )
 
 sh_test(
-    name = "pnpm_version_sync_test",
-    size = "small",
-    srcs = ["toolchain_version_sync_test.sh"],
-    args = [
-        "pnpm",
-        "$(rootpath //:MODULE.bazel)",
-        "$(rootpath //:package.json)",
-    ],
-    data = [
-        "//:MODULE.bazel",
-        "//:package.json",
-    ],
-    tags = ["ci:premerge"],
-)
-
-sh_test(
     name = "nodejs_version_sync_test",
     size = "small",
-    srcs = ["toolchain_version_sync_test.sh"],
+    srcs = ["nodejs_version_sync_test.sh"],
     args = [
-        "nodejs",
-        "$(rootpath //:MODULE.bazel)",
-        "$(rootpath //:package.json)",
         "$(rootpath //:.nvmrc)",
+        "$(rootpath //:package.json)",
     ],
     data = [
         "//:.nvmrc",
-        "//:MODULE.bazel",
         "//:package.json",
     ],
     tags = ["ci:premerge"],
