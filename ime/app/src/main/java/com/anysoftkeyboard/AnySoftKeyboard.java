@@ -270,6 +270,8 @@ public abstract class AnySoftKeyboard extends AnySoftKeyboardColorizeNavBar {
   public void onCriticalPackageChanged(Intent eventIntent) {
     if (((AnyApplication) getApplication()).onPackageChanged(eventIntent)) {
       onAddOnsCriticalChange();
+      onAvailableKeyboardsChanged(
+          AnyApplication.getKeyboardFactory(getApplicationContext()).getEnabledAddOns());
     }
   }
 

@@ -29,6 +29,7 @@ import com.anysoftkeyboard.base.utils.Logger;
 import com.anysoftkeyboard.keyboards.AnyKeyboard;
 import com.anysoftkeyboard.keyboards.Keyboard;
 import com.anysoftkeyboard.keyboards.KeyboardAddOnAndBuilder;
+import com.anysoftkeyboard.keyboards.KeyboardFactory;
 import com.anysoftkeyboard.keyboards.KeyboardSwitcher;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import java.util.List;
@@ -87,8 +88,6 @@ public abstract class AnySoftKeyboardKeyboardSwitchedListener extends AnySoftKey
   public void onAddOnsCriticalChange() {
     mKeyboardSwitcher.flushKeyboardsCache();
     super.onAddOnsCriticalChange();
-    onAvailableKeyboardsChanged(
-        AnyApplication.getKeyboardFactory(getApplicationContext()).getEnabledAddOns());
   }
 
   @Override
@@ -217,6 +216,14 @@ public abstract class AnySoftKeyboardKeyboardSwitchedListener extends AnySoftKey
       mKeyboardSwitcher.flushKeyboardsCache();
     } else {
       super.onSharedPreferenceChange(key);
+      if (key.startsWith(KeyboardFactory.PREF_ID_PREFIX)) {
+        try {
+          onAvailableKeyboardsChanged(
+              AnyApplication.getKeyboardFactory(getApplicationContext()).getEnabledAddOns());
+        } catch (ClassCastException e) {
+          Logger.w(TAG, e, "Failed to read keyboard enabled state for pref %s", key);
+        }
+      }
     }
   }
 
