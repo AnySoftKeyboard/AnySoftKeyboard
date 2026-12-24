@@ -30,6 +30,9 @@ copy_to_bin(
 exports_files(
     [
         ".clang-tidy",
+        ".nvmrc",
+        "MODULE.bazel",
+        "package.json",
         ".oxlintrc.json",
         ".swcrc",
     ],
