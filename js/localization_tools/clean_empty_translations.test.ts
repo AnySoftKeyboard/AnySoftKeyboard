@@ -1,16 +1,33 @@
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, beforeEach, afterEach } from 'node:test';
 import * as assert from 'node:assert';
-import mock from 'mock-fs';
 import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { cleanEmptyTranslations } from './clean_empty_translations.js';
 
 describe('cleanEmptyTranslations', () => {
-  afterEach(() => {
-    mock.restore();
+  let repoRoot: string;
+
+  beforeEach(() => {
+    repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'clean-empty-translations-'));
   });
 
+  afterEach(() => {
+    fs.rmSync(repoRoot, { recursive: true, force: true });
+  });
+
+  const writeFiles = (files: Record<string, string>) => {
+    for (const [file, content] of Object.entries(files)) {
+      const fullPath = path.join(repoRoot, file);
+      fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+      fs.writeFileSync(fullPath, content, 'utf-8');
+    }
+  };
+
+  const readTranslation = (file: string) => fs.readFileSync(path.join(repoRoot, file), 'utf-8');
+
   it('should remove empty translations when default value is not empty', () => {
-    mock({
+    writeFiles({
       'values/strings.xml': `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="test_string">Default Value</string>
@@ -26,15 +43,15 @@ describe('cleanEmptyTranslations', () => {
 @@ -1,1 +1,1 @@
 +<string name="test_string"></string>`;
 
-    cleanEmptyTranslations('.', diff);
+    cleanEmptyTranslations(repoRoot, diff);
 
-    const content = fs.readFileSync('values-fr/strings.xml', 'utf-8');
+    const content = readTranslation('values-fr/strings.xml');
     assert.ok(!content.includes('test_string'), 'Should have removed test_string');
     assert.ok(content.includes('other_string'), 'Should have kept other_string');
   });
 
   it('should NOT remove empty translations when default value IS empty', () => {
-    mock({
+    writeFiles({
       'values/strings.xml': `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="empty_default"></string>
@@ -49,14 +66,14 @@ describe('cleanEmptyTranslations', () => {
 @@ -1,1 +1,1 @@
 +<string name="empty_default"></string>`;
 
-    cleanEmptyTranslations('.', diff);
+    cleanEmptyTranslations(repoRoot, diff);
 
-    const content = fs.readFileSync('values-fr/strings.xml', 'utf-8');
+    const content = readTranslation('values-fr/strings.xml');
     assert.ok(content.includes('empty_default'), 'Should have kept empty_default');
   });
 
   it('should NOT remove non-empty translations', () => {
-    mock({
+    writeFiles({
       'values/strings.xml': `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="test_string">Default Value</string>
@@ -71,14 +88,14 @@ describe('cleanEmptyTranslations', () => {
 @@ -1,1 +1,1 @@
 +<string name="test_string">Translated</string>`;
 
-    cleanEmptyTranslations('.', diff);
+    cleanEmptyTranslations(repoRoot, diff);
 
-    const content = fs.readFileSync('values-fr/strings.xml', 'utf-8');
+    const content = readTranslation('values-fr/strings.xml');
     assert.ok(content.includes('test_string'), 'Should have kept test_string');
   });
 
   it('should handle multiple files', () => {
-    mock({
+    writeFiles({
       'values/strings.xml': `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="s1">V1</string>
@@ -101,17 +118,17 @@ describe('cleanEmptyTranslations', () => {
 @@ -1,1 +1,1 @@
 +<string name="s2"></string>`;
 
-    cleanEmptyTranslations('.', diff);
+    cleanEmptyTranslations(repoRoot, diff);
 
-    const frContent = fs.readFileSync('values-fr/strings.xml', 'utf-8');
+    const frContent = readTranslation('values-fr/strings.xml');
     assert.ok(!frContent.includes('s1'), 'Should have removed s1 from fr');
 
-    const esContent = fs.readFileSync('values-es/strings.xml', 'utf-8');
+    const esContent = readTranslation('values-es/strings.xml');
     assert.ok(!esContent.includes('s2'), 'Should have removed s2 from es');
   });
 
   it('should handle multiline default value', () => {
-    mock({
+    writeFiles({
       'values/strings.xml': `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="multiline">
@@ -129,14 +146,14 @@ describe('cleanEmptyTranslations', () => {
 @@ -1,1 +1,1 @@
 +<string name="multiline"></string>`;
 
-    cleanEmptyTranslations('.', diff);
+    cleanEmptyTranslations(repoRoot, diff);
 
-    const content = fs.readFileSync('values-fr/strings.xml', 'utf-8');
+    const content = readTranslation('values-fr/strings.xml');
     assert.ok(!content.includes('multiline'), 'Should have removed multiline string even if default is multiline');
   });
 
   it('should handle missing default file gracefully', () => {
-    mock({
+    writeFiles({
       'values-fr/strings.xml': `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="test_string"></string>
@@ -148,14 +165,14 @@ describe('cleanEmptyTranslations', () => {
 +<string name="test_string"></string>`;
 
     // Should not throw
-    cleanEmptyTranslations('.', diff);
+    cleanEmptyTranslations(repoRoot, diff);
 
-    const content = fs.readFileSync('values-fr/strings.xml', 'utf-8');
+    const content = readTranslation('values-fr/strings.xml');
     assert.ok(content.includes('test_string'), 'Should have kept test_string because default file is missing');
   });
 
   it('should preserve indentation of subsequent lines', () => {
-    mock({
+    writeFiles({
       'values/strings.xml': `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="s1">V1</string>
@@ -172,16 +189,16 @@ describe('cleanEmptyTranslations', () => {
 @@ -1,1 +1,1 @@
 +<string name="s1"></string>`;
 
-    cleanEmptyTranslations('.', diff);
+    cleanEmptyTranslations(repoRoot, diff);
 
-    const content = fs.readFileSync('values-fr/strings.xml', 'utf-8');
+    const content = readTranslation('values-fr/strings.xml');
     // Check that s2 is still indented correctly (4 spaces)
     // The previous regex might have consumed the indentation of s2
     assert.ok(content.includes('\n    <string name="s2">'), 'Should preserve indentation of s2');
   });
 
   it('should handle missing target file gracefully', () => {
-    mock({
+    writeFiles({
       'values/strings.xml': `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="test_string">Val</string>
@@ -193,6 +210,6 @@ describe('cleanEmptyTranslations', () => {
 +<string name="test_string"></string>`;
 
     // Should not throw
-    cleanEmptyTranslations('.', diff);
+    cleanEmptyTranslations(repoRoot, diff);
   });
 });

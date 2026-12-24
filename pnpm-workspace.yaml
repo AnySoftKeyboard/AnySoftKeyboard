@@ -1,0 +1,6 @@
+---
+# pnpm 11+ reads these settings from here, not from .npmrc or package.json.
+lockfileIncludeTarballUrl: true
+strictPeerDependencies: true
+# No dependency is allowed to run build scripts.
+allowBuilds: {}

@@ -125,11 +125,13 @@ sh_test(
     srcs = ["toolchain_version_sync_test.sh"],
     args = [
         "nodejs",
-        "$(rootpath //:.nvmrc)",
+        "$(rootpath //:MODULE.bazel)",
         "$(rootpath //:package.json)",
+        "$(rootpath //:.nvmrc)",
     ],
     data = [
         "//:.nvmrc",
+        "//:MODULE.bazel",
         "//:package.json",
     ],
     tags = ["ci:premerge"],

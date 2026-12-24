@@ -141,9 +141,7 @@ ts_test(
     entry_point = "clean_empty_translations.test.ts",
     deps = [
         ":clean_empty_translations",
-        "//:node_modules/@types/mock-fs",
         "//:node_modules/@types/node",
-        "//:node_modules/mock-fs",
     ],
 )
 
