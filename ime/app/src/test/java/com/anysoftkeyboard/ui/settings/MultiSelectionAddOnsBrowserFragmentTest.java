@@ -89,6 +89,23 @@ public class MultiSelectionAddOnsBrowserFragmentTest
     Assert.assertTrue(menu.findItem(R.id.add_on_market_search_menu_option).isVisible());
   }
 
+  private static RecyclerView layoutRecyclerView(KeyboardAddOnBrowserFragment fragment) {
+    final RecyclerView recyclerView = (RecyclerView) fragment.getView();
+    Assert.assertNotNull(recyclerView);
+    recyclerView.measure(
+        View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+    recyclerView.layout(0, 0, 1080, 1920);
+    return recyclerView;
+  }
+
+  private static ItemTouchHelper.SimpleCallback getItemTouchCallback(
+      KeyboardAddOnBrowserFragment fragment) {
+    final ItemTouchHelper itemTouchHelper =
+        ReflectionHelpers.getField(fragment, "mRecyclerViewItemTouchHelper");
+    return ReflectionHelpers.getField(itemTouchHelper, "mCallback");
+  }
+
   @Test
   @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
   public void testTogglingKeyboardReportsUpdatedSubtypesOnApi34() {
@@ -97,12 +114,7 @@ public class MultiSelectionAddOnsBrowserFragmentTest
     final InputMethodManager imm =
         (InputMethodManager) appContext.getSystemService(Context.INPUT_METHOD_SERVICE);
     final InputMethodManagerShadow immShadow = Shadow.extract(imm);
-    final RecyclerView recyclerView = (RecyclerView) fragment.getView();
-    Assert.assertNotNull(recyclerView);
-    recyclerView.measure(
-        View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
-    recyclerView.layout(0, 0, 1080, 1920);
+    final RecyclerView recyclerView = layoutRecyclerView(fragment);
     final RecyclerView.ViewHolder secondItem = recyclerView.findViewHolderForAdapterPosition(1);
     Assert.assertNotNull(secondItem);
 
@@ -123,21 +135,13 @@ public class MultiSelectionAddOnsBrowserFragmentTest
     KeyboardAddOnBrowserFragment fragment = startFragment();
     final Context appContext = fragment.requireContext().getApplicationContext();
 
-    final RecyclerView recyclerView = (RecyclerView) fragment.getView();
-    Assert.assertNotNull(recyclerView);
-    recyclerView.measure(
-        View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
-    recyclerView.layout(0, 0, 1080, 1920);
+    final RecyclerView recyclerView = layoutRecyclerView(fragment);
     final RecyclerView.ViewHolder firstItem = recyclerView.findViewHolderForAdapterPosition(0);
     final RecyclerView.ViewHolder secondItem = recyclerView.findViewHolderForAdapterPosition(1);
     Assert.assertNotNull(firstItem);
     Assert.assertNotNull(secondItem);
 
-    final ItemTouchHelper itemTouchHelper =
-        ReflectionHelpers.getField(fragment, "mRecyclerViewItemTouchHelper");
-    final ItemTouchHelper.SimpleCallback callback =
-        ReflectionHelpers.getField(itemTouchHelper, "mCallback");
+    final ItemTouchHelper.SimpleCallback callback = getItemTouchCallback(fragment);
 
     final InputMethodManagerShadow immShadow =
         Shadow.extract(appContext.getSystemService(Context.INPUT_METHOD_SERVICE));
@@ -161,21 +165,13 @@ public class MultiSelectionAddOnsBrowserFragmentTest
   public void testClearViewAfterFragmentDetachedDoesNotCrash() {
     KeyboardAddOnBrowserFragment fragment = startFragment();
     final Context appContext = fragment.requireContext().getApplicationContext();
-    final RecyclerView recyclerView = (RecyclerView) fragment.getView();
-    Assert.assertNotNull(recyclerView);
-    recyclerView.measure(
-        View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
-    recyclerView.layout(0, 0, 1080, 1920);
+    final RecyclerView recyclerView = layoutRecyclerView(fragment);
     final RecyclerView.ViewHolder firstItem = recyclerView.findViewHolderForAdapterPosition(0);
     final RecyclerView.ViewHolder secondItem = recyclerView.findViewHolderForAdapterPosition(1);
     Assert.assertNotNull(firstItem);
     Assert.assertNotNull(secondItem);
 
-    final ItemTouchHelper itemTouchHelper =
-        ReflectionHelpers.getField(fragment, "mRecyclerViewItemTouchHelper");
-    final ItemTouchHelper.SimpleCallback callback =
-        ReflectionHelpers.getField(itemTouchHelper, "mCallback");
+    final ItemTouchHelper.SimpleCallback callback = getItemTouchCallback(fragment);
 
     Assert.assertTrue(callback.onMove(recyclerView, firstItem, secondItem));
 
