@@ -2,8 +2,8 @@
 
 Thank you for the fine contributors:
 
-1. [menny](https://github.com/menny) (7.3k)
-1. [anysoftkeyboard-bot](https://github.com/anysoftkeyboard-bot) (0.7k) 🤖
+1. [menny](https://github.com/menny) (7.5k)
+1. [anysoftkeyboard-bot](https://github.com/anysoftkeyboard-bot) (0.8k) 🤖
 1. [herrlado](https://github.com/herrlado) (127)
 1. [ArenaL5](https://github.com/ArenaL5) (76)
 1. [martholomew](https://github.com/martholomew) (74)
@@ -18,9 +18,9 @@ Thank you for the fine contributors:
 1. [sslaia](https://github.com/sslaia) (18)
 1. [apederson94](https://github.com/apederson94) (14)
 1. [rimas-kudelis](https://github.com/rimas-kudelis) (14)
+1. [dependabot](https://github.com/dependabot) (13) 🤖
 1. [pokerazor](https://github.com/pokerazor) (13)
 1. [wishawa](https://github.com/wishawa) (13)
-1. [dependabot](https://github.com/dependabot) (12) 🤖
 1. [danielrparks](https://github.com/danielrparks) (11)
 1. [Taknok](https://github.com/Taknok) (10)
 1. [xoomerq](https://github.com/xoomerq) (10)
@@ -37,6 +37,7 @@ Thank you for the fine contributors:
 1. [hsnamr](https://github.com/hsnamr) (7)
 1. [semaurer01](https://github.com/semaurer01) (7)
 1. [somini](https://github.com/somini) (7)
+1. [winest](https://github.com/winest) (7)
 1. [abb128](https://github.com/abb128) (6)
 1. [andrewshadura](https://github.com/andrewshadura) (6)
 1. [dotsensei](https://github.com/dotsensei) (6)
@@ -81,7 +82,6 @@ Thank you for the fine contributors:
 1. [Stasky745](https://github.com/Stasky745) (3)
 1. [steelman](https://github.com/steelman) (3)
 1. [Unpublished](https://github.com/Unpublished) (3)
-1. [winest](https://github.com/winest) (3)
 1. [alex73](https://github.com/alex73) (2)
 1. [AngryHands](https://github.com/AngryHands) (2)
 1. [Azim](https://github.com/Azim) (2)
