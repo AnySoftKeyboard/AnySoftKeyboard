@@ -1,6 +1,7 @@
 ext.shouldBePublished = true
 ext.override_app_id = 'com.menny.anysoftkeyboard.scottishgaelic'
 ext.closedTestingTrackName = 'alpha'
+ext.openTestingTrackName = 'beta'
 ext.override_release_key_alias = 'packs2'
 
 apply from: "$rootDir/addons/gradle/pack_apk.gradle"
