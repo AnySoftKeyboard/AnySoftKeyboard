@@ -9,7 +9,7 @@ import androidx.annotation.BoolRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
 import com.anysoftkeyboard.prefs.RxSharedPrefs;
-import com.github.karczews.rxbroadcastreceiver.RxBroadcastReceivers;
+import com.anysoftkeyboard.rx.RxBroadcastReceivers;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
 import io.reactivex.Observable;

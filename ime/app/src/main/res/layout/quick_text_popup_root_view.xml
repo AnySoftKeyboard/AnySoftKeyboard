@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.anysoftkeyboard.quicktextkeys.ui.QuickTextPagerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/quick_text_pager_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -12,11 +13,19 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <com.astuetz.PagerSlidingTabStrip
+        <com.google.android.material.tabs.TabLayout
             android:id="@+id/pager_tabs"
+            style="@style/Widget.Design.TabLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingTop="4dp" android:paddingBottom="4dp"/>
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:theme="@style/Theme.AskAppBase"
+            app:tabGravity="start"
+            app:tabMinWidth="0dp"
+            app:tabMode="scrollable"
+            app:tabPaddingEnd="12dp"
+            app:tabPaddingStart="12dp" />
 
         <net.evendanan.pixel.ViewPagerWithDisable
             android:id="@+id/quick_text_keyboards_pager"

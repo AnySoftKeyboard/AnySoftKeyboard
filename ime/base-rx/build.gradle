@@ -5,10 +5,10 @@ apply from: "${rootDir}/gradle/android_general.gradle"
 dependencies {
     implementation project(':ime:base')
     implementation libs.androidx.annotation
+    implementation libs.androidx.core
 
     api libs.rxandroid
     api libs.rxjava
-    api libs.rx2.broadcast.receiver
     api libs.copper.rx2
 }
 

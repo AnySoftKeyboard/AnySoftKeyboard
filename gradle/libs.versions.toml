@@ -46,11 +46,9 @@ rxjava = "2.2.21"
 rxandroid = "2.1.1"
 rxPreferences = "2.0.1"
 copperRx2 = "1.0.0"
-rx2BroadcastReceiver = "1.0.6"
 
 # Other Dependencies
 relinker = "1.4.5"
-materialtabstrip = "1.1.1"
 easypermissions = "3.0.0"
 
 # ErrorProne
@@ -116,11 +114,9 @@ rxjava = { module = "io.reactivex.rxjava2:rxjava", version.ref = "rxjava" }
 rxandroid = { module = "io.reactivex.rxjava2:rxandroid", version.ref = "rxandroid" }
 rx-preferences = { module = "com.f2prateek.rx.preferences2:rx-preferences", version.ref = "rxPreferences" }
 copper-rx2 = { module = "app.cash.copper:copper-rx2", version.ref = "copperRx2" }
-rx2-broadcast-receiver = { module = "com.github.karczews:rx2-broadcast-receiver", version.ref = "rx2BroadcastReceiver" }
 
 # Other
 relinker = { module = "com.getkeepsafe.relinker:relinker", version.ref = "relinker" }
-materialtabstrip = { module = "com.jpardogo.materialtabstrip:library", version.ref = "materialtabstrip" }
 easypermissions = { module = "pub.devrel:easypermissions", version.ref = "easypermissions" }
 
 # ErrorProne
