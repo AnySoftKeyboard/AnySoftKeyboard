@@ -590,8 +590,14 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
             // keyTypeFunctionAttrId and keyActionAttrId are remote
             final int[] keyStateAttributes =
                 theme.getResourceMapping().getRemoteStyleableArrayFromLocal(KEY_TYPES);
-            keyTypeFunctionAttrId = keyStateAttributes[0];
-            keyActionAttrId = keyStateAttributes[1];
+            for (int remoteAttrId : keyStateAttributes) {
+              final int mappedLocalAttrId = theme.getResourceMapping().getLocalAttrId(remoteAttrId);
+              if (mappedLocalAttrId == com.anysoftkeyboard.api.R.attr.key_type_function) {
+                keyTypeFunctionAttrId = remoteAttrId;
+              } else if (mappedLocalAttrId == com.anysoftkeyboard.api.R.attr.key_type_action) {
+                keyActionAttrId = remoteAttrId;
+              }
+            }
           }
         }
       }
@@ -615,9 +621,17 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
               // keyActionTypeGoAttrId are remote
               final int[] keyStateAttributes =
                   theme.getResourceMapping().getRemoteStyleableArrayFromLocal(ACTION_KEY_TYPES);
-              keyActionTypeDoneAttrId = keyStateAttributes[0];
-              keyActionTypeSearchAttrId = keyStateAttributes[1];
-              keyActionTypeGoAttrId = keyStateAttributes[2];
+              for (int remoteAttrId : keyStateAttributes) {
+                final int mappedLocalAttrId =
+                    theme.getResourceMapping().getLocalAttrId(remoteAttrId);
+                if (mappedLocalAttrId == com.anysoftkeyboard.api.R.attr.action_done) {
+                  keyActionTypeDoneAttrId = remoteAttrId;
+                } else if (mappedLocalAttrId == com.anysoftkeyboard.api.R.attr.action_search) {
+                  keyActionTypeSearchAttrId = remoteAttrId;
+                } else if (mappedLocalAttrId == com.anysoftkeyboard.api.R.attr.action_go) {
+                  keyActionTypeGoAttrId = remoteAttrId;
+                }
+              }
             }
           }
         }
@@ -1094,11 +1108,11 @@ public class AnyKeyboardViewBase extends View implements InputViewBinder, Pointe
       } else if (key.shiftedText != null) {
         label = key.shiftedText;
       } else if (label != null && label.length() == 1) {
-        label =
-            Character.toString(
-                (char)
-                    key.getCodeAtIndex(
-                        0, isShiftedAccordingToCaseType(mKeyDetector.isKeyShifted(key))));
+        final int shiftedCode =
+            key.getCodeAtIndex(0, isShiftedAccordingToCaseType(mKeyDetector.isKeyShifted(key)));
+        if (shiftedCode > 0) {
+          label = Character.toString((char) shiftedCode);
+        }
       }
       // remembering for next time
       if (key.isShiftCodesAlways()) key.shiftedKeyLabel = label;
