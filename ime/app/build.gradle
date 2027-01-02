@@ -136,7 +136,6 @@ dependencies {
     implementation libs.androidx.palette
     implementation libs.androidx.preference
     implementation libs.material
-    implementation libs.materialtabstrip
     implementation libs.androidx.autofill
     implementation libs.androidx.viewpager2
 

@@ -10,9 +10,11 @@ import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -30,7 +32,7 @@ import com.anysoftkeyboard.quicktextkeys.QuickKeyHistoryRecords;
 import com.anysoftkeyboard.quicktextkeys.QuickTextKey;
 import com.anysoftkeyboard.remote.MediaType;
 import com.anysoftkeyboard.theme.KeyboardTheme;
-import com.astuetz.PagerSlidingTabStrip;
+import com.google.android.material.tabs.TabLayout;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
 import java.util.ArrayList;
@@ -76,14 +78,27 @@ public class QuickTextPagerView extends LinearLayout
       PagerAdapter adapter,
       ViewPager.OnPageChangeListener onPageChangeListener,
       int startIndex) {
-    PagerSlidingTabStrip pagerTabStrip = rootView.findViewById(R.id.pager_tabs);
-    pagerTabStrip.setTextSize((int) tabTitleTextSize);
-    pagerTabStrip.setTextColor(tabTitleTextColor.getDefaultColor());
-    pagerTabStrip.setIndicatorColor(tabTitleTextColor.getDefaultColor());
+    TabLayout pagerTabStrip = rootView.findViewById(R.id.pager_tabs);
+    int defaultTextColor = tabTitleTextColor.getDefaultColor();
+    pagerTabStrip.setTabTextColors(defaultTextColor, defaultTextColor);
+    pagerTabStrip.setSelectedTabIndicatorColor(defaultTextColor);
+    pager.clearOnPageChangeListeners();
     pager.setAdapter(adapter);
     pager.setCurrentItem(startIndex);
-    pagerTabStrip.setViewPager(pager);
-    pagerTabStrip.setOnPageChangeListener(onPageChangeListener);
+    pagerTabStrip.setupWithViewPager(pager);
+    for (int i = 0; i < pagerTabStrip.getTabCount(); i++) {
+      TabLayout.Tab tab = pagerTabStrip.getTabAt(i);
+      if (tab != null) {
+        TextView tabTextView = new TextView(rootView.getContext());
+        tabTextView.setId(android.R.id.text1);
+        tabTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, tabTitleTextSize);
+        tabTextView.setSingleLine(true);
+        tabTextView.setTextColor(pagerTabStrip.getTabTextColors());
+        tabTextView.setText(tab.getText());
+        tab.setCustomView(tabTextView);
+      }
+    }
+    pager.addOnPageChangeListener(onPageChangeListener);
   }
 
   public void setThemeValues(
@@ -302,10 +317,10 @@ public class QuickTextPagerView extends LinearLayout
       applyIconColorFilter(R.id.quick_keys_popup_delete_recently_used_smileys, iconColor);
       applyIconColorFilter(R.id.quick_keys_popup_quick_keys_settings, iconColor);
 
-      PagerSlidingTabStrip pagerTabStrip = findViewById(R.id.pager_tabs);
+      TabLayout pagerTabStrip = findViewById(R.id.pager_tabs);
       if (pagerTabStrip != null) {
-        pagerTabStrip.setTextColor(iconColor);
-        pagerTabStrip.setIndicatorColor(iconColor);
+        pagerTabStrip.setTabTextColors(iconColor, iconColor);
+        pagerTabStrip.setSelectedTabIndicatorColor(iconColor);
       }
     }
   }

@@ -24,6 +24,7 @@ import com.anysoftkeyboard.quicktextkeys.QuickTextKeyFactory;
 import com.anysoftkeyboard.remote.MediaType;
 import com.anysoftkeyboard.rx.TestRxSchedulers;
 import com.anysoftkeyboard.theme.KeyboardTheme;
+import com.google.android.material.tabs.TabLayout;
 import com.menny.android.anysoftkeyboard.AnyApplication;
 import com.menny.android.anysoftkeyboard.R;
 import java.util.Collections;
@@ -240,31 +241,30 @@ public class QuickTextPagerViewTest {
   }
 
   @Test
-  public void
-      testSetThemeOverlay_normalizesAgainstPrimaryDarkColor_andAppliesToPagerSlidingTabStrip()
-          throws Exception {
+  public void testSetThemeOverlay_normalizesAgainstPrimaryDarkColor_andAppliesToTabLayout()
+      throws Exception {
     mUnderTest.setOnKeyboardActionListener(Mockito.mock(OnKeyboardActionListener.class));
     com.anysoftkeyboard.overlay.OverlayData overlayData =
         new com.anysoftkeyboard.overlay.OverlayDataImpl(
             Color.WHITE, Color.BLACK, Color.BLUE, Color.BLACK, Color.BLACK);
     mUnderTest.setThemeOverlay(overlayData);
 
-    com.astuetz.PagerSlidingTabStrip pagerTabStrip = mUnderTest.findViewById(R.id.pager_tabs);
-    Assert.assertEquals(Color.WHITE, pagerTabStrip.getTextColor().getDefaultColor());
-    Assert.assertEquals(Color.WHITE, pagerTabStrip.getIndicatorColor());
+    TabLayout pagerTabStrip = mUnderTest.findViewById(R.id.pager_tabs);
+    Assert.assertEquals(Color.WHITE, pagerTabStrip.getTabTextColors().getDefaultColor());
+    Assert.assertEquals(Color.WHITE, getIndicatorColor(pagerTabStrip));
   }
 
   @Test
   public void testSetThemeOverlay_invalidOverlayData_doesNotApplyNormalizedColors()
       throws Exception {
     mUnderTest.setOnKeyboardActionListener(Mockito.mock(OnKeyboardActionListener.class));
-    com.astuetz.PagerSlidingTabStrip pagerTabStrip = mUnderTest.findViewById(R.id.pager_tabs);
-    int initialTextColor = pagerTabStrip.getTextColor().getDefaultColor();
+    TabLayout pagerTabStrip = mUnderTest.findViewById(R.id.pager_tabs);
+    int initialTextColor = pagerTabStrip.getTabTextColors().getDefaultColor();
 
     com.anysoftkeyboard.overlay.OverlayData invalidOverlay =
         new com.anysoftkeyboard.overlay.OverlayDataImpl();
     mUnderTest.setThemeOverlay(invalidOverlay);
-    Assert.assertEquals(initialTextColor, pagerTabStrip.getTextColor().getDefaultColor());
+    Assert.assertEquals(initialTextColor, pagerTabStrip.getTabTextColors().getDefaultColor());
   }
 
   @Test
@@ -278,9 +278,9 @@ public class QuickTextPagerViewTest {
             Color.WHITE, Color.BLACK, Color.BLUE, Color.BLACK, Color.BLACK);
     mUnderTest.setThemeOverlay(overlayData);
 
-    com.astuetz.PagerSlidingTabStrip pagerTabStrip = mUnderTest.findViewById(R.id.pager_tabs);
+    TabLayout pagerTabStrip = mUnderTest.findViewById(R.id.pager_tabs);
     // Normalized against primaryDarkColor (BLACK), text color must be WHITE (not BLACK)
-    Assert.assertEquals(Color.WHITE, pagerTabStrip.getTextColor().getDefaultColor());
+    Assert.assertEquals(Color.WHITE, pagerTabStrip.getTabTextColors().getDefaultColor());
   }
 
   @Test
@@ -403,9 +403,15 @@ public class QuickTextPagerViewTest {
 
     mUnderTest.setThemeOverlay(overlayData);
 
-    com.astuetz.PagerSlidingTabStrip pagerTabStrip = mUnderTest.findViewById(R.id.pager_tabs);
+    TabLayout pagerTabStrip = mUnderTest.findViewById(R.id.pager_tabs);
     Assert.assertNotNull(pagerTabStrip);
     // OverlayDataNormalizer will normalize black text on black background to WHITE
-    Assert.assertEquals(Color.WHITE, pagerTabStrip.getTextColor().getDefaultColor());
+    Assert.assertEquals(Color.WHITE, pagerTabStrip.getTabTextColors().getDefaultColor());
+  }
+
+  private static int getIndicatorColor(TabLayout tabLayout) throws Exception {
+    java.lang.reflect.Field field = TabLayout.class.getDeclaredField("tabSelectedIndicatorColor");
+    field.setAccessible(true);
+    return field.getInt(tabLayout);
   }
 }

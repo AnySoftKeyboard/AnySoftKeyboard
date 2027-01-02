@@ -25,10 +25,6 @@
     public static final ** CREATOR;
 }
 
--keepclassmembers public class * extends android.support.v4.app.Fragment {
-   <init>(...);
-}
-
 -keep class sun.misc.Unsafe { *; }
 
 -keep public class * extends android.app.Application
