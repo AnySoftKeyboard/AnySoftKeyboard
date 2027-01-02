@@ -18,6 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.anysoftkeyboard.AnySoftKeyboardRobolectricTestRunner;
 import com.anysoftkeyboard.ViewTestUtils;
+import com.anysoftkeyboard.addons.AddOn;
 import com.anysoftkeyboard.addons.AddOnImpl;
 import com.anysoftkeyboard.api.KeyCodes;
 import com.anysoftkeyboard.keyboards.AnyKeyboard;
@@ -562,6 +563,61 @@ public class AnyKeyboardViewBaseTest {
             + baseline160DpiHeight
             + ")",
         highDensityView.getThemedKeyboardDimens().getNormalKeyHeight() >= baseline160DpiHeight * 2);
+  }
+
+  @Test
+  public void testAdjustLabelToShiftStateKeepsLabelForNegativeKeyCodes() {
+    final AnyKeyboard.AnyKey arrowLeftKey =
+        new AnyKeyboard.AnyKey(
+            mEnglishKeyboard.getKeys().get(0).row, mUnderTest.getThemedKeyboardDimens()) {
+          @Override
+          public int getCodeAtIndex(int index, boolean isShifted) {
+            return KeyCodes.ARROW_LEFT;
+          }
+        };
+    arrowLeftKey.label = "◁";
+    arrowLeftKey.shiftedKeyLabel = null;
+    arrowLeftKey.shiftedText = null;
+
+    mUnderTest.getKeyboard().setShifted(false);
+    Assert.assertEquals("◁", mUnderTest.adjustLabelToShiftState(arrowLeftKey));
+
+    mUnderTest.getKeyboard().setShifted(true);
+    Assert.assertEquals("◁", mUnderTest.adjustLabelToShiftState(arrowLeftKey));
+  }
+
+  @Test
+  public void testSetKeyboardThemeHandlesMissingRemoteStateAttributes() {
+    final KeyboardTheme realTheme =
+        AnyApplication.getKeyboardThemeFactory(getApplicationContext()).getEnabledAddOn();
+    final KeyboardTheme themeWithStrippedStateAttrs = Mockito.spy(realTheme);
+    final AddOn.AddOnResourceMapping mapping =
+        new AddOn.AddOnResourceMapping() {
+          @Override
+          public int[] getRemoteStyleableArrayFromLocal(int[] localStyleableArray) {
+            for (int attr : localStyleableArray) {
+              if (attr == com.anysoftkeyboard.api.R.attr.key_type_function
+                  || attr == com.anysoftkeyboard.api.R.attr.action_done) {
+                return new int[0];
+              }
+            }
+            return localStyleableArray;
+          }
+
+          @Override
+          public int getApiVersion() {
+            return realTheme.getApiVersion();
+          }
+
+          @Override
+          public int getLocalAttrId(int remoteAttrId) {
+            return remoteAttrId;
+          }
+        };
+    Mockito.doReturn(mapping).when(themeWithStrippedStateAttrs).getResourceMapping();
+
+    mUnderTest.setKeyboardTheme(themeWithStrippedStateAttrs);
+    Assert.assertSame(themeWithStrippedStateAttrs, mUnderTest.getLastSetKeyboardTheme());
   }
 
   private void enableSpaceBarSlide() {
